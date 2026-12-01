@@ -624,10 +624,13 @@ function repli_statique(string $page, string $langue): string
     return $page;
 }
 
-/** Les pages du site que Pupitre réécrit : toutes les pages HTML de la racine. */
+/** Pages HTML de la racine qui ne sont PAS des pages du site : des outils, que Pupitre ne réécrit jamais. */
+const SITE_PAGES_OUTILS = ['diagnostic.html'];
+
+/** Les pages du site que Pupitre réécrit : toutes les pages HTML de la racine, sauf les outils (diagnostic.html). */
 function site_pages(string $racine): array
 {
     $pages = glob($racine . '/*.html') ?: [];
     sort($pages);
-    return array_map('basename', $pages);
+    return array_values(array_filter(array_map('basename', $pages), fn($p) => !in_array($p, SITE_PAGES_OUTILS, true)));
 }

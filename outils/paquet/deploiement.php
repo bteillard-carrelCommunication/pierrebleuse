@@ -35,6 +35,9 @@ const ENVIRONNEMENT = '__ENV__';
 const EMPREINTE_CLE = '__EMPREINTE__';
 const TABLES_ATTENDUES = '__TABLES__';
 const DERNIERE_MIGRATION = '__MIGRATION__';
+/** 'installation' : le paquet porte deploy/installation.sql et peut installer ou remplacer la base ; 'mise_a_jour' : la base en
+ *  ligne est conservée, la migration se joue dans Pupitre, cette page ne fait que sauvegarder et contrôler. */
+const MODE = '__MODE__';
 const BASE_SQL = 'deploy/installation.sql';
 /** Ce que cette page a le droit d'effacer au dernier clic (chemins relatifs à pupitre/). Liste FERMÉE. */
 const A_EFFACER = ['deploy/installation.sql', 'deploy/_manifeste.php', 'deploy/.htaccess', 'deploiement.php'];
@@ -381,8 +384,10 @@ function verifier(string $pupitre, string $site): array
             $n = count($tables);
             $attendu = (int) TABLES_ATTENDUES;
             $sql_present = is_file($pupitre . '/' . BASE_SQL);
-            if ($n === 0) $s[] = ligne('ko', 'Tables de Pupitre', 'la base est VIDE : l\'installer avec le bouton « Installer la base » ci-dessous' . ($sql_present ? '' : ' (deploy/installation.sql manque : déposer pupitre/deploy/)'));
-            elseif (!in_array('migrations', $tables, true)) $s[] = ligne('attention', 'Tables de Pupitre', $n . ' tables, sans table « migrations » : base d\'une version de Pupitre antérieure au 27/11/2026. À REMPLACER par « Installer la base » ci-dessous, après l\'avoir sauvegardée');
+            if ($n === 0) $s[] = ligne('ko', 'Tables de Pupitre', MODE === 'mise_a_jour' ? 'la base est VIDE : ce paquet de mise à jour ne porte pas de script de base, il faut le paquet d\'installation'
+                : 'la base est VIDE : l\'installer avec le bouton « Installer la base » ci-dessous' . ($sql_present ? '' : ' (deploy/installation.sql manque : déposer pupitre/deploy/)'));
+            elseif (!in_array('migrations', $tables, true)) $s[] = ligne(MODE === 'mise_a_jour' ? 'ko' : 'attention', 'Tables de Pupitre', $n . ' tables, sans table « migrations » : base d\'une version de Pupitre antérieure au 27/11/2026. '
+                . (MODE === 'mise_a_jour' ? 'Ce paquet de mise à jour ne la remplace pas : il faut le paquet d\'installation' : 'À REMPLACER par « Installer la base » ci-dessous, après l\'avoir sauvegardée'));
             elseif ($attendu > 0 && $n !== $attendu) $s[] = ligne('attention', 'Tables de Pupitre', $n . ' tables, ' . $attendu . ' attendues (une base partagée avec un autre site en compte davantage : normal dans ce cas)');
             else $s[] = ligne('ok', 'Tables de Pupitre', $n . ' tables');
             if (in_array('migrations', $tables, true)) {
@@ -393,7 +398,8 @@ function verifier(string $pupitre, string $site): array
                 $s[] = $attente === [] ? ligne('ok', 'Migrations', count($passees) . ' passées sur ' . count($fichiers) . ' fichiers, dernière : ' . end($passees))
                     : ligne('attention', 'Migrations', count($attente) . ' en attente (' . implode(', ', array_slice($attente, 0, 4)) . ') : Pupitre affichera l\'écran « Base » pour les passer');
                 if (DERNIERE_MIGRATION !== '' && !str_starts_with(DERNIERE_MIGRATION, '__') && !in_array(DERNIERE_MIGRATION, $passees, true))
-                    $s[] = ligne('attention', 'Migration du paquet', DERNIERE_MIGRATION . ' n\'est pas passée dans cette base');
+                    $s[] = ligne('attention', 'Migration du paquet', DERNIERE_MIGRATION . ' n\'est pas passée dans cette base'
+                        . (MODE === 'mise_a_jour' ? ' : se connecter à Pupitre, l\'écran « Base de données » la propose (il sauvegarde la base avant). Rien à faire ici' : ''));
             }
             if (in_array('comptes', $tables, true)) {
                 try {
@@ -562,7 +568,9 @@ if ($action === 'sauvegarder') {
 if ($action === 'installer_base') {
     [$pdo, $souci] = base_connecter($env);
     $fichier = $pupitre . '/' . BASE_SQL;
-    if (!$pdo) {
+    if (MODE === 'mise_a_jour') {
+        $bilan = ['ok' => false, 'msg' => 'Ce paquet est une mise à jour : la base en ligne est conservée, rien n\'a été fait. La migration se joue dans Pupitre (écran « Base de données »).'];
+    } elseif (!$pdo) {
         $bilan = ['ok' => false, 'msg' => 'Installation impossible : ' . $souci];
     } elseif (!is_file($fichier)) {
         $bilan = ['ok' => false, 'msg' => 'Installation impossible : ' . BASE_SQL . ' est absent. Déposer le dossier pupitre/deploy/ du paquet.'];
@@ -798,8 +806,12 @@ $fant_restants = $rapport ? fantomes_presents($site) : [];
         <input type="password" id="admin_mot_de_passe" name="admin_mot_de_passe" autocomplete="off">
         <p><button type="submit" name="action" value="creer_compte" class="second" onclick="return confirm('Créer le compte et la base du .env sur le MySQL de ce serveur ?');">Créer le compte et la base</button></p>
       <?php else: ?>
-        <p><strong>1. Sauvegarder</strong> : télécharge un <code>.sql</code> de toute la base telle qu'elle est en ligne (<?= $nb_tables ?> tables). Rien n'est gardé sur le serveur. À faire avant toute installation, même sur une base qu'on croit vide.</p>
+        <p><strong>1. Sauvegarder</strong> : télécharge un <code>.sql</code> de toute la base telle qu'elle est en ligne (<?= $nb_tables ?> tables). Rien n'est gardé sur le serveur. À faire avant toute <?= MODE === 'mise_a_jour' ? 'migration' : 'installation, même sur une base qu\'on croit vide' ?>.</p>
         <p><button type="submit" name="action" value="sauvegarder" class="second">Télécharger une sauvegarde de la base</button></p>
+      <?php endif; ?>
+      <?php if ($nb_tables !== null && MODE === 'mise_a_jour'): ?>
+        <p><strong>2. Migrer</strong> : ce paquet est une <strong>mise à jour</strong>, la base en ligne est conservée et ce bouton n'existe pas ici. Se connecter à Pupitre : tant qu'une migration attend, il n'ouvre que l'écran « Base de données », qui sauvegarde puis migre. Revenir ensuite « Relancer les contrôles ».</p>
+      <?php elseif ($nb_tables !== null): ?>
         <p><strong>2. Installer</strong> : joue <code><?= $e(BASE_SQL) ?></code> du paquet. <?= $nb_tables === 0 ? 'La base est vide : rien n\'est écrasé.' : '<span class="erreur">La base contient ' . $nb_tables . ' tables : elles seront SUPPRIMÉES et remplacées par l\'état du poste de travail (comptes compris, sans mot de passe).</span>' ?></p>
         <?php if ($nb_tables > 0): ?>
           <label class="case"><input type="checkbox" name="sauvegarde_faite" value="1"> J'ai téléchargé la sauvegarde et je l'ai rangée hors ligne.</label>

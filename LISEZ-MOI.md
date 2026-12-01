@@ -69,7 +69,7 @@ précédée : `docs/site/RAPPORT-EVOLUTIONS-ET-ROBUSTESSE-2026-11-30.md`.
   site demande : WebGL, syntaxe, API, CSS, médias, cadence, et le palier estimé, A plein / B allégé / C
   statique), à ouvrir sur une machine qui pose problème, « Copier le rapport ». Hors robots.
 - **Outils** : `sh outils/syntaxe.sh` contrôle aussi le niveau de langage (ES2020 au plus dans `js/`, hors
-  `js/lib/`) ; `python3 outils/tests-site.py` (67 contrôles dans Chrome headless : accueil, agenda, musique,
+  `js/lib/`) ; `python3 outils/tests-site.py` (69 contrôles dans Chrome headless : accueil, agenda, musique,
   aimantation, allégé, pages, diagnostic, lettre) ; `python3 outils/navigateurs-journaux.py access.log` (la
   part de chaque navigateur et le palier estimé, d'après les journaux du serveur, sans traceur) ;
   `python3 outils/nuee-boucle.py`.
@@ -208,7 +208,9 @@ MySQL) et reste séparé du site :
 - le site ne reçoit que les représentations annoncées par leur organisateur ;
 - la mise en ligne (envoi vers le serveur, git) reste manuelle. `pupitre/` est une application à part, à protéger :
   `python3 outils/paquet/fabriquer-paquet.py` fabrique le paquet de déploiement du site ET de Pupitre
-  (`_deploy/pierre-bleuse/`, avec son LISEZ-MOI), à fabriquer APRÈS la publication depuis Pupitre.
+  (`_deploy/pierre-bleuse/`, avec son LISEZ-MOI), à fabriquer APRÈS la publication depuis Pupitre ;
+  `--mise-a-jour` quand une version est déjà en ligne (fichiers et migration, base conservée, relevé HTTP
+  du serveur pour le delta et le ROLLBACK).
 
 On ne modifie donc plus à la main ni les fichiers de `data/` ni le contenu entre deux repères :
 la publication suivante l'écraserait. Ce qui se modifie à la main dans le site : les feuilles de
@@ -731,6 +733,7 @@ rien n'en dépend).
 | `python3 outils/tests-site.py [partie]` | le site dans Chrome headless : accueil, agenda (panneau), musique (geste, invitation), aimantation, mode allégé, pages, diagnostic, lettre ; `SITE_URL` pour une autre adresse |
 | `python3 outils/nuee-boucle.py` | rend `assets/media/nuee-boucle.mp4` et `nuee-affiche.jpg` : la nuée en vidéo pour les navigateurs sans WebGL2 |
 | `python3 outils/navigateurs-journaux.py access.log …` | la part de chaque navigateur et le palier estimé (plein, allégé, statique) d'après les journaux du serveur, sans traceur |
+| `python3 outils/inventaire-navigateurs.py` | l'inventaire des fonctions de navigateur employées (JS, bibliothèques, CSS, HTML) : la matière de `docs/site/MATRICE-COMPATIBILITE-NAVIGATEURS-*.md` |
 | `outils/cdp.py` | pilote Chrome headless pour tester et capturer (`molette()` envoie de vrais crans de molette) |
 | `python3 outils/temoin.py capturer dossier`, puis `comparer docs/pupitre/captures/reference dossier` | prouve que le rendu n'a pas changé : texte visible, DOM, écarts, erreurs de console, en français et en anglais |
 

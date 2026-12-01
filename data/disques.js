@@ -40,6 +40,9 @@ window.DISQUES = [
         "alt": "",
         "credit": "Our recordings"
       }
+    ],
+    "articles": [
+      "fanfare"
     ]
   },
   {
@@ -49,7 +52,10 @@ window.DISQUES = [
     "maison": "Alpha Classics",
     "descriptif": "Ensemble intercontemporain",
     "ecouter": [],
-    "commander": []
+    "commander": [],
+    "articles": [
+      "the-guardian"
+    ]
   },
   {
     "id": "viola-concertos",

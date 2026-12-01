@@ -275,8 +275,8 @@ window.LIBELLES = {
     "fr": "S'inscrire"
   },
   "lettre.note": {
-    "en": "Sign-up opening soon",
-    "fr": "Inscription bientôt ouverte"
+    "en": "A confirmation email will be sent to you. Unsubscribe in one click, from any issue.",
+    "fr": "Un e-mail de confirmation vous sera envoyé. Désinscription en un clic, dans chaque lettre."
   },
   "contact.titre": "Contacts",
   "pied.mentions": {
@@ -481,5 +481,65 @@ window.LIBELLES = {
   "disques.image.precedente": {
     "en": "Previous image",
     "fr": "Image précédente"
+  },
+  "agenda.billetterie": {
+    "en": "Tickets",
+    "fr": "Billetterie"
+  },
+  "agenda.organisateur": {
+    "en": "Organiser's website",
+    "fr": "Site de l'organisateur"
+  },
+  "agenda.page": {
+    "en": "See on the concerts page",
+    "fr": "Voir sur la page des concerts"
+  },
+  "lecteur.invite": {
+    "en": "This site has music: click anywhere to hear it",
+    "fr": "Le site est en musique : un clic pour l'entendre"
+  },
+  "lettre.piege": {
+    "en": "Leave this field empty",
+    "fr": "Ne pas remplir ce champ"
+  },
+  "lettre.envoi": {
+    "en": "Sending…",
+    "fr": "Envoi en cours…"
+  },
+  "lettre.merci": {
+    "en": "Thank you! An email is on its way: click its link to confirm your subscription.",
+    "fr": "Merci ! Un e-mail vient de vous être envoyé : cliquez sur son lien pour confirmer votre inscription."
+  },
+  "lettre.invalide": {
+    "en": "Please check the email address.",
+    "fr": "Vérifiez l'adresse e-mail."
+  },
+  "lettre.echec": {
+    "en": "The subscription could not be saved. Please try again in a moment.",
+    "fr": "L'inscription n'a pas pu être enregistrée. Réessayez dans un instant."
+  },
+  "lettre.confirmee": {
+    "en": "Your subscription is confirmed. See you soon!",
+    "fr": "Votre inscription est confirmée. À bientôt !"
+  },
+  "lettre.deja_confirmee": {
+    "en": "This subscription was already confirmed.",
+    "fr": "Cette inscription était déjà confirmée."
+  },
+  "lettre.desinscrite": {
+    "en": "You have been unsubscribed and will no longer receive the newsletter.",
+    "fr": "Vous êtes désinscrit : vous ne recevrez plus la lettre."
+  },
+  "lettre.lien_invalide": {
+    "en": "This link is no longer valid. Please subscribe again below.",
+    "fr": "Ce lien n'est plus valable. Inscrivez-vous de nouveau ci-dessous."
+  },
+  "pied.allege": {
+    "en": "Lite version",
+    "fr": "Version allégée"
+  },
+  "pied.complete": {
+    "en": "Full version",
+    "fr": "Version complète"
   }
 };

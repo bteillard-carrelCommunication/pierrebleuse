@@ -13,6 +13,8 @@ Convention : **[M]** mesuré dans le code ou sur ce poste · **[D]** déduit · 
 > de la lettre, inerte jusque-là, est relié à Pupitre et à Mailjet (double confirmation). Détail dans les deux
 > LISEZ-MOI (« Intervention des 30/11 et 01/12/2026 », « Évolutions du 30/11/2026 »). Reste à faire sur la machine
 > ancienne du client : ouvrir `diagnostic.html` et lire le palier (§ 6.1), puis les sessions manuelles du § 7.3.
+> La matrice de compatibilité par fonction, navigateur et version, établie sur le code livré, est dans
+> `MATRICE-COMPATIBILITE-NAVIGATEURS-2026-12-01.md` (même dossier) : elle remplace le § 6.2 ci-dessous.
 
 ---
 

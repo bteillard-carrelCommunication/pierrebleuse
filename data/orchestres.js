@@ -172,11 +172,5 @@ window.ORCHESTRES = [
     "ville": "Auckland",
     "lat": -36.85,
     "lon": 174.76
-  },
-  {
-    "nom": "Orchestre National du Capitole de Toulouse",
-    "ville": "Toulouse",
-    "lat": 43.6,
-    "lon": 1.44
   }
 ];

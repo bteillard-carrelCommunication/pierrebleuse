@@ -193,7 +193,8 @@ window.AGENDA_DONNEES = {
         "fr": "Parution du disque, OUR Recordings"
       },
       "tempsFort": true,
-      "lien": "https://www.ourrecordings.com/albums/ravel-abroad"
+      "lien": "https://www.ourrecordings.com/albums/ravel-abroad",
+      "lienNature": "organisateur"
     },
     {
       "id": "2026-11-07-bale",
@@ -931,7 +932,8 @@ window.AGENDA_DONNEES = {
         "fr": "Débuts avec l'orchestre"
       },
       "tempsFort": false,
-      "lien": "https://www.gso.se/en/programme/concerts/mahlers-5a/"
+      "lien": "https://www.gso.se/en/programme/concerts/mahlers-5a/",
+      "lienNature": "organisateur"
     },
     {
       "id": "2027-05-16-scala",
@@ -994,7 +996,8 @@ window.AGENDA_DONNEES = {
         "fr": "Débuts avec l'orchestre. Hommage à Luciana Pestalozza et Claudio Abbado"
       },
       "tempsFort": true,
-      "lien": "https://www.teatroallascala.org/en/season/2026-2027/concerts/visiting-italian-musical-institutions/homage-to-luciana-pestalozza-and-claudio-abbado-36-festival-milano-musica.html"
+      "lien": "https://www.teatroallascala.org/en/season/2026-2027/concerts/visiting-italian-musical-institutions/homage-to-luciana-pestalozza-and-claudio-abbado-36-festival-milano-musica.html",
+      "lienNature": "organisateur"
     }
   ]
 };

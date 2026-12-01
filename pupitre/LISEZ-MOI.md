@@ -860,7 +860,11 @@ poste) : un premier relevé réel reste à faire.
   mot de passe ni donnée de personne (voir `sql/installation/LISEZ-MOI.md`), et
   `python3 outils/paquet/fabriquer-paquet.py --env qualif|prod` fabrique le paquet de déploiement du site et
   de Pupitre, avec sa page de contrôle `deploiement.php` (sauvegarde et remplacement de la base depuis le
-  navigateur, empreinte de chaque fichier, droits, protections du web).
+  navigateur, empreinte de chaque fichier, droits, protections du web). Quand une version est déjà en ligne,
+  `--mise-a-jour` : la base est conservée et migrée depuis Pupitre (écran « Base de données »), pas de `BASE/` ;
+  le delta et le ROLLBACK se calculent contre le paquet déposé (`--reference`, par défaut le dernier fabriqué)
+  corrigé par un relevé HTTP des fichiers publics du serveur ; `--note` consigne une remarque dans les LISEZ-MOI.
+  Pupitre ne réécrit jamais `diagnostic.html` (`SITE_PAGES_OUTILS` dans `inclus/site/repli.php`).
 - **Sources suivies de la veille** (`inclus/veille_sources.php`, migration 018, écran « Veille », carte « Sources
   suivies ») : un flux RSS ou Atom, une page à surveiller, une adresse annoncée ; découverte automatique de ce
   qu'est une adresse (`veille_source_decouvrir` : le flux qu'une page annonce est préféré) ; relevé par la tâche

@@ -33,5 +33,8 @@ window.SITE = {
     "suivre": true,
     "contact": true,
     "pied": true
+  },
+  "lettre": {
+    "inscription": "http://localhost:8888/pierrebleuse/pupitre/inscription.php"
   }
 };
