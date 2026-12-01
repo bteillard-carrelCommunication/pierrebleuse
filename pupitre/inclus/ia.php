@@ -36,6 +36,16 @@ function ia_configuree(): bool
     return env('ANTHROPIC_API_KEY') !== '';
 }
 
+/**
+ * Adresse de l'API. ANTHROPIC_URL ne sert qu'aux essais, sur une fausse API de ce poste (tests/faux-services.py) :
+ * toute autre adresse est ignorée, pour que la clé ne parte jamais ailleurs que chez Anthropic.
+ */
+function ia_adresse(): string
+{
+    $u = env('ANTHROPIC_URL');
+    return preg_match('#^http://127\.0\.0\.1:\d+/#', $u) ? $u : IA_ADRESSE;
+}
+
 function ia_modele(): string
 {
     return env('ANTHROPIC_MODELE', IA_MODELE_DEFAUT);
@@ -116,7 +126,7 @@ function ia_appeler(string $objet, array $requete, ?int $tache_id = null, ?calla
         $texte = '';
         $arret = '';
         $erreur_api = '';
-        $ch = curl_init(IA_ADRESSE);
+        $ch = curl_init(ia_adresse());
         curl_setopt_array($ch, [
             CURLOPT_POST => true,
             CURLOPT_HTTPHEADER => $entetes,

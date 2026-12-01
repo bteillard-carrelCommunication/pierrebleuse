@@ -69,7 +69,7 @@ function envoyer_mail(string $a, string $nom, string $sujet, string $texte, arra
         'To' => [['Email' => $a, 'Name' => $nom ?: $a]],
         'Subject' => $sujet,
         'TextPart' => $texte . (!empty($o['bouton'][1]) && !str_contains($texte, $o['bouton'][1]) ? "\n\n" . $o['bouton'][0] . ' : ' . $o['bouton'][1] : ''),
-        'HTMLPart' => mail_gabarit($o['titre'] ?? $sujet, $texte, $o),
+        'HTMLPart' => $o['html'] ?? mail_gabarit($o['titre'] ?? $sujet, $texte, $o),       // html : un message déjà composé (mails aux inscrits de la lettre, inclus/lettre.php)
     ];
     if (!empty($o['repondre_a']) && filter_var($o['repondre_a'], FILTER_VALIDATE_EMAIL)) $message['ReplyTo'] = ['Email' => $o['repondre_a']];
     $charge = json_encode(['Messages' => [$message]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

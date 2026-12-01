@@ -18,7 +18,11 @@ const TACHES = [
     'metricool_releve' => 'metricool_tache',
     'annuaire_completer' => 'annuaire_completer_tache',
     'veille' => 'veille_tache',
+    'veille_sources' => 'veille_sources_tache',
     'courrier' => 'courrier_tache',
+    'publication_redaction' => 'publication_redaction_tache',
+    'visuel_completer' => 'visuel_completer_tache',
+    'objet_infos' => 'objet_infos_tache',
 ];
 
 const TACHE_DELAI = 1200;      // une tâche « en cours » depuis vingt minutes est tenue pour interrompue
@@ -137,14 +141,22 @@ function taches_en_cours(): int
  * Travaux réguliers : ce qui se fait dans la journée, sans attendre la nuit. Les aperçus expirés sont
  * retirés ; les invitations à déposer des images partent la veille des concerts. Appelés à chaque
  * passage du cron et, sur un poste sans cron, à l'ouverture du tableau de bord (au plus une fois par
- * quart d'heure, sauf $forcer). Rend ce qui a été fait : ['apercus' => n, 'invitations' => n].
+ * quart d'heure, sauf $forcer). Les règles de préparation de la communication y sont appliquées
+ * (inclus/regles.php), et la parution des publications programmées est contrôlée sur Metricool (inclus/metricool.php : au cron ;
+ * sur le web, le script du cron est lancé en arrière-plan s'il y a quelque chose à contrôler).
+ * Rend ce qui a été fait : ['apercus' => n, 'invitations' => n, 'regles' => n, 'publications' => n].
  */
 function travaux_reguliers(bool $forcer = false): array
 {
     try {
         if (!$forcer && (int) reglage('travaux_le') > time() - 900) return [];
         reglage_ecrire('travaux_le', (string) time());
-        return array_filter(['apercus' => apercus_purger(), 'invitations' => depots_inviter_veille()]);
+        $fait = array_filter(['apercus' => apercus_purger(), 'invitations' => depots_inviter_veille(), 'regles' => count(regles_appliquer()), 'publications' => publications_controle_lancer(),
+            'sources' => function_exists('veille_sources_lancer') ? veille_sources_lancer() : 0]);
+        // une règle vient de préparer des publications (leurs textes sont demandés à l'IA), ou des sources suivies sont à
+        // relever : la tâche n'attend pas le prochain passage
+        if ((!empty($fait['regles']) || !empty($fait['sources'])) && !en_cli() && !cron_en_tour()) taches_lancer_en_fond();
+        return $fait;
     } catch (Throwable $e) {
         journal_fichier('erreurs', 'travaux réguliers : ' . $e->getMessage());
         return [];
@@ -168,11 +180,55 @@ function travaux_de_nuit(bool $forcer = false): bool
     try {
         if (bd_colonne_existe('veille', 'empreinte') && veille_requetes()) tache_creer('veille', ['jours' => 14, 'ia' => in_array((int) date('N'), [1, 4], true)]);
         if (function_exists('metricool_configure') && metricool_configure() && metricool_marque()['id'] !== '' && bd_table_existe('posts_sociaux')) tache_creer('metricool_releve', ['jours' => 60]);
+        // la lettre : les tentatives d'inscription de la veille sont effacées, la liste Mailjet rattrapée
+        if (function_exists('inscriptions_nuit')) inscriptions_nuit();
     } catch (Throwable $e) {
         journal_fichier('erreurs', 'travaux de nuit : ' . $e->getMessage());
     }
     reglage_ecrire('nuit_le', date('Y-m-d'));
     return true;
+}
+
+/** Vrai pendant un tour des tâches de fond lancé par le web (cron.php) : tout se fait alors en ligne, comme en CLI. */
+function cron_en_tour(): bool
+{
+    return defined('CRON_TOUR');
+}
+
+/**
+ * Un tour complet des tâches de fond : ce que fait cron/taches.php à chaque passage. Appelé par le cron
+ * (ligne de commande) et par cron.php (adresse web à clé, pour un service externe d'appel d'adresses ou un
+ * lancement à la main sur un serveur sans cron). Rend les lignes du compte rendu, horodatées.
+ */
+function cron_tour(bool $nuit = false): array
+{
+    if (!defined('CRON_TOUR')) define('CRON_TOUR', true);
+    $lignes = [];
+    $dire = function (string $s) use (&$lignes) { $lignes[] = date('H:i:s') . ' ' . $s; };
+    foreach (taches_executer() as [$id, $type, $statut, $message]) $dire("tâche $id ($type) : $statut · $message");
+    $reguliers = travaux_reguliers(true);
+    foreach ($reguliers as $quoi => $n) {
+        $dire(match ($quoi) {
+            'apercus' => pluriel($n, 'aperçu expiré retiré', 'aperçus expirés retirés'),
+            'regles' => pluriel($n, 'action de communication préparée par une règle', 'actions de communication préparées par des règles'),
+            'publications' => pluriel($n, 'publication contrôlée sur Metricool', 'publications contrôlées sur Metricool'),
+            'sources' => pluriel($n, 'source suivie à relever', 'sources suivies à relever'),
+            default => pluriel($n, 'invitation à déposer des images envoyée', 'invitations à déposer des images envoyées'),
+        });
+    }
+    // les règles viennent de préparer des publications (leurs textes sont demandés à l'IA), ou des sources suivies
+    // attendent leur relevé : dans la foulée
+    if (!empty($reguliers['regles']) || !empty($reguliers['sources'])) foreach (taches_executer() as [$id, $type, $statut, $message]) $dire("tâche $id ($type) : $statut · $message");
+    // la boîte aux lettres : relevée toutes les demi-heures, quand elle est reliée
+    if (imap_configure() && strtotime(reglage('courrier_le') ?: '1970-01-01') < time() - 1800) {
+        [$gardes, , $erreur] = courrier_relever();
+        courrier_suivre_envois();
+        $dire('courrier : ' . ($erreur !== '' ? $erreur : pluriel($gardes, 'retour rattaché', 'retours rattachés')));
+        if ($gardes) alertes_recalculer();
+    }
+    if (travaux_de_nuit($nuit)) $dire('travaux de nuit : alertes recalculées');
+    if (!$lignes) $dire('rien à faire');
+    return $lignes;
 }
 
 // ---------- Analyse d'une bande-son (outils/analyse-bande-son.py du site) ----------

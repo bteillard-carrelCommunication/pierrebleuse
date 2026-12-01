@@ -66,6 +66,36 @@ if (est_post()) {
         }
         rediriger(url('visuels') . '#e-' . $e['id']);
     }
+    // --- l'IA regarde l'image et propose le texte alternatif et les points de cadrage : rien n'est écrit tant qu'on ne reprend pas
+    if ($e && $action === 'completer') {
+        if (!ia_configuree()) message('erreur', 'L\'IA n\'est pas configurée (ANTHROPIC_API_KEY dans pupitre/.env).');
+        else {
+            $tache = tache_creer('visuel_completer', ['element' => (int) $e['id']]);
+            if (!taches_lancer_en_fond()) message('alerte', 'La demande attend le prochain passage des tâches de fond (cron).');
+            rediriger(url('visuels', ['tache' => $tache]) . '#e-' . $e['id']);
+        }
+        rediriger(url('visuels') . '#e-' . $e['id']);
+    }
+    if ($e && in_array($action, ['reprendre', 'ecarter'], true)) {
+        $prop = visuel_proposition((int) $e['id']);
+        if ($prop && $action === 'reprendre') {
+            $pr = $e['p'];
+            $quoi = array_filter(is_array($_POST['prendre'] ?? null) ? $_POST['prendre'] : ['alt' => 1, 'cadrage' => 1]);
+            $d = [];
+            if (!empty($quoi['alt'])) $d['alt_en'] = $prop['alt'];
+            if (!empty($quoi['cadrage'])) { $pr['position'] = $prop['position']; $pr['mobile'] = $prop['mobile']; $d['parametres'] = json_encode($pr ?: new stdClass(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); }
+            if (!$d) message('alerte', 'Cochez ce qu\'il faut reprendre : le texte alternatif, le cadrage, ou les deux.');
+            else {
+                objet_enregistrer('medias_usages', (int) $e['id'], $d, 'element', 'Bloc « ' . $nom_bloc($e['objet_id']) . ' » · ' . ($e['media'] ? media_nom($e['media']) : 'élément') . ' : proposition de l\'IA reprise');
+                @unlink(visuel_proposition_fichier((int) $e['id']));
+                message('ok', 'Proposition reprise : relisez les champs, corrigez-les au besoin. Le site suivra à la prochaine publication.');
+            }
+        } elseif ($prop) {
+            @unlink(visuel_proposition_fichier((int) $e['id']));
+            message('ok', 'Proposition écartée : rien n\'a changé.');
+        }
+        rediriger(url('visuels') . '#e-' . $e['id']);
+    }
     if ($e && $action === 'enregistrer') {
         $r = is_array($_POST['e'][$e['id']] ?? null) ? $_POST['e'][$e['id']] : [];
         $t = fn(string $k) => trim((string) ($r[$k] ?? ''));
@@ -122,6 +152,8 @@ if (est_post()) {
 }
 
 $fautif = $erreurs ? (recu_entier('id') ?? 0) : 0;
+$tache_ia = recu_entier('tache') ? tache_lire(recu_entier('tache')) : null;
+$tache_element = $tache_ia && $tache_ia['type'] === 'visuel_completer' ? (int) (json_decode((string) $tache_ia['charge'], true)['element'] ?? 0) : 0;
 ?>
 <div class="titre"><h1>Blocs visuels</h1><span class="titre__suite">data/visuels.js</span></div>
 <p class="intro">Chaque bloc porte une liste d'éléments : image fixe, image animée, vidéo. Le premier élément publié décide de ce que le site montre : une image, ou la suite des vidéos publiées, que le visiteur parcourt une à une. Les autres éléments restent en réserve. Sur un bloc visuel, le vol d'étourneaux n'est pas visible.</p>
@@ -160,6 +192,17 @@ $fautif = $erreurs ? (recu_entier('id') ?? 0) : 0;
         <button type="submit" name="action" value="descendre" class="outil" aria-label="Descendre cet élément" title="Descendre"<?= $i === count($elements) - 1 ? ' disabled' : '' ?>>↓</button>
       </span>
     </div>
+    <?php if ($tache_element === (int) $el['id']): ?><?= suivi_tache($tache_ia) ?><?php endif; ?>
+    <?php if ($prop = visuel_proposition((int) $el['id'])): ?>
+      <div class="encart proposition-ia"><?= icone('ia') ?><div>
+        <p><strong>Proposition de l'IA</strong><?= !empty($prop['le']) ? ' (' . e(il_y_a($prop['le'])) . ')' : '' ?>, d'après l'image. Rien n'est changé tant que vous ne la reprenez pas.</p>
+        <label class="proposition-ia__ligne"><input type="checkbox" name="prendre[alt]" value="1" checked> <span><strong>Texte alternatif :</strong> <span lang="en"><?= e($prop['alt']) ?></span></span></label>
+        <label class="proposition-ia__ligne"><input type="checkbox" name="prendre[cadrage]" value="1" checked> <span><strong>Cadrage :</strong> écran large <?= (int) $prop['position'][0] ?> % / <?= (int) $prop['position'][1] ?> % ; téléphone <?= (int) $prop['mobile'][0] ?> % / <?= (int) $prop['mobile'][1] ?> %</span></label>
+        <?php if (($prop['remarque'] ?? '') !== ''): ?><p class="discret"><?= e($prop['remarque']) ?></p><?php endif; ?>
+        <p class="actions"><button type="submit" name="action" value="reprendre" class="bouton bouton--petit bouton--sombre">Reprendre ce qui est coché</button>
+          <button type="submit" name="action" value="ecarter" class="bouton bouton--petit">Écarter</button></p>
+      </div></div>
+    <?php endif; ?>
     <div class="visuel-grille">
       <div>
         <?php if ($m && $m['type'] === 'image'): ?>
@@ -228,6 +271,7 @@ $fautif = $erreurs ? (recu_entier('id') ?? 0) : 0;
     </div>
     <div class="actions">
       <button type="submit" name="action" value="enregistrer" class="bouton bouton--plein">Enregistrer cet élément</button>
+      <?php if ($m && media_youtube($m) === ''): ?><button type="submit" name="action" value="completer" class="bouton"<?= ia_configuree() ? ' title="L\'IA regarde l\'image et propose le texte alternatif et les points de cadrage"' : ' disabled title="L\'IA n\'est pas configurée"' ?>><?= icone('ia') ?>Compléter les champs avec l'IA</button><?php endif; ?>
       <?php if ($el['nature'] === 'video' && !empty($pp['son']) && $m && media_youtube($m) === ''): ?><button type="submit" name="action" value="analyser" class="bouton">Analyser la bande-son</button><?php endif; ?>
       <button type="submit" name="action" value="retirer" class="bouton bouton--danger" data-confirmer="Retirer cet élément du bloc ? Son média reste dans la médiathèque.">Retirer du bloc</button>
     </div>

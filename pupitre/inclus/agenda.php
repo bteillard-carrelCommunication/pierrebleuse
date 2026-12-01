@@ -216,7 +216,7 @@ function heure_artiste(string $date, ?string $heure, string $fuseau_salle): stri
 }
 
 /**
- * Représentations de l'agenda, avec leur concert. Filtres : statut, maison, type, du, au, q.
+ * Représentations de l'agenda, avec leur concert. Filtres : statut, maison, type, type_sauf (une nature exclue), du, au, q.
  * Chaque ligne porte lieu_salle, lieu_ville, lieu_pays (ceux de la date, sinon ceux du concert).
  */
 function agenda_representations(array $filtres = []): array
@@ -227,6 +227,7 @@ function agenda_representations(array $filtres = []): array
     if (!empty($filtres['sauf_annulees'])) $ou[] = "r.statut <> 'annulee'";
     if (!empty($filtres['maison'])) { $ou[] = 'c.maison_id = ?'; $p[] = (int) $filtres['maison']; }
     if (!empty($filtres['type'])) { $ou[] = 'c.type = ?'; $p[] = $filtres['type']; }
+    if (!empty($filtres['type_sauf'])) { $ou[] = 'c.type <> ?'; $p[] = $filtres['type_sauf']; }
     if (!empty($filtres['du'])) { $ou[] = 'r.date >= ?'; $p[] = $filtres['du']; }
     if (!empty($filtres['au'])) { $ou[] = 'r.date <= ?'; $p[] = $filtres['au']; }
     if (!empty($filtres['q'])) {

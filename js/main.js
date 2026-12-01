@@ -70,6 +70,18 @@
   const TACTILE = matchMedia('(hover: none), (pointer: coarse)').matches;
   const ETROIT = matchMedia('(max-width: 720px)');           // téléphone : la barre du haut est là d'emblée (css/site.css)
   const SANS_LENIS = url.get('nolenis') === '1';
+  const NUEE_OFF = url.get('nuee') === '0';                   // pas de nuée, comme sur une machine sans WebGL2 (essais)
+  // Mode allégé (palier B du site) : demandé par ?lite=1 ou par la préférence « Version allégée » du
+  // pied de page (localStorage), imposé quand la nuée est indisponible, ou décidé en cours de route
+  // par le gouverneur d'images par seconde (passerEnAllege). ?lite=0 oublie la préférence.
+  const CLE_ALLEGE = 'pb-allege';
+  const local = {
+    lire(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
+    ecrire(k, v) { try { if (v === null) window.localStorage.removeItem(k); else window.localStorage.setItem(k, v); } catch (e) { /* stockage indisponible */ } },
+  };
+  if (url.get('lite') === '0') local.ecrire(CLE_ALLEGE, null);
+  let ALLEGE = url.get('lite') === '1' || local.lire(CLE_ALLEGE) === '1' || NUEE_OFF;
+  let raisonAllege = NUEE_OFF ? 'nuée coupée (?nuee=0)' : (ALLEGE ? 'demandé' : '');
   racineDoc.classList.add(TACTILE ? 'is-touch' : 'is-pointer');
   if (REDUIT) racineDoc.classList.add('reduit');
 
@@ -80,7 +92,9 @@
   const FONDU = 2.5;                        // s : musique ↔ programme autonome
   const FONDU_TITRE = 2;                    // s : ancien titre → nouveau
   const FONDU_VIDEO = 1.5;                  // s : musique ↔ son de la vidéo d'un bloc visuel
-  const SEUIL_AIMANT = 0.10;                // part d'une section à l'écran qui déclenche l'aimantation
+  const AIMANT_BANDE = 0.18;                // part de la hauteur d'écran : à moins de ça d'une frontière, à l'arrêt, la page s'aligne
+  const AIMANT_REPOS = 160;                 // ms sans mouvement avant de tenir le défilement pour arrêté
+  const IPS_MIN = 30;                       // images par seconde : en dessous trois secondes de suite, le site passe en mode allégé
   const FIGURES = ['auto', 'traine', 'masse', 'voile', 'fil'];
   const PLAYLIST = Array.isArray(window.PLAYLIST) ? window.PLAYLIST : [];
 
@@ -120,6 +134,7 @@
   const enHtml = (s) => (C ? C.html(s) : String(s));
   const brut = (s) => (C ? C.brut(s) : String(s));
   const t = (cle, repli) => (C && C.t(cle)) || repli;
+  const economieDonnees = () => !!(navigator.connection && navigator.connection.saveData);
 
   /* ---------- éléments ---------- */
   const canvas = $('[data-nuee]');
@@ -163,6 +178,8 @@
   let mur = 0, dernier = performance.now(), sale = true;
   let vLisse = 0, yPrec = null, dprVu = window.devicePixelRatio || 1;
   let nImages = 0, tIps = performance.now(), ips = 0, tHud = 0, opaciteVue = -1, canvasVisible = null, sansNueeVu = null, hintVu = null, barreVue = -1;
+  let lentes = 0;                  // secondes de suite sous IPS_MIN (gouverneur)
+  const tDebut = performance.now();
   const L = { vw: innerWidth, vh: innerHeight, cw: innerWidth, ch: innerHeight, dpr: 1, rect: { x: 0, y: 0, w: innerWidth, h: innerHeight } };
   const dern = { v: 0, params: null, opacite: 0, sources: [], barre: 0 };
 
@@ -179,10 +196,24 @@
 
   /* ---------- la nuée ---------- */
   const appareil = (P && P.APPAREILS && P.APPAREILS[TACTILE ? 'tactile' : 'ordinateur']) || { maxPoints: 60000, dprMax: 1.5 };
-  if (N && P && canvas && typeof N.create === 'function') {
-    nuee = sur('Nuee.create', () => N.create(canvas, { maxPoints: appareil.maxPoints, dprMax: appareil.dprMax, tactile: TACTILE }), null) || null;
+  if (N && P && canvas && !NUEE_OFF && typeof N.create === 'function') {
+    // conserverTampon (?tampon=1) : le canvas garde son image, pour la capturer (outils/nuee-boucle.py)
+    nuee = sur('Nuee.create', () => N.create(canvas, { maxPoints: appareil.maxPoints, dprMax: appareil.dprMax, tactile: TACTILE, conserverTampon: url.get('tampon') === '1' }), null) || null;
   }
   const nueeOk = () => !!nuee && !nueeEnPanne && nuee.ok !== false;
+  // Sans nuée (WebGL2 absent ou refusé, moteur absent, ?nuee=0) : le site est allégé, et la vidéo
+  // de l'ouverture (une boucle du vol, rendue une fois par le moteur) tient la place de la nuée.
+  if (!nueeOk() && !ALLEGE) { ALLEGE = true; raisonAllege = nuee ? 'WebGL2 indisponible' : 'moteur de la nuée indisponible'; }
+  racineDoc.classList.toggle('allege', ALLEGE);
+  if (!nueeOk()) racineDoc.classList.add('sans-nuee');
+  const nueeVideo = $('[data-nuee-video]');
+  function demarrerNueeVideo() {
+    if (!nueeVideo || nueeOk()) return;
+    nueeVideo.hidden = false;
+    if (REDUIT || G().animation === false) return;           // l'affiche seule
+    nueeVideo.preload = 'auto';
+    sur('vidéo de la nuée', () => { const p = nueeVideo.play(); if (p && p.catch) p.catch(() => {}); });
+  }
 
   /* ---------- musique : titres, lecteur, pistes pré-analysées ---------- */
   const titres = PLAYLIST.map((d, i) => ({ d, i, piste: null, charge: false }));
@@ -230,7 +261,14 @@
     if (!T || !audio) return;
     if (lecteur && typeof lecteur.detruire === 'function') sur('lecteur.detruire', () => lecteur.detruire());
     const src = T.d.src;
-    if (audio.getAttribute('src') !== src) { audio.pause(); audio.setAttribute('src', src); sur('audio.load', () => audio.load()); }
+    if (audio.getAttribute('src') !== src) {
+      audio.pause();
+      // le morceau se met en mémoire tout de suite sur ordinateur : au premier geste, le son part sans attendre ;
+      // sur tactile ou en économie de données, rien n'est téléchargé avant la lecture
+      audio.preload = (TACTILE || economieDonnees()) ? 'none' : 'auto';
+      audio.setAttribute('src', src);
+      sur('audio.load', () => audio.load());
+    }
     audio.loop = false;
     let l = null;
     if (S && typeof S.lecteur === 'function') l = sur('Sync.lecteur', () => S.lecteur({ media: audio, boucle: null, debut: 0 }), null);
@@ -295,27 +333,42 @@
     });
   }
 
-  // Premier geste : la lecture automatique refusée part au premier clic ou à la première touche
-  // (le défilement n'est pas un geste pour le navigateur). Les commandes du lecteur et le panneau
-  // s'occupent d'elles-mêmes.
+  // Premier geste : la lecture automatique refusée part au premier geste qui compte pour le
+  // navigateur : clic, appui (souris, barre de défilement), fin d'un tap, touche. Le défilement à la
+  // molette ou au doigt n'en est pas un. Un geste qui n'a pas suffi (un appui au doigt, par
+  // exemple) réarme l'attente : le suivant retentera. Les commandes du lecteur et le panneau
+  // s'occupent d'elles-mêmes. Tant qu'on attend, une invitation discrète le dit, jusqu'au premier
+  // défilement ou au premier geste.
   const TOUCHES_MUETTES = ['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Escape', 'CapsLock'];
+  const GESTES = ['pointerdown', 'mousedown', 'pointerup', 'click', 'keydown', 'touchend'];
+  const invites = $$('[data-invite]');
+  let inviteVue = false;
+  function majInvite() {
+    const voir = attenteGeste && !inviteVue && !gel;
+    for (const n of invites) n.hidden = !voir;
+    racineDoc.classList.toggle('invite-visible', voir);
+  }
   function surGeste(e) {
     if (!attenteGeste) return;
     if (e.type === 'keydown' && (TOUCHES_MUETTES.indexOf(e.key) >= 0 || estSaisie(e.target))) return;
+    if ((e.type === 'pointerdown' || e.type === 'mousedown' || e.type === 'pointerup') && e.button !== 0) return;
     const c = e.target && e.target.closest ? e.target : null;
     if (c && (c.closest('[data-lecteur]') || c.closest('.reglages'))) return;
+    inviteVue = true;
     desarmerGeste();
     lire(true);
   }
   function armerGeste() {
     if (attenteGeste) return;
     attenteGeste = true;
-    for (const ev of ['click', 'keydown', 'touchend']) document.addEventListener(ev, surGeste, true);
+    for (const ev of GESTES) document.addEventListener(ev, surGeste, true);
+    majInvite();
   }
   function desarmerGeste() {
     if (!attenteGeste) return;
     attenteGeste = false;
-    for (const ev of ['click', 'keydown', 'touchend']) document.removeEventListener(ev, surGeste, true);
+    for (const ev of GESTES) document.removeEventListener(ev, surGeste, true);
+    majInvite();
   }
 
   /* ---------- lecteur : boutons, liste des titres (ouverture et barre du haut) ---------- */
@@ -593,6 +646,12 @@
   }
   function majScene(S, dt, y) {
     const v = S.v;
+    // la vidéo se met en mémoire quand sa section approche (deux écrans et demi), pour partir sans noir ;
+    // sur tactile ou en économie de données, seulement ses métadonnées
+    if (v && !S.youtube && !S.precharge && y + L.vh * 2.5 > S.haut) {
+      S.precharge = true;
+      if (v.readyState === 0) { v.preload = (TACTILE || economieDonnees()) ? 'metadata' : 'auto'; sur('video.load', () => v.load()); }
+    }
     S.vue = clamp01((Math.min(y + L.vh, S.haut + S.h) - Math.max(y, S.haut)) / Math.max(1, Math.min(L.vh, S.h)));
     const veut = S.vue >= 0.5 && G().animation !== false && !REDUIT && !gel;
     if (veut !== S.actif) { S.actif = veut; if (veut) entrerScene(S); else quitterScene(S); }
@@ -624,6 +683,7 @@
   const AN = window.SiteAnimations || null;
   const lumieres = [];
   for (const sec of $$('[data-animation]')) {
+    if (ALLEGE) { sec.classList.add('lumiere-echec'); continue; }       // mode allégé : l'image seule, en pleine lumière
     const module = sec.getAttribute('data-animation');
     const reglages = sur('réglages de l\'animation', () => JSON.parse(sec.getAttribute('data-animation-reglages') || '{}'), {}) || {};
     const foc = (sec.getAttribute('data-focal') || '').split(',').map(Number);
@@ -637,52 +697,46 @@
   if (!AN && $('[data-animation]')) avertir('animations.js absent : images animées en image seule');
 
   /* ---------- aimantation des sections ---------- */
-  // Une zone par section de la page, pied compris. auto : défilement automatique en cours ;
-  // trajet : défilement programmé par contenu.js (menu, logo, retour en haut) ; silence : fin d'un
-  // trajet automatique, la queue d'inertie du pavé tactile est avalée jusqu'au geste suivant.
+  // Une zone par section de la page, pied compris. Depuis le 30/11/2026, l'aimantation est de
+  // PROXIMITÉ, à l'arrêt, jamais verrouillée : pendant que le visiteur défile, rien ne bouge. Quand
+  // le défilement s'arrête (plus de mouvement depuis AIMANT_REPOS ms, Lenis au repos), si une
+  // frontière de section est proche (à moins d'AIMANT_BANDE de la hauteur de l'écran), la page glisse
+  // jusqu'à elle en moins d'une seconde, et tout geste l'interrompt. Loin d'une frontière : rien.
+  // Suspendue pendant les trajets programmés (menu, logo, retour en haut : pb:trajet de contenu.js),
+  // 1,5 s après Tab, pendant qu'on tient l'ascenseur ou l'écran (tactile), un court instant après un
+  // geste qui a interrompu un glissement, en mouvement réduit et en mode allégé.
   const zones = $$('main > section, footer.pied').map((el) => ({ el, haut: 0, h: 0 }));
-  const aimant = { auto: null, trajet: null, dir: 0, y: null, aVoir: false, repos: 0, pause: 0, roue: -1e9, silence: 0, doigt: false, ascenseur: false, n: 0 };
-  const aimantActif = () => G().aimant !== false && !REDUIT && !gel && zones.length > 1;
-  // Section à rejoindre depuis y dans le sens dir, ou null. Vers le bas : la première section dont
-  // le haut est entré dans la fenêtre d'au moins SEUIL_AIMANT (de sa hauteur, plafonnée à l'écran),
-  // on s'aligne sur son haut. Vers le haut : la dernière section dont le bas est entré d'autant,
-  // on s'aligne sur son haut si elle tient dans l'écran, sinon sur son bas (on y arrive par la fin).
-  function cibleAimant(y, dir) {
-    const vh = L.vh, max = Math.max(0, racineDoc.scrollHeight - vh);
-    if (dir > 0) {
-      for (const z of zones) {
-        if (z.haut <= y + 1) continue;
-        if (z.haut >= y + vh) break;
-        const c = Math.min(z.haut, max);
-        return (y + vh - z.haut >= SEUIL_AIMANT * Math.min(z.h, vh) && c > y + 1) ? c : null;
-      }
-    } else if (dir < 0) {
-      for (let i = zones.length - 1; i >= 0; i--) {
-        const z = zones[i], bas = z.haut + z.h;
-        if (bas >= y + vh - 1) continue;
-        if (bas <= y) break;
-        const c = Math.max(0, z.h <= vh + 1 ? z.haut : bas - vh);
-        return (bas - y >= SEUIL_AIMANT * Math.min(z.h, vh) && c < y - 1) ? c : null;
+  const aimant = { auto: null, trajet: null, dir: 0, y: null, aVoir: false, repos: 0, pause: 0, doigt: false, ascenseur: false, n: 0 };
+  const aimantActif = () => G().aimant !== false && !REDUIT && !ALLEGE && !gel && zones.length > 1;
+  // La frontière de section la plus proche de y, si elle est dans la bande : le haut d'une section
+  // (on s'aligne dessus) ou, pour une section plus haute que l'écran, son bas (on y arrive par la fin).
+  function cibleProche(y) {
+    const vh = L.vh, max = Math.max(0, racineDoc.scrollHeight - vh), bande = AIMANT_BANDE * vh;
+    let meilleure = null, ecart = bande + 1;
+    for (const z of zones) {
+      const candidats = [Math.min(z.haut, max)];
+      if (z.h > vh + 1) candidats.push(Math.max(0, Math.min(z.haut + z.h - vh, max)));
+      for (const c of candidats) {
+        const d = Math.abs(c - y);
+        if (d > 1.5 && d <= bande && d < ecart) { ecart = d; meilleure = c; }
       }
     }
-    return null;
+    return meilleure;
   }
-  function finAimant(now) {
-    aimant.auto = null;
-    aimant.dir = 0;
-    aimant.aVoir = false;
-    aimant.silence = now - aimant.roue < 140 ? now + 1000 : 0;
+  function finAimant() { aimant.auto = null; aimant.dir = 0; aimant.aVoir = false; }
+  // Un geste pendant un glissement : le visiteur reprend la main, et l'aimantation se tait un instant.
+  function interrompreAimant() {
+    if (!aimant.auto) return;
+    finAimant();
+    aimant.pause = performance.now() + 700;
   }
   function lancerAimant(cible, y, now) {
-    const duree = Math.min(1.6, 0.85 + Math.abs(cible - y) / 1500);
-    aimant.auto = { cible, fin: now + duree * 1000 + 500 };
+    const duree = Math.min(0.9, 0.55 + Math.abs(cible - y) / 2500);
+    aimant.auto = { cible, fin: now + duree * 1000 + 300 };
     aimant.n++;
     if (lenis) {
-      // départ franc (la page est déjà en mouvement), résolution longue ; verrouillé jusqu'à l'arrivée
-      sur('lenis.scrollTo', () => lenis.scrollTo(cible, {
-        duration: duree, easing: (x) => 1 - Math.pow(1 - x, 2.4), lock: true, force: true,
-        onComplete: () => finAimant(performance.now()),
-      }));
+      // sans verrou : un cran de molette remplace l'animation (Lenis le fait de lui-même)
+      sur('lenis.scrollTo', () => lenis.scrollTo(cible, { duration: duree, easing: (x) => 1 - Math.pow(1 - x, 3), lock: false, force: true, onComplete: finAimant }));
     } else {
       window.scrollTo({ top: cible, behavior: 'smooth' });
     }
@@ -695,45 +749,50 @@
       if (Math.abs(y - A.trajet.cible) < 2 || now > A.trajet.fin) { A.trajet = null; A.dir = 0; A.aVoir = false; }
       return;
     }
-    if (A.auto) {
-      if (now > A.auto.fin || (!lenis && Math.abs(y - A.auto.cible) < 1.5)) finAimant(now);
+    if (A.auto) {                                    // glissement en cours : fini quand on y est, ou quand le temps est passé
+      if (now > A.auto.fin || Math.abs(y - A.auto.cible) < 1.5) finAimant();
       return;
     }
-    if (!aimantActif() || now < A.pause || A.ascenseur) { A.dir = 0; A.aVoir = false; return; }
-    if (dy !== 0) { A.dir = dy > 0 ? 1 : -1; A.aVoir = true; A.repos = now; }
-    if (!A.aVoir) return;
-    let c = null;
-    if (lenis) {                                     // défilement lissé : dès que le seuil est franchi
-      if (dy !== 0) c = cibleAimant(y, A.dir);
-    } else if (dy === 0 && !A.doigt && now - A.repos > 140) {
-      A.aVoir = false;                               // défilement natif : à l'arrêt du geste
-      c = cibleAimant(y, A.dir);
-    }
+    if (!aimantActif() || now < A.pause || A.ascenseur || A.doigt) { A.dir = 0; A.aVoir = false; return; }
+    if (dy !== 0) { A.dir = dy > 0 ? 1 : -1; A.aVoir = true; A.repos = now; return; }   // en mouvement : on ne touche à rien
+    if (!A.aVoir || now - A.repos < AIMANT_REPOS) return;
+    if (lenis && typeof lenis.velocity === 'number' && Math.abs(lenis.velocity) > 0.5) return;   // Lenis finit son lissage
+    A.aVoir = false;
+    const c = cibleProche(y);
     if (c !== null) lancerAimant(c, y, now);
   }
   if (zones.length > 1) {
-    addEventListener('wheel', (e) => {
-      const now = performance.now();
-      const calme = now - aimant.roue > 140;         // la molette (ou l'inertie du pavé tactile) s'était tue
-      aimant.roue = now;
-      if (aimant.auto && !lenis) { e.preventDefault(); return; }      // trajet natif : la molette ne l'interrompt pas
-      if (!aimant.silence) return;
-      if (calme || now > aimant.silence) aimant.silence = 0;          // nouveau geste : il passe
-      else { e.preventDefault(); e.stopPropagation(); }               // queue d'inertie du geste précédent
-    }, { passive: false, capture: true });
-    addEventListener('touchstart', () => { aimant.doigt = true; aimant.auto = null; }, { passive: true, capture: true });
+    addEventListener('wheel', interrompreAimant, { passive: true, capture: true });
+    addEventListener('touchstart', () => { aimant.doigt = true; interrompreAimant(); }, { passive: true, capture: true });
     for (const ev of ['touchend', 'touchcancel']) addEventListener(ev, (e) => { aimant.doigt = !!(e.touches && e.touches.length); aimant.repos = performance.now(); }, { passive: true, capture: true });
     // ascenseur tenu à la souris : on ne le lui arrache pas
-    addEventListener('mousedown', (e) => { if (e.target === racineDoc) aimant.ascenseur = true; }, true);
+    addEventListener('mousedown', (e) => { if (e.target === racineDoc) { aimant.ascenseur = true; interrompreAimant(); } }, true);
     addEventListener('mouseup', () => { aimant.ascenseur = false; }, true);
-    // navigation au clavier par Tab : le navigateur amène l'élément actif à l'écran, on le laisse faire
-    addEventListener('keydown', (e) => { if (e.key === 'Tab') aimant.pause = performance.now() + 1500; }, true);
+    // navigation au clavier : par Tab, le navigateur amène l'élément actif à l'écran ; par les touches de défilement, le visiteur conduit
+    addEventListener('keydown', (e) => { if (e.key === 'Tab') aimant.pause = performance.now() + 1500; else if (aimant.auto && !estSaisie(e.target)) interrompreAimant(); }, true);
     addEventListener('pb:trajet', (e) => {
       const d = (e && e.detail) || {};
       aimant.trajet = { cible: Number(d.y) || 0, fin: performance.now() + (Number(d.duree) || 0) * 1000 + 500 };
       aimant.auto = null;
-      aimant.silence = 0;
     });
+  }
+
+  /* ---------- mode allégé ---------- */
+  // Le palier « allégé » du site : pas de défilement lissé, pas d'aimantation, apparitions sans flou,
+  // nuée à moitié de densité (ou absente : la vidéo de l'ouverture la remplace, voir demarrerNueeVideo).
+  // Choisi au chargement (?lite=1, préférence « Version allégée » du pied de page, nuée indisponible,
+  // ?nuee=0) ou en cours de route par le gouverneur : moins de IPS_MIN images par seconde pendant
+  // trois secondes, et l'on y passe pour de bon, sans rien demander.
+  function passerEnAllege(raison) {
+    if (ALLEGE) return;
+    ALLEGE = true;
+    raisonAllege = raison;
+    racineDoc.classList.add('allege');
+    if (lenis) { sur('lenis.destroy', () => lenis.destroy()); lenis = null; }
+    finAimant();
+    for (const r of revelations) { r.el.style.transform = ''; r.el.style.filter = ''; }
+    sale = true;
+    avertir('mode allégé (' + raison + ')');
   }
 
   /* ---------- apparitions (blocs sous l'ouverture) ---------- */
@@ -755,7 +814,7 @@
       r.q = q;
       const s = r.el.style;
       s.opacity = q.toFixed(3);
-      if (REDUIT) continue;
+      if (REDUIT || ALLEGE) continue;                 // allégé : l'opacité seule, ni montée ni flou
       const fini = q >= 0.999;
       s.transform = fini ? '' : 'translate3d(0,' + ((1 - q) * 10).toFixed(2) + 'px,0)';   // montée de 10 px
       s.filter = fini ? '' : 'blur(' + ((1 - q) * 2).toFixed(2) + 'px)';                  // flou 2 px → net
@@ -807,6 +866,10 @@
   }
   function appliquerAnimation() {
     const on = G().animation !== false;
+    if (nueeVideo && !nueeVideo.hidden && !REDUIT) {
+      if (on) sur('vidéo de la nuée', () => { const p = nueeVideo.play(); if (p && p.catch) p.catch(() => {}); });
+      else nueeVideo.pause();
+    }
     for (const b of boutonsPause) {
       b.setAttribute('aria-pressed', on ? 'false' : 'true');
       const s = b.querySelector('[data-pause-libelle]') || b;
@@ -894,10 +957,19 @@
     if (lenis) sur('lenis.raf', () => lenis.raf(now));
     if ((window.devicePixelRatio || 1) !== dprVu) { dprVu = window.devicePixelRatio || 1; planifier(); }
     nImages++;
-    if (now - tIps >= 1000) { ips = nImages * 1000 / (now - tIps); nImages = 0; tIps = now; }
+    if (now - tIps >= 1000) {
+      ips = nImages * 1000 / (now - tIps); nImages = 0; tIps = now;
+      // gouverneur : une machine qui ne tient pas IPS_MIN images par seconde (page visible, animée, et
+      // passé le chargement) pendant trois secondes de suite passe en mode allégé, pour de bon
+      if (!ALLEGE && !gel && !document.hidden && G().animation !== false && now - tDebut > 6000) {
+        lentes = ips < IPS_MIN ? lentes + 1 : 0;
+        if (lentes >= 3) passerEnAllege(Math.round(ips) + ' images par seconde');
+      }
+    }
 
     // défilement : vitesse lissée, barre du haut, apparitions
     const y = window.scrollY;
+    if (!inviteVue && y > 40) { inviteVue = true; majInvite(); }      // on défile : l'invitation à la musique s'efface
     const vBrut = yPrec === null || dt <= 0 ? 0 : (y - yPrec) / dt;
     yPrec = y;
     vLisse += (vBrut - vLisse) * (1 - Math.exp(-dt / 0.2));
@@ -952,6 +1024,7 @@
 
     // calque : opacité CSS = réglage « Opacité globale », fixe ; à 0 le canvas n'est plus composé
     const params = V() ? Object.assign({}, V()) : null;
+    if (params && ALLEGE && isFinite(params.densite)) params.densite = Math.max(2000, Math.round(params.densite / 2));   // allégé : moitié moins de points
     const ok = nueeOk();
     if (ok !== sansNueeVu) { sansNueeVu = ok; racineDoc.classList.toggle('sans-nuee', !ok); }
     const opacite = params && isFinite(params.opacite) ? clamp01(params.opacite / 100) : 0;
@@ -1007,7 +1080,7 @@
       'énergie ' + f(st && st.energie) + '  volume ' + f(st && st.volume) + '  puissance ' + f(st && st.puissance) + '  attaque ' + f(st && st.attaque),
       'nombre ×' + f(st && st.population) + '  opacité ' + f(st && st.intensite, 3) + '  dilatation ×' + f(st && st.dilatation) + '  boule ' + f(st && st.boule),
       'figures ' + fig,
-      'opacité globale ' + Math.round(dern.opacite * 100) + ' %  v ' + f(dern.v, 0) + ' px/s  barre ' + f(dern.barre) + (nueeOk() ? '' : '  nuée inactive') +
+      'opacité globale ' + Math.round(dern.opacite * 100) + ' %  v ' + f(dern.v, 0) + ' px/s  barre ' + f(dern.barre) + (nueeOk() ? '' : '  nuée inactive') + (ALLEGE ? '  allégé (' + raisonAllege + ')' : '') +
         (figureForcee() ? '  figure ' + figureForcee() : '') + (attenteGeste ? '  lecture auto en attente d\'un geste' : ''),
       'vidéo ' + ((scene || scenes[0]) ? ((scene || scenes[0]).actif ? 'active' : 'hors champ') + '  part ' + f(lisse((scene || scenes[0]).x)) + ((scene || scenes[0]).son ? '  son' : '  muette') + ((scene || scenes[0]).relais ? '  relais de la musique' : '') : '—') +
         '   aimant ' + (aimantActif() ? (aimant.auto ? 'trajet → ' + Math.round(aimant.auto.cible) : aimant.trajet ? 'suspendu (trajet programmé)' : 'prêt') : 'coupé') +
@@ -1035,6 +1108,8 @@
       v: dern.v, scrollY: window.scrollY,
       nuee: st, nueeOk: nueeOk(),
       animation: G().animation !== false, reduit: REDUIT, lenis: !!lenis, tactile: TACTILE,
+      allege: ALLEGE, raisonAllege, nueeOff: NUEE_OFF, invite: invites.length ? !invites[0].hidden : null,
+      nueeVideo: nueeVideo ? { visible: !nueeVideo.hidden, joue: !nueeVideo.paused && !nueeVideo.ended } : null,
       video: etatScene(scene || scenes[0] || null),
       videos: scenes.map(etatScene),
       volumeMusique: audio ? audio.volume : null,
@@ -1074,7 +1149,7 @@
   };
 
   /* ---------- amorçage ---------- */
-  if (!TACTILE && !SANS_LENIS && !REDUIT && typeof window.Lenis === 'function') {
+  if (!TACTILE && !SANS_LENIS && !REDUIT && !ALLEGE && typeof window.Lenis === 'function') {
     lenis = sur('Lenis : scroll natif', () => new window.Lenis({
       duration: 1.2,
       smoothWheel: true,
@@ -1143,6 +1218,20 @@
     racineDoc.classList.remove('js-timeout');
     planifier();
   });
+
+  // Sans nuée : la vidéo de l'ouverture prend sa place (muette, en boucle ; l'affiche seule en mouvement réduit)
+  demarrerNueeVideo();
+  majInvite();
+  // « Version allégée » / « Version complète » (pied de page) : la préférence du visiteur, mémorisée ;
+  // sans WebGL2 ou avec ?nuee=0, il n'y a rien à basculer : le bouton se retire
+  for (const b of $$('[data-allege]')) {
+    if (!nueeOk()) { b.hidden = true; continue; }
+    const prefere = local.lire(CLE_ALLEGE) === '1';
+    b.setAttribute('aria-pressed', prefere ? 'true' : 'false');
+    b.textContent = brut(t(prefere ? 'pied.complete' : 'pied.allege', prefere ? 'Version complète' : 'Version allégée'));
+    b.addEventListener('click', () => { local.ecrire(CLE_ALLEGE, prefere ? null : '1'); location.reload(); });
+  }
+  if (ALLEGE) avertir('mode allégé (' + raisonAllege + ')');
 
   window.__h4Booted = true;
 })();

@@ -17,6 +17,7 @@ defined('PUPITRE') or exit;
 const TYPES_ALERTE = [
     'technique' => 'Anomalie technique',
     'embargo' => 'Embargo arrivé à échéance',
+    'parution' => 'Parution d\'une publication',
     'proche' => 'Concert proche, fiche incomplète',
     'publication' => 'Publication à préparer',
     'communication' => 'Concert sans communication',
@@ -28,7 +29,9 @@ const TYPES_ALERTE = [
     'apercu' => 'Aperçu du site',
     'depot' => 'Images déposées',
     'veille' => 'Veille',
+    'veille_source' => 'Source suivie',
     'courrier' => 'Courrier',
+    'lettre' => 'Lettre à préparer',
     'site' => 'Écart entre Pupitre et le site',
     'echeance' => 'Échéance à venir',
     'extrait' => 'Extrait de l\'agence',
@@ -134,14 +137,37 @@ function alertes_calculer(): array
                 . ' aucune action de communication enregistrée : ' . implode(', ', $titres) . (count($sans) > 4 ? '…' : '') . '.', 'page=editorial#concerts');
         }
         $maintenant = date('Y-m-d H:i:s');
+        // Metricool relié : le contrôle de parution suit seul les publications programmées (alertes « parution », plus bas)
+        $suivi_par_le_controle = controle_actif() === '';
         foreach (bd_lignes("SELECT * FROM communications WHERE statut <> 'publiee' AND prevue_le IS NOT NULL AND prevue_le <= ? ORDER BY prevue_le", [ajouter_jours($jour, DELAI_PREPARATION) . ' 23:59:59']) as $k) {
             $nom = (CANAUX[$k['canal']][0] ?? 'Action') . ' · ' . communication_libelle($k);
             $quand = date_fr(substr($k['prevue_le'], 0, 10));
             if ($k['prevue_le'] < $maintenant) {
+                if ($suivi_par_le_controle && $k['statut'] === 'programmee' && in_array($k['canal'], controle_canaux(), true)) {
+                    // sans verdict un jour après l'heure prévue (le contrôle n'a pas pu se faire) : à confirmer à la main
+                    if (($k['controle'] ?? '') === '' && strtotime($k['prevue_le']) < time() - 86400) {
+                        $ajouter('parution', 'k' . $k['id'], $nom . ' : prévue le ' . $quand . ' à ' . heure_fr(substr($k['prevue_le'], 11, 5)) . ', sa parution n\'a pas pu être contrôlée. Confirmez-la à la main (statut « Publiée »), ou reportez-la.', 'page=communication&id=' . $k['id']);
+                    }
+                    continue;
+                }
                 $ajouter('publication', 'k' . $k['id'], $nom . ' : prévue le ' . $quand . ', la date est passée. Publiez-la, ou reportez-la.', 'page=communication&id=' . $k['id'], 'prioritaire');
             } elseif ($k['statut'] === 'a_preparer') {
                 $ajouter('publication', 'k' . $k['id'], $nom . ' : à préparer pour le ' . $quand . '.', 'page=communication&id=' . $k['id']);
             }
+        }
+    }
+
+    // parution des publications programmées : le contrôle automatique (Metricool) dit KO
+    if (bd_colonne_existe('communications', 'controle')) {
+        foreach (bd_lignes("SELECT * FROM communications WHERE controle = 'ko' AND statut = 'programmee' ORDER BY prevue_le, id") as $k) {
+            $t = controle_heure($k);
+            if (!$t || (!empty($k['controle_le']) && strtotime($k['controle_le']) < $t)) continue;          // un verdict rendu avant l'heure prévue actuelle (l'action a été reportée) est périmé
+            $ajouter('parution', 'k' . $k['id'], 'Publication KO : ' . (CANAUX[$k['canal']][0] ?? 'Action') . ' « ' . communication_libelle($k) . ' » prévue le ' . date_fr(date('Y-m-d', $t), false, false)
+                . ' à ' . heure_fr(date('H:i', $t)) . ' : ' . rtrim((string) $k['controle_message'], '.') . '.', 'page=communication&id=' . $k['id'], 'prioritaire');
+        }
+        // Metricool n'a pas répondu : une seule information, qui disparaît d'elle-même au prochain contrôle réussi
+        if (reglage('controle_erreur') !== '' && reglage('controle_erreur_le') !== '' && strtotime(reglage('controle_erreur_le')) > time() - 6 * 3600) {
+            $ajouter('parution', 'injoignable', 'Le contrôle de la parution des publications n\'a pas pu se faire (' . rtrim(reglage('controle_erreur'), '.') . ') : Pupitre réessaie tout seul.', 'page=reglages', 'info');
         }
     }
 
@@ -178,6 +204,18 @@ function alertes_calculer(): array
         }
     }
 
+    // sources suivies de la veille : une adresse annoncée vient de paraître ; une source ne répond plus ; une date attendue est passée
+    if (bd_table_existe('veille_sources')) {
+        foreach (bd_lignes('SELECT * FROM veille_sources WHERE parue_le IS NOT NULL AND vue_le IS NULL') as $s) {
+            $ajouter('veille_source', 'parue-' . $s['id'], 'L\'article attendu est paru : ' . couper($s['libelle'] ?: $s['adresse'], 80) . '. Le signalement est dans la veille.', 'page=veille#sources', 'action');
+        }
+        foreach (bd_lignes('SELECT * FROM veille_sources WHERE actif = 1 AND echecs >= 3') as $s) {
+            $ajouter('veille_source', 'echec-' . $s['id'], 'La source suivie « ' . couper($s['libelle'] ?: $s['adresse'], 60) . ' » ne répond plus : ' . couper($s['dernier_etat'], 100) . '.', 'page=veille#sources', 'info');
+        }
+        foreach (bd_lignes("SELECT * FROM veille_sources WHERE actif = 1 AND type = 'adresse' AND parue_le IS NULL AND echeance IS NOT NULL AND echeance < CURDATE()") as $s) {
+            $ajouter('veille_source', 'echeance-' . $s['id'], 'L\'adresse annoncée « ' . couper($s['libelle'] ?: $s['adresse'], 60) . ' » n\'a pas paru à la date attendue (' . date_fr($s['echeance']) . ') : elle reste surveillée.', 'page=veille#sources', 'info');
+        }
+    }
     // veille : des signalements attendent d'être lus
     if (bd_colonne_existe('veille', 'empreinte')) {
         $a_lire = (int) bd_valeur("SELECT COUNT(*) FROM veille WHERE statut = 'a_lire'");
@@ -190,6 +228,16 @@ function alertes_calculer(): array
             if ($r['type_retour'] === 'rejet') $ajouter('courrier', 'rejets', pluriel((int) $r['n'], 'mail envoyé par Pupitre n\'a pas été remis', 'mails envoyés par Pupitre n\'ont pas été remis') . ' : adresse à vérifier.', 'page=courrier');
             elseif ($r['type_retour'] === 'reponse') $ajouter('courrier', 'reponses', pluriel((int) $r['n'], 'réponse attend', 'réponses attendent') . ' dans le courrier.', 'page=courrier');
             else $ajouter('courrier', $r['type_retour'], pluriel((int) $r['n'], 'retour de mail à lire', 'retours de mail à lire') . ' (' . mb_strtolower(TYPES_RETOUR[$r['type_retour']][0] ?? 'autre') . ').', 'page=courrier', 'info');
+        }
+    }
+
+    // la lettre préparée par la règle du mois : à écrire, faire valider, envoyer
+    if (bd_colonne_existe('communications', 'regle')) {
+        foreach (bd_lignes("SELECT k.id, k.titre, k.prevue_le, (SELECT COUNT(*) FROM communications_concerts x WHERE x.communication_id = k.id) AS concerts
+                            FROM communications k WHERE k.regle LIKE 'lettre-%' AND k.statut = 'a_preparer'") as $k) {
+            $retard = $k['prevue_le'] && substr($k['prevue_le'], 0, 10) < $jour;
+            $ajouter('lettre', 'k' . $k['id'], $k['titre'] . ' : à préparer' . ($k['prevue_le'] ? ' pour le ' . date_fr(substr($k['prevue_le'], 0, 10)) : '') . ' (' . pluriel((int) $k['concerts'], 'concert y est déjà listé', 'concerts y sont déjà listés')
+                . '). Reste le sujet éditorial, la validation, l\'envoi.', 'page=communication&id=' . (int) $k['id'], $retard ? 'prioritaire' : 'action');
         }
     }
 

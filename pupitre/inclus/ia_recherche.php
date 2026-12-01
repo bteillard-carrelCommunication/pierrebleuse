@@ -54,7 +54,7 @@ function ia_chercher(string $objet, string $systeme, string $demande, array $o =
     for ($tour = 1; $tour <= 6; $tour++) {
         $corps = ['model' => $modele, 'max_tokens' => 16000, 'system' => $systeme, 'messages' => $messages, 'tools' => [$outil]];
         if (!str_contains($modele, '4-5')) $corps['output_config'] = ['effort' => $o['effort'] ?? 'medium'];
-        $ch = curl_init(env('ANTHROPIC_URL', IA_ADRESSE));
+        $ch = curl_init(ia_adresse());
         curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $entetes, CURLOPT_CONNECTTIMEOUT => 20, CURLOPT_TIMEOUT => 600,
             CURLOPT_POSTFIELDS => json_encode($corps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
         $brut = curl_exec($ch);

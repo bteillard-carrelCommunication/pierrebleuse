@@ -44,7 +44,7 @@ $appels = peut('reglages') ? bd_lignes('SELECT * FROM appels_ia ORDER BY id DESC
     <tr><td class="nombre"><?= e(horodatage_fr($a['cree_le'])) ?></td><td><?= e($a['objet']) ?></td><td class="insecable"><?= e($a['modele']) ?></td>
       <td class="nombre"><?= (int) $a['jetons_entree'] ?></td><td class="nombre"><?= (int) $a['jetons_sortie'] ?></td>
       <td class="nombre"><?= e(str_replace('.', ',', (string) round($a['duree_ms'] / 1000, 1))) ?> s</td>
-      <td><span class="puce <?= $a['resultat'] === 'ok' ? 'puce--ok' : 'puce--erreur' ?>"><?= e($a['resultat']) ?></span> <span class="discret"><?= e($a['erreur']) ?></span></td></tr>
+      <td class="tableau__issue"><span class="puce <?= $a['resultat'] === 'ok' ? 'puce--ok' : 'puce--erreur' ?>"><?= e($a['resultat']) ?></span> <span class="discret"><?= e($a['erreur']) ?></span></td></tr>
   <?php endforeach; ?></tbody>
 </table></div>
 <?php endif; ?>

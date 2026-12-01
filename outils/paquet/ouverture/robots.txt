@@ -1,0 +1,7 @@
+# Pierre Bleuse : robots.txt, à poser à la racine du site le jour de l'OUVERTURE.
+User-agent: *
+Allow: /
+Disallow: /pupitre/
+Disallow: /apercu/
+
+Sitemap: https://www.pierrebleuse.com/sitemap.xml

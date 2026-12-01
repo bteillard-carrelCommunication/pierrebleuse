@@ -23,6 +23,31 @@ if (est_post()) {
         [$id, $erreur] = veille_ajouter(recu('adresse'), recu('titre'));
         if ($id) journaliser('creation', 'veille', $id, 'Signalement ajouté à la main', null, ['adresse' => recu('adresse')]);
         message($id ? 'ok' : 'erreur', $id ? 'Signalement ajouté à la veille.' : $erreur);
+    } elseif ($action === 'source_ajouter') {
+        [$sid, $note] = veille_source_ajouter(['adresse' => recu('adresse'), 'type' => recu('type'), 'libelle' => recu('libelle'), 'mots_cles' => recu('mots_cles'),
+            'frequence' => (int) recu('frequence'), 'echeance' => recu('echeance'), 'prevenir' => !empty($_POST['prevenir'])]);
+        if ($sid) {
+            journaliser('creation', 'veille', null, 'Source suivie ajoutée', null, ['source' => $sid]);
+            tache_creer('veille_sources', ['source' => $sid]);
+            message('ok', 'Source suivie ajoutée.' . ($note !== '' ? ' ' . $note : '') . (taches_lancer_en_fond() ? ' Le premier relevé est en cours.' : ' Le premier relevé attend le prochain passage des tâches de fond (cron).'));
+        } else {
+            message('erreur', $note);
+        }
+        rediriger(url('veille') . '#sources');
+    } elseif (str_starts_with($action, 'source_') && ($src = veille_source_lire(recu_entier('source') ?? 0))) {
+        if ($action === 'source_relever') {
+            tache_creer('veille_sources', ['source' => (int) $src['id']]);
+            message(taches_lancer_en_fond() ? 'ok' : 'alerte', taches_lancer_en_fond() ? 'Relevé lancé : rechargez dans un instant.' : 'Le relevé attend le prochain passage des tâches de fond (cron).');
+        } elseif ($action === 'source_actif') {
+            veille_source_basculer($src);
+        } elseif ($action === 'source_vue') {
+            bd_modifier('veille_sources', ['vue_le' => date('Y-m-d H:i:s')], ['id' => $src['id']]);
+            $GLOBALS['donnees_modifiees'] = true;
+        } elseif ($action === 'source_supprimer') {
+            veille_source_supprimer($src);
+            message('ok', 'Source retirée.');
+        }
+        rediriger(url('veille') . '#sources');
     } elseif ($action === 'reglages' && peut('reglages')) {
         $avant = ['recherches' => reglage('veille_requetes'), 'editions' => reglage('veille_editions')];
         $apres = ['recherches' => implode("\n", array_slice(lignes(recu('requetes')), 0, 8)), 'editions' => implode(',', array_values(array_intersect(array_keys(EDITIONS_VEILLE), is_array($_POST['editions'] ?? null) ? $_POST['editions'] : [])))];
@@ -135,6 +160,55 @@ $cachees = '<input type="hidden" name="f_statut" value="' . e($filtres['statut']
     <button type="submit" class="bouton"><?= icone('plus') ?>Ajouter</button>
   </form>
 
+  <div class="carte" id="sources">
+    <h2>Sources suivies</h2>
+    <p class="aide">Un flux RSS ou Atom, une page à surveiller (ses nouveaux liens qui citent l'artiste), ou l'adresse annoncée d'un article à paraître (Pupitre prévient quand il existe). Relevées par les tâches de fond, à la fréquence choisie ; au premier relevé d'une page, Pupitre prend ses repères et ne signale rien.</p>
+    <?php if (!veille_sources_pretes()): ?>
+      <p class="message message--alerte">La base n'est pas à niveau (migration 018).</p>
+    <?php else: $sources = veille_sources_lister(); ?>
+      <?php if ($sources): ?>
+      <div class="defile"><table class="tableau">
+        <thead><tr><th scope="col">Source</th><th scope="col">Fréquence</th><th scope="col">Dernier relevé</th><th scope="col">Signalés</th><th scope="col"></th></tr></thead>
+        <tbody>
+        <?php foreach ($sources as $s): $mots = veille_source_mots($s); ?>
+          <tr<?= $s['actif'] ? '' : ' class="discret"' ?>>
+            <td><span class="etiquette"><?= e(TYPES_SOURCE_VEILLE[$s['type']] ?? $s['type']) ?></span> <strong><?= e($s['libelle']) ?></strong><br>
+              <a href="<?= e($s['adresse']) ?>" target="_blank" rel="noopener noreferrer" class="discret"><?= e(couper($s['adresse'], 70)) ?></a>
+              <?php if ($mots && $s['type'] !== 'adresse'): ?><br><span class="discret">Mots-clés : <?= e(implode(', ', $mots)) ?></span><?php endif; ?>
+              <?php if ($s['type'] === 'adresse' && $s['echeance']): ?><br><span class="discret">Attendue le <?= e(date_fr($s['echeance'])) ?></span><?php endif; ?>
+              <?php if ($s['parue_le']): ?><br><span class="puce puce--ok">parue le <?= e(date_fr(substr($s['parue_le'], 0, 10))) ?></span><?php endif; ?>
+              <?php if (!empty($s['prevenir_nom'])): ?><br><span class="discret">Prévient <?= e($s['prevenir_nom']) ?> par mail</span><?php endif; ?></td>
+            <td><?= e(FREQUENCES_SOURCE_VEILLE[(int) $s['frequence']] ?? $s['frequence'] . ' min') ?><?= $s['actif'] ? '' : '<br><span class="puce">suspendue</span>' ?></td>
+            <td><?= $s['dernier_releve'] ? e(il_y_a($s['dernier_releve'])) : 'jamais' ?><?= $s['dernier_etat'] !== '' ? '<br><span class="discret">' . e($s['dernier_etat']) . '</span>' : '' ?><?= (int) $s['echecs'] >= 3 ? '<br><span class="puce puce--alerte">' . (int) $s['echecs'] . ' échecs de suite</span>' : '' ?></td>
+            <td><?= (int) $s['signalements'] ?></td>
+            <td><form method="post" class="actions"><?= champ_csrf() ?><input type="hidden" name="source" value="<?= (int) $s['id'] ?>"><?= $cachees ?>
+              <?php if ($s['actif']): ?><button type="submit" name="action" value="source_relever" class="bouton bouton--petit">Relever maintenant</button><?php endif; ?>
+              <?php if ($s['parue_le'] && !$s['vue_le']): ?><button type="submit" name="action" value="source_vue" class="bouton bouton--petit">Vu</button><?php endif; ?>
+              <button type="submit" name="action" value="source_actif" class="bouton bouton--petit"><?= $s['actif'] ? 'Suspendre' : 'Reprendre' ?></button>
+              <button type="submit" name="action" value="source_supprimer" class="bouton bouton--petit bouton--doux" data-confirmer="Retirer cette source suivie ?">Retirer</button>
+            </form></td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody></table></div>
+      <?php else: ?><p class="discret">Aucune source suivie pour l'instant.</p><?php endif; ?>
+      <form method="post"><?= champ_csrf() ?><input type="hidden" name="action" value="source_ajouter">
+        <h3>Ajouter une source</h3>
+        <?= champ('adresse', 'Adresse', '', ['type' => 'url', 'requis' => true, 'indication' => 'https://…', 'aide' => 'Un flux, une page, ou l\'adresse annoncée d\'un article. Pupitre reconnaît un flux (ou le flux qu\'une page annonce) ; une adresse qui ne répond pas encore est surveillée jusqu\'à sa parution.']) ?>
+        <div class="colonnes">
+          <?= champ_choix('type', 'Nature', TYPES_SOURCE_VEILLE, '', ['vide' => 'Laisser Pupitre reconnaître']) ?>
+          <?= champ_choix('frequence', 'Fréquence', FREQUENCES_SOURCE_VEILLE, 180) ?>
+        </div>
+        <div class="colonnes">
+          <?= champ('libelle', 'Libellé (facultatif)', '', ['max' => 190]) ?>
+          <?= champ('echeance', 'Date attendue (adresse annoncée)', '', ['type' => 'date']) ?>
+        </div>
+        <?= champ_texte('mots_cles', 'Mots-clés (facultatif)', '', ['lignes' => 2, 'aide' => 'Un par ligne. Pour une page : seuls les nouveaux liens qui en portent un sont signalés (par défaut, le nom de l\'artiste). Pour un flux : tout est signalé si rien n\'est donné.']) ?>
+        <?= champ_case('prevenir', 'Me prévenir par mail quand une adresse annoncée paraît', false) ?>
+        <button type="submit" class="bouton"><?= icone('plus') ?>Suivre cette source</button>
+      </form>
+    <?php endif; ?>
+  </div>
+
   <form method="post" class="carte" id="reglages">
     <?= champ_csrf() ?><input type="hidden" name="action" value="reglages">
     <h2>Ce que la veille cherche</h2>
@@ -151,6 +225,7 @@ $cachees = '<input type="hidden" name="f_statut" value="' . e($filtres['statut']
     <ul class="items">
       <li><span class="item__titre">Flux d'actualités</span><span class="discret">La presse en ligne, par recherche et par pays. Sans clé ni abonnement ; le lien passe par l'agrégateur.</span></li>
       <li><span class="item__titre">Recherche de l'IA</span><span><?= ia_configuree() ? '<span class="puce puce--ok">disponible</span>' : '<span class="puce puce--alerte">IA non configurée</span>' ?></span><span class="discret">Le web au-delà de la presse : salles, orchestres, blogs. Une première lecture dit si l'artiste est identifié ou seulement cité.</span></li>
+      <li><span class="item__titre">Sources suivies</span><span class="discret">Des flux RSS ou Atom, des pages surveillées et des adresses annoncées, choisis par l'équipe (ci-dessus).</span></li>
       <li><span class="item__titre">Ajout à la main</span><span class="discret">Une publication repérée sur un réseau, un lien reçu par mail.</span></li>
     </ul>
     <p class="aide">La collecte tourne chaque nuit (cron) et à la demande. Elle ne lit que des pages publiques.</p>

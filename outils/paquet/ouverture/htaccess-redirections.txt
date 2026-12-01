@@ -1,0 +1,31 @@
+# Pierre Bleuse : .htaccess de la RACINE du site, à poser le jour de l'OUVERTURE (voir le LISEZ-MOI du paquet, § 7).
+# Il REMPLACE celui de WordPress : renommer ce fichier en « .htaccess » (avec le point) à la racine du site.
+# Il ne réécrit pas tout vers un index.php : le site est statique. Il ne fait que deux choses : ne pas lister
+# les dossiers, et envoyer les anciennes adresses de WordPress vers leurs équivalents (301, pour que le
+# référencement suive). Les adresses ci-dessous sont celles du sitemap de l'ancien site, relevé le 30/11/2026.
+
+Options -Indexes
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # --- anciennes pages WordPress -> pages du nouveau site ---
+  RewriteRule ^upcoming-concerts/?$      /concerts.html          [R=301,L]
+  RewriteRule ^concert-archives/?$       /concerts.html          [R=301,L]
+  RewriteRule ^event(/.*)?$              /concerts.html          [R=301,L]
+  RewriteRule ^media/?$                  /#telechargement        [R=301,NE,L]
+  RewriteRule ^privacy-policy/?$         /confidentialite.html   [R=301,L]
+  RewriteRule ^legal-notices/?$          /mentions-legales.html  [R=301,L]
+
+  # --- anciens plans de site et pages techniques de WordPress ---
+  RewriteRule ^wp-sitemap.*\.xml$        /sitemap.xml            [R=301,L]
+  RewriteRule ^(author|feed|comments)(/|$)  /                    [R=301,L]
+
+  # --- ce qui n'existera plus : « 410 Gone » (retiré pour de bon, les robots l'oublient plus vite qu'un 404) ---
+  RewriteRule ^(wp-admin|wp-includes|wp-json)(/|$)   -           [G,L]
+  RewriteRule ^(wp-login\.php|xmlrpc\.php)$          -           [G,L]
+</IfModule>
+
+# Les fichiers de wp-content/uploads/ (biographies et photos téléchargeables, liées depuis d'autres sites) ne sont
+# PAS touchés ici : tant que le dossier reste sur le serveur, ils continuent de répondre. Voir le LISEZ-MOI.

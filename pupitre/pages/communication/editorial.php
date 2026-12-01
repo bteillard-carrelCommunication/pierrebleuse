@@ -90,7 +90,7 @@ $adresse = fn(array $p) => url('editorial', array_filter($p + ['etat' => $filtre
             <span class="discret">On ne communique pas avant l'annonce de l'organisateur.</span>
           <?php endif; ?>
         </td>
-        <td role="cell" class="tableau__actions"><a class="bouton bouton--petit<?= $c['etat'] === 'sans_action' ? ' bouton--doux' : '' ?>" href="<?= e(url('communication', ['id' => 'nouvelle', 'concert' => $c['id']])) ?>"><?= icone('plus') ?>Prévoir</a></td>
+        <td role="cell" class="tableau__actions"><form method="post" action="<?= e(url('prevoir')) ?>"><?= champ_csrf() ?><input type="hidden" name="concert" value="<?= (int) $c['id'] ?>"><button type="submit" class="bouton bouton--petit<?= $c['etat'] === 'sans_action' ? ' bouton--doux' : '' ?>" title="Prévoir la publication de ce concert : l'IA en rédige le texte"><?= icone('plus') ?>Prévoir</button></form></td>
       </tr>
     <?php endforeach; ?>
     </tbody>

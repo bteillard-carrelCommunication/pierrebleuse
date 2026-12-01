@@ -20,7 +20,7 @@
 
 defined('PUPITRE') or exit;
 
-const SOURCES_VEILLE = ['actualites' => 'Flux d\'actualités', 'recherche' => 'Recherche de l\'IA', 'reseaux' => 'Réseaux sociaux', 'manuel' => 'Ajout à la main'];
+const SOURCES_VEILLE = ['actualites' => 'Flux d\'actualités', 'recherche' => 'Recherche de l\'IA', 'flux' => 'Flux suivi', 'page' => 'Page suivie', 'reseaux' => 'Réseaux sociaux', 'manuel' => 'Ajout à la main'];
 const NATURES_VEILLE = ['presse' => 'Presse', 'web' => 'Web', 'social' => 'Réseau social'];
 const STATUTS_VEILLE = ['a_lire' => ['À lire', 'puce--accent'], 'retenue' => ['Retenue', 'puce--ok'], 'partagee' => ['Partagée', 'puce--ok'], 'ecartee' => ['Écartée', '']];
 const MENTIONS_VEILLE = ['identifie' => ['Identifié', 'puce--ok'], 'cite' => ['Cité, sans être identifié', 'puce--alerte'], 'a_verifier' => ['À vérifier', '']];

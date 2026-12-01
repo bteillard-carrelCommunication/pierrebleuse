@@ -47,8 +47,13 @@ const PAGES = [
     'editorial' => ['communication/editorial.php', 'communication'],
     'social' => ['communication/liste.php', 'communication'],
     'newsletter' => ['communication/liste.php', 'communication'],
+    'inscrits' => ['communication/inscrits.php', 'communication'],
     'communication' => ['communication/action.php', 'communication'],
     'resultats' => ['communication/resultats.php', 'communication'],
+    'regles' => ['communication/regles.php', 'communication'],
+    'prevoir' => ['communication/prevoir.php', 'communication'],
+    'modeles' => ['communication/modeles.php', 'communication'],
+    'modeles_lettre' => ['communication/modeles_lettre.php', 'communication'],
     'veille' => ['veille/veille.php', 'communication'],
     'courrier' => ['communication/courrier.php', 'communication'],
     'depots' => ['communication/depots.php', 'communication'],
@@ -56,6 +61,7 @@ const PAGES = [
     'notifications' => ['notifications.php', 'bord'],
     'recherche' => ['recherche.php', 'bord'],
     'interface' => ['reglages/interface.php', 'reglages'],
+    'aide' => ['aide/aide.php', 'bord'],
     'avenir' => ['avenir.php', 'bord'],
 ];
 

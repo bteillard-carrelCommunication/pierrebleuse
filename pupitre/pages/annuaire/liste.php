@@ -69,7 +69,7 @@ $doublons = ($categorie === '' && $q === '') ? fiches_doublons() : [];
 <?php endif; ?>
 
 <?php if (!$fiches): ?><div class="carte vide"><p>Aucune fiche.</p></div><?php else: ?>
-<div class="defile"><table class="tableau">
+<div class="defile"><table class="tableau tableau--noms">
   <thead><tr><th>Nom</th><th>Catégorie</th><th>Ville, pays</th><th>Comptes sociaux</th><th>Site</th></tr></thead>
   <tbody>
   <?php foreach ($fiches as $f): ?>

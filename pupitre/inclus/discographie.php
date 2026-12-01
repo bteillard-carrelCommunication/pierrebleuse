@@ -81,6 +81,21 @@ function disque_liens_enregistrer(int $disque_id, string $nature, array $recus):
     return [];
 }
 
+/**
+ * La sortie d'un album : sa date dans l'agenda de l'agence (un « concert » de nature « disque » qui porte le titre de l'album),
+ * ou null s'il n'y en a pas. Rend la ligne du concert, avec sa première date et son statut.
+ */
+function disque_sortie(array $d): ?array
+{
+    $titre = normaliser(preg_replace('/\*/', '', (string) $d['titre']));
+    if ($titre === '') return null;
+    foreach (bd_lignes("SELECT c.id, c.titre_en, (SELECT r.date FROM representations r WHERE r.concert_id = c.id ORDER BY r.date LIMIT 1) AS date,
+            (SELECT r.statut FROM representations r WHERE r.concert_id = c.id ORDER BY r.date LIMIT 1) AS statut FROM concerts c WHERE c.type = 'disque'") as $c) {
+        if (normaliser((string) $c['titre_en']) === $titre) return $c;
+    }
+    return null;
+}
+
 function disque_supprimer(int $id): void
 {
     $d = bd_ligne('SELECT * FROM disques WHERE id = ?', [$id]);

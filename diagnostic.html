@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Diagnostic du navigateur · Pierre Bleuse</title>
+  <!-- Page de diagnostic (30/11/2026) : ce que ce navigateur sait faire de ce que le site demande.
+       À ouvrir sur une machine où le site se comporte mal, puis « Copier le rapport » et le coller
+       dans un message. Écrite en JavaScript de 2009 (ES5) pour tourner sur les navigateurs les plus
+       anciens : pas de flèche, pas de const, pas de gabarit de chaîne. Aucune donnée n'est envoyée. -->
+  <style>
+    html { background: #060b16; color: #f1ece4; font: 15px/1.5 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+    body { margin: 0; padding: 24px 16px 48px; max-width: 860px; margin-left: auto; margin-right: auto; }
+    h1 { font-size: 22px; font-weight: 400; margin: 0 0 4px; }
+    h2 { font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: #8f8a82; margin: 28px 0 8px; font-weight: 400; }
+    p { margin: 0 0 10px; color: #c5cdd6; }
+    .palier { margin: 18px 0; padding: 14px 16px; border: 1px solid rgba(241,236,228,.25); }
+    .palier b { color: #fff; }
+    .ok { color: #9ad6a0; } .ko { color: #f2a08c; } .moyen { color: #f2d28c; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; }
+    td, th { text-align: left; vertical-align: top; padding: 5px 10px 5px 0; border-top: 1px solid rgba(197,205,214,.14); }
+    th { color: #8f8a82; font-weight: 400; width: 42%; }
+    textarea { width: 100%; height: 220px; margin-top: 10px; background: #0b1220; color: #f1ece4; border: 1px solid rgba(241,236,228,.3); padding: 10px; font: 12px/1.45 Menlo, Consolas, monospace; box-sizing: border-box; }
+    button { font: inherit; padding: 9px 18px; border: 1px solid rgba(241,236,228,.45); border-radius: 999px; background: none; color: #fff; cursor: pointer; }
+    button:hover { border-color: #fff; }
+    a { color: #c5cdd6; }
+  </style>
+</head>
+<body>
+  <h1>Diagnostic du navigateur</h1>
+  <p>Ce que ce navigateur et cette machine savent faire de ce que le site de Pierre Bleuse leur demande. Rien n'est envoyé : copiez le rapport et collez-le dans un message.</p>
+  <div class="palier" id="palier">Mesure en cours…</div>
+  <p><button type="button" id="copier">Copier le rapport</button> <span id="copie"></span></p>
+  <textarea id="rapport" readonly aria-label="Rapport"></textarea>
+  <div id="tables"></div>
+  <p style="margin-top:28px"><a href="./">Retour au site</a></p>
+
+  <script>
+  (function () {
+    var lignes = [];
+    var sections = [];
+    function section(nom) { var s = { nom: nom, lignes: [] }; sections.push(s); return s; }
+    function ligne(s, cle, valeur, etat) { s.lignes.push([cle, String(valeur), etat || '']); }
+    function oui(x) { return x ? 'oui' : 'non'; }
+    function etatDe(x) { return x ? 'ok' : 'ko'; }
+
+    /* ---------- navigateur et machine ---------- */
+    var s = section('Navigateur et machine');
+    var ua = navigator.userAgent || '';
+    ligne(s, 'Agent utilisateur', ua);
+    var nav = (function () {
+      var m;
+      if ((m = /Edg\/(\d+)/.exec(ua))) return 'Edge ' + m[1];
+      if ((m = /OPR\/(\d+)/.exec(ua))) return 'Opera ' + m[1];
+      if ((m = /SamsungBrowser\/(\d+)/.exec(ua))) return 'Samsung Internet ' + m[1];
+      if ((m = /Firefox\/(\d+)/.exec(ua))) return 'Firefox ' + m[1];
+      if ((m = /(?:Chrome|CriOS)\/(\d+)/.exec(ua))) return 'Chrome ' + m[1];
+      if (/Safari\//.test(ua) && (m = /Version\/(\d+(?:\.\d+)?)/.exec(ua))) return 'Safari ' + m[1];
+      return 'inconnu';
+    })();
+    ligne(s, 'Navigateur', nav);
+    var os = (function () {
+      var m;
+      if ((m = /iPhone OS (\d+)_(\d+)/.exec(ua)) || (m = /CPU OS (\d+)_(\d+)/.exec(ua))) return 'iOS ' + m[1] + '.' + m[2];
+      if ((m = /Mac OS X (\d+)[_.](\d+)/.exec(ua))) return 'macOS ' + m[1] + '.' + m[2] + (navigator.platform && /Mac/.test(navigator.platform) && 'ontouchend' in document ? ' (iPad ?)' : '');
+      if ((m = /Windows NT (\d+\.\d+)/.exec(ua))) return 'Windows NT ' + m[1];
+      if ((m = /Android (\d+(?:\.\d+)?)/.exec(ua))) return 'Android ' + m[1];
+      if (/Linux/.test(ua)) return 'Linux';
+      return navigator.platform || 'inconnu';
+    })();
+    ligne(s, 'Système (d\'après l\'agent)', os);
+    ligne(s, 'Langue', navigator.language || '');
+    ligne(s, 'Écran', screen.width + ' × ' + screen.height + ' · fenêtre ' + window.innerWidth + ' × ' + window.innerHeight + ' · densité ' + (window.devicePixelRatio || 1));
+    ligne(s, 'Cœurs (hardwareConcurrency)', navigator.hardwareConcurrency || 'inconnu');
+    ligne(s, 'Mémoire (deviceMemory, Go)', navigator.deviceMemory || 'inconnue');
+    ligne(s, 'Connexion', navigator.connection ? (navigator.connection.effectiveType || '?') + (navigator.connection.saveData ? ' · économie de données' : '') : 'inconnue');
+    ligne(s, 'Tactile', oui('ontouchend' in document || (navigator.maxTouchPoints || 0) > 0));
+    var mm = window.matchMedia ? function (q) { try { return window.matchMedia(q).matches; } catch (e) { return null; } } : function () { return null; };
+    ligne(s, 'Mouvement réduit demandé', mm('(prefers-reduced-motion: reduce)') === null ? 'inconnu' : oui(mm('(prefers-reduced-motion: reduce)')));
+    ligne(s, 'Pointeur fin (souris)', mm('(pointer: fine)') === null ? 'inconnu' : oui(mm('(pointer: fine)')));
+
+    /* ---------- WebGL ---------- */
+    var w = section('WebGL (la nuée demande WebGL2, accéléré ; les visuels « lumière » WebGL1)');
+    var webgl2 = false, webgl2Strict = false, webgl1 = false, rendu = '', fournisseur = '';
+    function contexte(nom, opts) {
+      var c = document.createElement('canvas');
+      try { return c.getContext(nom, opts); } catch (e) { return null; }
+    }
+    var gl1 = contexte('webgl') || contexte('experimental-webgl');
+    webgl1 = !!gl1;
+    var gl2 = contexte('webgl2');
+    webgl2 = !!gl2;
+    var gl2s = contexte('webgl2', { failIfMajorPerformanceCaveat: true, powerPreference: 'high-performance' });
+    webgl2Strict = !!gl2s;
+    var gl = gl2 || gl1;
+    if (gl) {
+      try {
+        var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+        rendu = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+        fournisseur = dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR);
+      } catch (e) { rendu = 'illisible'; }
+    }
+    ligne(w, 'WebGL1', oui(webgl1), etatDe(webgl1));
+    ligne(w, 'WebGL2', oui(webgl2), etatDe(webgl2));
+    ligne(w, 'WebGL2 accéléré (sans rendu logiciel)', oui(webgl2Strict), etatDe(webgl2Strict));
+    ligne(w, 'Carte graphique vue par le navigateur', (fournisseur ? fournisseur + ' · ' : '') + (rendu || 'inconnue'), /swiftshader|software|llvmpipe|basic render/i.test(rendu) ? 'ko' : '');
+    if (gl2) {
+      try {
+        var hpv = gl2.getShaderPrecisionFormat(gl2.VERTEX_SHADER, gl2.HIGH_FLOAT);
+        var hpf = gl2.getShaderPrecisionFormat(gl2.FRAGMENT_SHADER, gl2.HIGH_FLOAT);
+        ligne(w, 'Précision highp (vertex / fragment)', (hpv ? hpv.precision : '?') + ' / ' + (hpf ? hpf.precision : '?') + ' bits (23 attendus)', (hpv && hpv.precision >= 23) ? 'ok' : 'ko');
+        ligne(w, 'EXT_color_buffer_float / half_float', oui(gl2.getExtension('EXT_color_buffer_float')) + ' / ' + oui(gl2.getExtension('EXT_color_buffer_half_float')));
+        ligne(w, 'Taille maximale de texture', gl2.getParameter(gl2.MAX_TEXTURE_SIZE));
+      } catch (e) { ligne(w, 'Détail WebGL2', 'illisible : ' + e); }
+    } else if (gl1) {
+      try {
+        var hp1 = gl1.getShaderPrecisionFormat(gl1.FRAGMENT_SHADER, gl1.HIGH_FLOAT);
+        ligne(w, 'Précision highp en fragment (WebGL1)', (hp1 ? hp1.precision : '?') + ' bits (23 attendus)', (hp1 && hp1.precision >= 23) ? 'ok' : 'ko');
+      } catch (e) {}
+    }
+
+    /* ---------- JavaScript : syntaxe acceptée, API présentes ---------- */
+    var j = section('JavaScript');
+    function parse(code) { try { new Function(code); return true; } catch (e) { return false; } }
+    var syntaxes = [
+      ['ES2015 : flèches, const/let, gabarits, classes', 'const f = (a) => `${a}`; class X {}; let [y] = [1];'],
+      ['ES2017 : async / await', 'async function f() { await 1; }'],
+      ['ES2018 : décomposition d\'objet, regex lookbehind', 'const {a, ...r} = {}; /(?<=x)y/.test("");'],
+      ['ES2020 : ?. et ??', 'const a = {}; a?.b ?? 1;'],
+      ['ES2021 : ??= et séparateurs numériques', 'let a; a ??= 1_000;'],
+      ['ES2022 : champs et méthodes privées de classe', 'class X { a = 1; #b = 2; static c = 3; }']
+    ];
+    for (var i = 0; i < syntaxes.length; i++) {
+      var okp = parse(syntaxes[i][1]);
+      ligne(j, syntaxes[i][0], oui(okp), i <= 3 ? etatDe(okp) : (okp ? 'ok' : 'moyen'));
+    }
+    var apis = [
+      ['fetch', typeof window.fetch === 'function'],
+      ['Promise', typeof window.Promise === 'function'],
+      ['ResizeObserver', typeof window.ResizeObserver === 'function'],
+      ['IntersectionObserver', typeof window.IntersectionObserver === 'function'],
+      ['requestAnimationFrame', typeof window.requestAnimationFrame === 'function'],
+      ['Intl.DateTimeFormat.formatToParts', !!(window.Intl && Intl.DateTimeFormat && Intl.DateTimeFormat.prototype.formatToParts)],
+      ['Intl.DateTimeFormat.formatRangeToParts', !!(window.Intl && Intl.DateTimeFormat && Intl.DateTimeFormat.prototype.formatRangeToParts)],
+      ['String.prototype.normalize', !!String.prototype.normalize],
+      ['Array.prototype.at', !!Array.prototype.at],
+      ['Object.hasOwn', typeof Object.hasOwn === 'function'],
+      ['structuredClone', typeof window.structuredClone === 'function'],
+      ['URLSearchParams', typeof window.URLSearchParams === 'function'],
+      ['CustomEvent (constructeur)', (function () { try { new CustomEvent('x'); return true; } catch (e) { return false; } })()],
+      ['AudioContext', !!(window.AudioContext || window.webkitAudioContext)],
+      ['navigator.userActivation', !!navigator.userActivation],
+      ['CSS.supports', !!(window.CSS && window.CSS.supports)],
+      ['localStorage', (function () { try { localStorage.setItem('_pb', '1'); localStorage.removeItem('_pb'); return true; } catch (e) { return false; } })()],
+      ['sessionStorage', (function () { try { sessionStorage.setItem('_pb', '1'); sessionStorage.removeItem('_pb'); return true; } catch (e) { return false; } })()]
+    ];
+    for (i = 0; i < apis.length; i++) ligne(j, apis[i][0], oui(apis[i][1]), apis[i][1] ? 'ok' : (i < 6 ? 'ko' : 'moyen'));
+
+    /* ---------- CSS ---------- */
+    var c = section('CSS');
+    var supporte = (window.CSS && window.CSS.supports) ? function (p, v) { try { return v === undefined ? CSS.supports(p) : CSS.supports(p, v); } catch (e) { return false; } } : null;
+    var proprietes = [['inset', '0'], ['aspect-ratio', '1'], ['height', '100svh'], ['height', '100dvh'], ['scroll-behavior', 'smooth'], ['scroll-snap-type', 'y proximity'], ['position', 'sticky'], ['mix-blend-mode', 'lighten'], ['object-fit', 'cover'], ['width', 'clamp(1px, 2px, 3px)'], ['backdrop-filter', 'blur(1px)'], ['overscroll-behavior', 'contain']];
+    if (!supporte) {
+      ligne(c, 'CSS.supports', 'absent : propriétés non testables', 'ko');
+    } else {
+      for (i = 0; i < proprietes.length; i++) ligne(c, proprietes[i][0] + ': ' + proprietes[i][1], oui(supporte(proprietes[i][0], proprietes[i][1])), supporte(proprietes[i][0], proprietes[i][1]) ? 'ok' : 'moyen');
+      var selecteurs = [':focus-visible', ':has(a)', ':is(a)', ':where(a)'];
+      for (i = 0; i < selecteurs.length; i++) ligne(c, 'sélecteur ' + selecteurs[i], oui(supporte('selector(' + selecteurs[i] + ')')), supporte('selector(' + selecteurs[i] + ')') ? 'ok' : 'moyen');
+    }
+    var gapFlex = (function () {
+      try {
+        var d = document.createElement('div'); d.style.display = 'flex'; d.style.gap = '10px'; d.style.width = '100px'; d.style.position = 'absolute'; d.style.visibility = 'hidden';
+        var a = document.createElement('i'), b = document.createElement('i'); a.style.width = b.style.width = '10px'; a.style.display = b.style.display = 'block'; a.style.flex = b.style.flex = 'none';
+        d.appendChild(a); d.appendChild(b); document.body.appendChild(d);
+        var ok = b.offsetLeft - a.offsetLeft >= 20; document.body.removeChild(d); return ok;
+      } catch (e) { return null; }
+    })();
+    ligne(c, 'gap en flexbox (mesuré)', gapFlex === null ? 'inconnu' : oui(gapFlex), gapFlex ? 'ok' : 'moyen');
+    ligne(c, 'Polices variables (font-variation-settings)', supporte ? oui(supporte('font-variation-settings', '"wght" 400')) : 'inconnu');
+
+    /* ---------- médias ---------- */
+    var m = section('Médias');
+    var audio = document.createElement('audio'), video = document.createElement('video');
+    function peut(el, type) { try { var r = el.canPlayType(type); return r === '' ? 'non' : r; } catch (e) { return 'inconnu'; } }
+    ligne(m, 'AAC dans MP4 (musique du site)', peut(audio, 'audio/mp4; codecs="mp4a.40.2"'));
+    ligne(m, 'H.264 dans MP4 (vidéos du site)', peut(video, 'video/mp4; codecs="avc1.42E01E, mp4a.40.2"'));
+    ligne(m, 'VP9 dans WebM', peut(video, 'video/webm; codecs="vp9"'));
+    ligne(m, 'play() rend une promesse', oui(typeof audio.play === 'function' && (function () { try { var p = audio.play(); if (p && p.then) { p.then(function () {}, function () {}); return true; } return false; } catch (e) { return false; } })()));
+    ligne(m, 'Politique de lecture automatique (si le navigateur la donne)', navigator.getAutoplayPolicy ? navigator.getAutoplayPolicy('mediaelement') : 'non exposée');
+    ligne(m, 'Lecture en ligne sur téléphone (playsinline)', oui('playsInline' in video));
+    ligne(m, 'document.fonts', oui(!!document.fonts));
+
+    /* ---------- cadence : images par seconde sur trois secondes ---------- */
+    var perf = section('Cadence');
+    var palier = document.getElementById('palier');
+    var rapport = document.getElementById('rapport');
+    var tables = document.getElementById('tables');
+    function rendre(ips) {
+      if (ips !== undefined) ligne(perf, 'Images par seconde (3 s, page au repos)', Math.round(ips), ips >= 50 ? 'ok' : (ips >= 30 ? 'moyen' : 'ko'));
+      // palier estimé
+      var niveau, raison;
+      if (!parse(syntaxes[0][1])) { niveau = 'C — statique'; raison = 'le JavaScript du site (ES2015) ne passe pas : la page reste lisible, sans animation ni agenda calculé.'; }
+      else if (webgl2Strict && parse(syntaxes[3][1])) { niveau = 'A — plein'; raison = 'WebGL2 accéléré et JavaScript moderne : la nuée, les visuels, le défilement lissé.'; }
+      else if (webgl2Strict) { niveau = 'A — plein, sans Lenis ni lumière'; raison = 'WebGL2 accéléré, mais le navigateur ne lit pas ?. et ?? (2020) : la nuée vole, le défilement est natif, les visuels sont en image seule.'; }
+      else { niveau = 'B — allégé'; raison = webgl2 ? 'WebGL2 n\'est disponible qu\'en rendu logiciel (' + rendu + ') : la nuée est remplacée par sa vidéo, le défilement est natif.' : 'pas de WebGL2 : la nuée est remplacée par sa vidéo, le défilement est natif, les visuels sont en image seule.'; }
+      if (ips !== undefined && ips < 30 && niveau.charAt(0) === 'A') { niveau = 'B — allégé (par la cadence)'; raison += ' Mais ' + Math.round(ips) + ' images par seconde : le site passera de lui-même en mode allégé.'; }
+      palier.innerHTML = '<b>Palier estimé : ' + niveau + '</b><br>' + raison;
+      palier.className = 'palier ' + (niveau.charAt(0) === 'A' ? 'ok' : (niveau.charAt(0) === 'B' ? 'moyen' : 'ko'));
+      var txt = ['Diagnostic du navigateur · site Pierre Bleuse · ' + new Date().toISOString(), 'Adresse : ' + location.href, 'Palier estimé : ' + niveau, raison, ''];
+      var html = '';
+      for (var k = 0; k < sections.length; k++) {
+        txt.push('## ' + sections[k].nom);
+        html += '<h2>' + sections[k].nom.replace(/</g, '&lt;') + '</h2><table>';
+        for (var n = 0; n < sections[k].lignes.length; n++) {
+          var l = sections[k].lignes[n];
+          txt.push('- ' + l[0] + ' : ' + l[1] + (l[2] === 'ko' ? '  [KO]' : l[2] === 'moyen' ? '  [moyen]' : ''));
+          html += '<tr><th>' + l[0].replace(/</g, '&lt;') + '</th><td class="' + l[2] + '">' + l[1].replace(/</g, '&lt;') + '</td></tr>';
+        }
+        html += '</table>';
+        txt.push('');
+      }
+      rapport.value = txt.join('\n');
+      tables.innerHTML = html;
+    }
+    rendre();
+    if (window.requestAnimationFrame && window.performance && performance.now) {
+      var n0 = 0, t0 = performance.now();
+      (function image() {
+        n0++;
+        var dt = performance.now() - t0;
+        if (dt < 3000) requestAnimationFrame(image); else rendre(n0 * 1000 / dt);
+      })();
+    } else {
+      ligne(perf, 'Images par seconde', 'non mesurable (requestAnimationFrame absent)', 'ko');
+      rendre();
+    }
+
+    /* ---------- copier ---------- */
+    document.getElementById('copier').onclick = function () {
+      var fait = function (ok) { document.getElementById('copie').textContent = ok ? 'Rapport copié.' : 'Sélectionnez le texte et copiez-le (Ctrl ou Cmd + C).'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(rapport.value).then(function () { fait(true); }, function () { rapport.select(); fait(false); }); return; }
+      try { rapport.select(); fait(document.execCommand('copy')); } catch (e) { rapport.select(); fait(false); }
+    };
+  })();
+  </script>
+</body>
+</html>

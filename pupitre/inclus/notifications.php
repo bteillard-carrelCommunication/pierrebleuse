@@ -26,9 +26,9 @@ function notifications_lire(): array
     $GLOBALS['notifications_perimees'] = false;
     $n = [];
     $base = chemin_pupitre() . '/index.php?';
-    $icones = ['technique' => 'alerte', 'embargo' => 'embargo', 'proche' => 'concerts', 'publication' => 'brouillon', 'communication' => 'communication', 'source' => 'lien',
+    $icones = ['technique' => 'alerte', 'embargo' => 'embargo', 'parution' => 'alerte', 'proche' => 'concerts', 'publication' => 'brouillon', 'communication' => 'communication', 'source' => 'lien',
         'lieu' => 'lieu', 'connue' => 'horloge', 'doublon' => 'copier', 'orchestre' => 'orchestres', 'site' => 'publier', 'echeance' => 'horloge', 'extrait' => 'import', 'vide' => 'textes',
-        'apercu' => 'oeil', 'depot' => 'depot', 'veille' => 'veille', 'courrier' => 'courrier', 'social' => 'mesures'];
+        'apercu' => 'oeil', 'lettre' => 'newsletter', 'depot' => 'depot', 'veille' => 'veille', 'courrier' => 'courrier', 'social' => 'mesures'];
     try {
         foreach (alertes_lire() as $a) {
             $n[] = ['niveau' => isset(NIVEAUX_ALERTE[$a['niveau'] ?? '']) ? $a['niveau'] : 'action', 'type' => TYPES_ALERTE[$a['type']] ?? $a['type'], 'message' => $a['message'],

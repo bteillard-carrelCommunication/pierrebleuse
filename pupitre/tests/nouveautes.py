@@ -15,6 +15,26 @@ Parties :
               d'actualités), courrier (boîte lue par IMAP) : sur de faux services locaux (tests/faux-services.py),
               jamais sur les vrais ; passée d'elle-même si ces services sont réglés dans pupitre/.env.
 
+  modeles     les modèles de publication (« Annonce de concert », « Les concerts du mois », « Retour sur… ») et de
+              lettre : « Prévoir » d'un geste depuis un concert, texte par l'IA avec la consigne du modèle (fausse API
+              locale), visuels générés d'eux-mêmes d'après l'image de fond du modèle, fiche selon la disposition,
+              chargement d'une mise en page HTML et de ses zones actives, composition et aperçu isolé d'une lettre ;
+  controle    le contrôle de la parution d'une publication, à l'écran : la carte « Contrôle de la parution », « Contrôler
+              maintenant », les verdicts (en attente, KO, retrouvée), la date de publication remplie toute seule,
+              l'alerte « Publication KO » : sur un faux Metricool (tests/faux-metricool.py), jamais sur le vrai ;
+  infos       l'IA cherche sur le web les infos qui manquent à un concert ou à un album (fausse API locale) :
+              propositions avec leur page source, tout ce qui est déjà saisi ou sans source écarté, reprise
+              à la carte, rien d'écrasé, une proposition écartée ne revient pas ;
+  multi       une publication prévue sur plusieurs réseaux en une fois : une action par réseau, reliées entre
+              elles ; visuels importés d'un coup et répartis par format ; réseau ajouté après coup ; date
+              reportée d'un réseau aux autres ; visuels générés d'après le gabarit, à chaque format ; texte de
+              chaque réseau demandé à l'IA d'après un texte de départ (fausse API locale) ;
+  regles      les règles de préparation de la communication : mise en service par le pilote, annonce d'un
+              concert préparée d'elle-même, lettre du mois et édition trimestrielle avec leurs concerts, ce
+              que l'on supprime ne revient pas ; visuels joints à une publication ; texte proposé par l'IA
+              et complément d'un bloc visuel (sur une fausse API locale, jamais sur la vraie : passés si une
+              clé est réglée dans pupitre/.env).
+
 Complète tests/parcours.py (contenus, publication) et tests/interface.py (cadre, accessibilité). Les gestes
 sont de vrais événements de souris, en coordonnées réelles : un geste qui ne marcherait pas à la main ne
 marche pas ici.
@@ -538,7 +558,836 @@ def partie_connexions(c):
                  'publications, signalements et courriers d\'essai retirés, réglages remis')
 
 
-PARTIES = {'gestes': partie_gestes, 'album': partie_album, 'apercu': partie_apercu, 'depot': partie_depot, 'connexions': partie_connexions}
+def image_png(chemin, largeur, hauteur):
+    """Écrit une image PNG unie aux dimensions voulues, sans bibliothèque."""
+    import struct, zlib
+
+    def bloc(nom, donnees):
+        return struct.pack('>I', len(donnees)) + nom + donnees + struct.pack('>I', zlib.crc32(nom + donnees) & 0xffffffff)
+    ligne = b'\x00' + b'\x12\x26\x3f' * largeur
+    with open(chemin, 'wb') as f:
+        f.write(b'\x89PNG\r\n\x1a\n' + bloc(b'IHDR', struct.pack('>IIBBBBB', largeur, hauteur, 8, 2, 0, 0, 0)) + bloc(b'IDAT', zlib.compress(ligne * hauteur, 9)) + bloc(b'IEND', b''))
+
+
+def partie_regles(c):
+    """Règles de préparation : mise en service, annonces, lettres, visuels, propositions de l'IA."""
+    print('Règles de préparation de la communication')
+    import datetime, shutil, socket, tempfile, time
+    TITRE = 'Concert d\'essai des règles'
+    dans_dix_jours = (datetime.date.today() + datetime.timedelta(days=10)).isoformat()
+    demain = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
+    travail = tempfile.mkdtemp(prefix='regles-essai-')
+    avant = json.loads(php('echo json_encode(["reglages" => array_intersect_key(reglages_tous(), array_flip(["regles_communication", "regles_le"])), "max" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM communications"),'
+                           ' "medias" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM medias"), "taches" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM taches"), "appels" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM appels_ia"), "occurrences" => bd_colonne("SELECT cle FROM regles_occurrences")]);'))
+    concert = 0
+    element = None
+    faux = None
+    try:
+        concert = int(php('[$id, $e] = concert_enregistrer(null, ["titre_en" => "%s", "ensemble_en" => "", "ville_en" => "Paris", "salle_en" => "Salle d\'essai",'
+                          ' "reps" => [["date" => "%s", "heure" => "20:00"], ["date" => "2031-06-12", "heure" => "20:00"], ["date" => "2031-09-03", "heure" => "20:00"]]]);'
+                          ' if ($e) { fwrite(STDERR, implode(" ", $e)); exit(1); }'
+                          ' bd_requete("UPDATE representations SET statut = \'annoncee\' WHERE concert_id = ?", [$id]); bd_requete("UPDATE concerts SET temps_fort = 1, publie = 1 WHERE id = ?", [$id]); echo $id;'
+                          % (TITRE, dans_dix_jours)))
+        cle_i, cle_f = 'annonce:c%d:instagram' % concert, 'annonce:c%d:facebook' % concert
+
+        # ---- hors service : rien ne se prépare, l'écran dit ce qui le serait
+        php('bd_requete("DELETE FROM reglages WHERE cle = \'regles_communication\'");')
+        verifier(php('echo count(regles_appliquer());') == '0', 'tant que le pilote n\'a pas enregistré les règles, rien ne se prépare')
+        aller(c, 'regles')
+        page_saine(c, 'écran des règles, avant la mise en service')
+        texte = c.js('document.querySelector("main").innerText') or ''
+        verifier('pas encore en service' in texte and 'Instagram · ' + TITRE in texte and not c.js('!!document.querySelector("button[value=appliquer]")'),
+                 'hors service, l\'écran annonce ce que les règles prépareraient (dont l\'annonce du concert d\'essai), sans rien créer')
+        verifier(php('echo (int) bd_valeur("SELECT COUNT(*) FROM communications WHERE id > %d");' % avant['max']) == '0', 'l\'aperçu n\'a rien écrit')
+
+        # ---- mise en service par le pilote (sans texte de l'IA : aucun appel ne part)
+        remplir(c, {'lettre_active': True, 'lettre_jour': '20', 'lettre_envoi': '28', 'annonce_active': True, 'annonce_jours': '14', 'annonce_ia': False})
+        c.js('Array.prototype.forEach.call(document.querySelectorAll(\'input[name="canaux[]"]\'), function(e){ e.checked = (e.value === "instagram" || e.value === "facebook"); });'
+             'Array.prototype.forEach.call(document.querySelectorAll(\'input[name="trimestres[]"]\'), function(e){ e.checked = ["1","4","7","10"].indexOf(e.value) >= 0; });')
+        envoyer(c, 'form.carte button.bouton--plein')
+        page_saine(c, 'écran des règles, après la mise en service')
+        verifier('en service' in message(c) and 'préparée' in message(c), 'le pilote enregistre : les règles sont en service et préparent aussitôt (%s)' % message(c)[:110])
+        a = json.loads(php('echo json_encode(bd_ligne("SELECT k.id, k.canal, k.statut, k.origine, k.prevue_le, k.titre, (SELECT GROUP_CONCAT(concert_id) FROM communications_concerts x WHERE x.communication_id = k.id) AS concerts FROM communications k WHERE k.regle = ?", ["%s"]));' % cle_i) or 'null')
+        verifier(bool(a) and a['statut'] == 'a_preparer' and a['origine'] == 'regle' and a['concerts'] == str(concert) and a['prevue_le'] == demain + ' 10:00:00' and TITRE in a['titre'],
+                 'l\'annonce du concert est préparée sur Instagram : à préparer, rattachée au concert, datée (%s)' % (a or {}).get('prevue_le'))
+        annonce = int(a['id'])
+        facebook = int(php('echo (int) bd_valeur("SELECT id FROM communications WHERE regle = ?", ["%s"]);' % cle_f))
+        verifier(facebook > 0, 'et sur Facebook')
+        verifier(php('echo implode(",", bd_colonne("SELECT COALESCE(lot, 0) FROM communications WHERE id IN (%d, %d) ORDER BY id"));' % (annonce, facebook)) == '%d,%d' % (min(annonce, facebook), min(annonce, facebook)),
+                 'les annonces d\'un même concert forment une seule publication, sur plusieurs réseaux')
+        envoyer(c, 'button[value=appliquer]')
+        verifier('Rien de nouveau' in message(c), 'appliquer une seconde fois ne double rien')
+        # ---- ce que l'on supprime ne revient pas ; une publication prévue à la main vaut l'annonce
+        php('communication_supprimer(%d);' % facebook)
+        verifier(php('echo count(regles_appliquer());') == '0' and php('echo (int) bd_valeur("SELECT COUNT(*) FROM communications WHERE regle = ?", ["%s"]);' % cle_f) == '0', 'une action préparée puis supprimée n\'est pas recréée')
+        php('bd_requete("DELETE FROM regles_occurrences WHERE cle = ?", ["%s"]); [$id, $e] = communication_enregistrer(null, ["canal" => "facebook", "titre" => "Annonce écrite à la main", "texte" => "", "statut" => "a_preparer", "date_prevue" => "%s", "heure_prevue" => "10:00", "concerts" => [%d]]);'
+            % (cle_f, demain, concert))
+        verifier(php('echo count(regles_appliquer());') == '0', 'une publication déjà prévue à la main pour le même concert sur le même réseau vaut l\'annonce')
+
+        # ---- les lettres : celle du mois, puis l'édition trimestrielle
+        verifier(php('echo count(array_filter(regles_appliquer("2031-05-19"), fn($f) => str_starts_with($f[0], "lettre")));') == '0', 'avant le 20, la lettre du mois suivant n\'est pas préparée')
+        lettre = json.loads(php('$f = regles_appliquer("2031-05-20"); $id = (int) bd_valeur("SELECT communication_id FROM regles_occurrences WHERE cle = \'lettre-mois:2031-06\'"); $a = $id ? communication_lire($id) : null;'
+                                ' echo json_encode($a ? ["id" => $id, "titre" => $a["titre"], "prevue_le" => $a["prevue_le"], "concerts" => $a["concerts"], "statut" => $a["statut"], "alerte" => (string) bd_valeur("SELECT message FROM alertes WHERE type = \'lettre\' AND cle = ?", ["lettre:k" . $id])] : null);'))
+        verifier(bool(lettre) and lettre['titre'] == 'Lettre de juin 2031' and lettre['prevue_le'] == '2031-05-28 10:00:00' and [int(x) for x in lettre['concerts']] == [concert] and lettre['statut'] == 'a_preparer',
+                 'le 20, la lettre du mois suivant est préparée, avec les concerts annoncés du mois et sa date d\'envoi')
+        php('alertes_recalculer();')
+        alerte = php('echo (string) bd_valeur("SELECT message FROM alertes WHERE type = \'lettre\' AND cle = ?", ["lettre:k%d"]);' % lettre['id'])
+        verifier('Lettre de juin 2031' in alerte and '28 mai 2031' in alerte, 'une alerte signale la lettre à préparer et sa date d\'envoi (« %s »)' % alerte[:90])
+        verifier(php('echo count(array_filter(regles_appliquer("2031-05-25"), fn($f) => str_starts_with($f[0], "lettre")));') == '0', 'elle n\'est préparée qu\'une fois')
+        aller(c, 'communication', id=lettre['id'])
+        page_saine(c, 'fiche d\'une lettre préparée par la règle')
+        liste = c.js('(document.querySelector("#liste-mois") || {}).value') or ''
+        verifier(liste.startswith('12 Jun & 3 Sep · ' + TITRE + ' · Salle d\'essai, Paris') and 'concerts.html#c-' in liste, 'la fiche de la lettre porte la liste des concerts du mois, prête à copier, avec le lien de chacun vers le site')
+        trimestre = json.loads(php('regles_appliquer("2031-06-20"); $id = (int) bd_valeur("SELECT communication_id FROM regles_occurrences WHERE cle = \'lettre-trimestre:2031-07\'"); $a = $id ? communication_lire($id) : null;'
+                                   ' echo json_encode($a ? ["id" => $id, "titre" => $a["titre"], "concerts" => $a["concerts"]] : null);'))
+        verifier(bool(trimestre) and trimestre['titre'] == 'Lettre trimestrielle · juillet 2031' and concert in [int(x) for x in trimestre['concerts']],
+                 'un mois d\'édition trimestrielle, la lettre arrive avec les grandes dates des douze mois (concerts « à la une »)')
+        aller(c, 'communication', id=trimestre['id'])
+        page_saine(c, 'fiche de la lettre trimestrielle')
+        verifier('3 Sep · ' + TITRE in (c.js('(document.querySelector("#liste-grandes") || {}).value') or ''), 'ses grandes dates sont listées à part')
+
+        # ---- les visuels d'une publication : joints par un fichier, reconnus par format, jamais publiés sur le site
+        # (une publication qui vient d'un modèle génère ses visuels toute seule à l'ouverture, une fois : ici, on les joint par un fichier)
+        php('bd_modifier("communications", ["visuels_le" => date("Y-m-d H:i:s")], ["id" => %d]);' % annonce)
+        aller(c, 'communication', id=annonce)
+        page_saine(c, 'fiche d\'une publication préparée par la règle')
+        verifier('1080 × 1350' in (c.js('document.querySelector("#visuels").innerText') or ''), 'la fiche rappelle les formats attendus sur le réseau')
+        visuel = os.path.join(travail, 'annonce-instagram.png')
+        image_png(visuel, 1080, 1350)
+        deposer(c, '#visuel-fichier', [visuel])
+        remplir(c, {'visuel_credit': '© Essai'})
+        envoyer(c, '#visuels form.visuel-ajout button[type="submit"]')
+        u = json.loads(php('echo json_encode(bd_ligne("SELECT u.id, u.publie, u.role, m.largeur, m.hauteur, m.credit FROM medias_usages u JOIN medias m ON m.id = u.media_id WHERE u.objet = \'communications\' AND u.objet_id = ?", ["%d"]));' % annonce) or 'null')
+        verifier('Visuel joint' in message(c) and bool(u) and int(u['publie']) == 0 and u['role'] == 'visuel' and int(u['largeur']) == 1080 and u['credit'] == '© Essai',
+                 'un visuel se joint par un fichier : il rejoint la médiathèque, sans jamais partir sur le site')
+        verifier('fil, portrait' in (c.js('document.querySelector("#visuels .visuel-ligne").innerText') or ''), 'son format est reconnu (fil, portrait)')
+        envoyer(c, '#visuels button[value="visuel_retirer"]')
+        verifier(php('echo (int) bd_valeur("SELECT COUNT(*) FROM medias_usages WHERE objet = \'communications\' AND objet_id = ?", ["%d"]);' % annonce) == '0'
+                 and php('echo (int) bd_valeur("SELECT COUNT(*) FROM medias WHERE id > %d");' % avant['medias']) == '1', 'retiré de la publication, le fichier reste dans la médiathèque')
+
+        # ---- le texte proposé par l'IA : posé dans le champ, repris ou écarté par une personne
+        php('bd_modifier("communications", ["proposition" => "Proposed text for the test. #essai", "proposition_le" => date("Y-m-d H:i:s")], ["id" => %d]);' % annonce)
+        aller(c, 'communication', id=annonce)
+        page_saine(c, 'publication avec une proposition de l\'IA')
+        verifier('Texte proposé par l\'IA' in (c.js('document.querySelector("#texte").innerText') or '') and c.js('document.querySelector("[name=texte]").value') == 'Proposed text for the test. #essai',
+                 'une proposition de l\'IA est posée dans le champ du texte, à relire')
+        verifier(php('echo (string) bd_valeur("SELECT texte FROM communications WHERE id = %d");' % annonce) == '', 'elle n\'est pas enregistrée tant que personne ne l\'a relue')
+        envoyer(c, '#fiche button[type="submit"]:not([form])')
+        verifier(php('echo json_encode(bd_ligne("SELECT texte, COALESCE(proposition, \'\') AS p FROM communications WHERE id = %d"));' % annonce) == '{"texte":"Proposed text for the test. #essai","p":""}',
+                 'relue puis enregistrée, elle devient le texte de la publication')
+        php('bd_modifier("communications", ["texte" => "", "proposition" => "Proposed text for the test. #essai", "proposition_le" => date("Y-m-d H:i:s")], ["id" => %d]);' % annonce)
+        aller(c, 'communication', id=annonce)
+        envoyer(c, 'button[form="f-ecarter"]')
+        verifier(php('echo (string) bd_valeur("SELECT COALESCE(proposition, \'\') FROM communications WHERE id = %d");' % annonce) == '' and c.js('document.querySelector("[name=texte]").value') == '', '« Écarter » la fait disparaître')
+        php('bd_modifier("communications", ["texte" => "Texte écrit à la main.", "proposition" => "Proposed text for the test. #essai", "proposition_le" => date("Y-m-d H:i:s")], ["id" => %d]);' % annonce)
+        aller(c, 'communication', id=annonce)
+        verifier(c.js('document.querySelector("[name=texte]").value') == 'Texte écrit à la main.', 'un texte déjà écrit n\'est jamais remplacé d\'office')
+        envoyer(c, 'button[form="f-adopter"]')
+        verifier(php('echo (string) bd_valeur("SELECT texte FROM communications WHERE id = %d");' % annonce) == 'Proposed text for the test. #essai', '« Reprendre ce texte » le remplace, à la demande')
+
+        # ---- complément d'un bloc visuel : la proposition s'affiche, on reprend ce que l'on coche
+        element = json.loads(php('echo json_encode(bd_ligne("SELECT u.id, u.alt_en, u.parametres FROM medias_usages u JOIN medias m ON m.id = u.media_id WHERE u.objet = \'blocs\' AND u.role = \'element\' AND m.type = \'image\' AND m.url_externe = \'\' ORDER BY u.id LIMIT 1"));') or 'null')
+        if element:
+            eid = int(element['id'])
+            php('file_put_contents(visuel_proposition_fichier(%d), json_encode(["alt" => "Proposed alt text for the test", "position" => [41, 29], "mobile" => [52, 27], "remarque" => "", "le" => date("Y-m-d H:i:s")]));' % eid)
+            aller(c, 'visuels', ancre='#e-%d' % eid)
+            page_saine(c, 'blocs visuels, avec une proposition de l\'IA')
+            verifier(c.js('!!document.querySelector("#e-%d button[value=completer]")' % eid) and 'Proposed alt text for the test' in (c.js('document.querySelector("#e-%d .proposition-ia").innerText' % eid) or ''),
+                     'chaque élément offre « Compléter les champs avec l\'IA », et montre la proposition reçue')
+            c.js('document.querySelector(\'#e-%d input[name="prendre[cadrage]"]\').checked = false' % eid)
+            # la page des blocs visuels est lourde (vidéos, animations) : on n'attend pas son rechargement, on regarde ce qui a été écrit
+            c.js('document.querySelector(\'#e-%d button[value="reprendre"]\').click()' % eid)
+            for _ in range(60):
+                if php('echo (int) is_file(visuel_proposition_fichier(%d));' % eid) == '0':
+                    break
+                time.sleep(0.5)
+            c.ouvrir(P + 'index.php?page=regles', 0.8)
+            c.erreurs.clear()
+            apres = json.loads(php('echo json_encode(bd_ligne("SELECT alt_en, parametres FROM medias_usages WHERE id = %d"));' % eid))
+            verifier(apres['alt_en'] == 'Proposed alt text for the test' and json.loads(apres['parametres'] or '{}') == json.loads(element['parametres'] or '{}') and php('echo (int) is_file(visuel_proposition_fichier(%d));' % eid) == '0',
+                     'on reprend ce que l\'on coche (ici le texte alternatif, pas le cadrage) ; la proposition disparaît')
+        else:
+            print('  (aucun bloc visuel ne porte d\'image déposée : le complément d\'un visuel n\'est pas essayé à l\'écran)')
+
+        # ---- l'IA elle-même, sur une fausse API locale
+        if php('echo (int) (trim((string) (env_lire(RACINE . "/.env")["ANTHROPIC_API_KEY"] ?? "")) !== "");') == '1':
+            print('  (une clé de l\'IA est réglée dans pupitre/.env : la rédaction et le complément par l\'IA ne tournent que sur une fausse API, ils sont passés ici)')
+        else:
+            def port_libre():
+                s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
+            web = port_libre()
+            faux = subprocess.Popen([sys.executable, os.path.join(RACINE, 'pupitre', 'tests', 'faux-services.py'), str(web), str(port_libre())], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            env = {**os.environ, 'ANTHROPIC_API_KEY': 'cle-essai', 'ANTHROPIC_URL': 'http://127.0.0.1:%d/anthropic/v1/messages' % web}
+
+            def phpx(code):
+                r = subprocess.run([PHP, '-r', 'require "%s/pupitre/inclus/amorce.php"; %s' % (RACINE, code)], capture_output=True, text=True, env=env)
+                if r.returncode != 0:
+                    raise SystemExit('php : ' + r.stderr.strip() + r.stdout.strip())
+                return r.stdout.strip()
+            for _ in range(60):
+                try:
+                    socket.create_connection(('127.0.0.1', web), timeout=0.5).close(); break
+                except OSError:
+                    time.sleep(0.25)
+            php('bd_modifier("communications", ["texte" => "", "proposition" => null, "proposition_le" => null], ["id" => %d]);' % annonce)
+            r = json.loads(phpx('echo json_encode(publication_rediger(%d));' % annonce))
+            verifier(r[2] == '' and TITRE in r[0] and php('echo (string) bd_valeur("SELECT proposition FROM communications WHERE id = %d");' % annonce) == r[0] and php('echo (string) bd_valeur("SELECT texte FROM communications WHERE id = %d");' % annonce) == '',
+                     'l\'IA rédige d\'après la fiche du concert : son texte attend en proposition, celui de la publication n\'est pas touché (« %s »)' % r[0][:60])
+            t = int(phpx('echo tache_creer("publication_redaction", ["communication" => %d]);' % annonce))
+            phpx('taches_executer();')
+            tache = json.loads(php('echo json_encode(tache_lire(%d));' % t))
+            verifier(tache['statut'] == 'terminee' and 'Texte proposé' in tache['message'], 'la même rédaction tourne en tâche de fond (« %s »)' % tache['message'][:70])
+            if element:
+                r = json.loads(phpx('echo json_encode(visuel_completer(%d));' % eid))
+                verifier(r[1] == '' and r[0]['position'] == [42, 30] and r[0]['mobile'] == [55, 28] and 'conductor' in r[0]['alt'].lower() and php('echo (int) is_file(visuel_proposition_fichier(%d));' % eid) == '1',
+                         'l\'IA regarde l\'image d\'un bloc visuel : texte alternatif et points de cadrage attendent en proposition')
+                verifier(php('echo (string) bd_valeur("SELECT alt_en FROM medias_usages WHERE id = %d");' % eid) == 'Proposed alt text for the test', 'rien n\'est écrit dans l\'élément tant qu\'on ne reprend pas')
+            mauvais = subprocess.run([PHP, '-r', 'require "%s/pupitre/inclus/amorce.php"; echo json_encode(publication_rediger(%d));' % (RACINE, annonce)], capture_output=True, text=True, env={**env, 'ANTHROPIC_API_KEY': 'refusee'}).stdout
+            verifier(json.loads(mauvais)[2] != '' and 'refusee' not in mauvais, 'une clé refusée donne un message clair, sans jamais citer la clé')
+    finally:
+        if faux:
+            faux.terminate()
+            # les appels à la fausse API ne restent pas au journal des appels à l'IA : ils fausseraient le suivi des coûts
+            php('bd_requete("DELETE FROM appels_ia WHERE id > %d AND (objet LIKE \'rédaction d\\\'une publication%%\' OR objet = \'complément d\\\'un visuel\')");' % avant['appels'])
+        if element:
+            php('@unlink(visuel_proposition_fichier(%d)); bd_modifier("medias_usages", ["alt_en" => %s, "parametres" => %s], ["id" => %d]);'
+                % (int(element['id']), json.dumps(element['alt_en'], ensure_ascii=False).replace('$', '\\$'), json.dumps(element['parametres'] or '{}', ensure_ascii=False).replace('$', '\\$'), int(element['id'])))
+        php('foreach (bd_colonne("SELECT id FROM communications WHERE id > %d") as $id) communication_supprimer((int) $id);'
+            ' foreach (bd_colonne("SELECT id FROM medias WHERE id > %d") as $id) media_supprimer((int) $id);'
+            ' bd_requete("DELETE FROM taches WHERE id > %d AND type IN (\'publication_redaction\', \'visuel_completer\')");' % (avant['max'], avant['medias'], avant['taches']))
+        php('$gardees = %s; foreach (bd_colonne("SELECT cle FROM regles_occurrences") as $cle) if (!in_array($cle, $gardees, true)) bd_requete("DELETE FROM regles_occurrences WHERE cle = ?", [$cle]);'
+            ' bd_requete("DELETE FROM reglages WHERE cle IN (\'regles_communication\', \'regles_le\')"); foreach (%s as $cle => $valeur) reglage_ecrire($cle, $valeur);'
+            % (json.dumps(avant['occurrences']), 'json_decode(%s, true)' % json.dumps(json.dumps(avant['reglages'] or {}))))
+        if concert:
+            php('concert_supprimer(%d); alertes_recalculer();' % concert)
+        shutil.rmtree(travail, ignore_errors=True)
+        verifier(php('echo (int) bd_valeur("SELECT COUNT(*) FROM concerts WHERE titre_en = ?", ["%s"]) + (int) bd_valeur("SELECT COUNT(*) FROM communications WHERE id > %d") + (int) bd_valeur("SELECT COUNT(*) FROM medias WHERE id > %d")'
+                     ' + (int) bd_valeur("SELECT COUNT(*) FROM alertes WHERE type = \'lettre\' AND message LIKE \'%%2031%%\'");' % (TITRE, avant['max'], avant['medias'])) == '0'
+                 and json.loads(php('echo json_encode(array_intersect_key(reglages_tous(), array_flip(["regles_communication", "regles_le"])) ?: new stdClass());')) == (avant['reglages'] or {}),
+                 'concert, actions, visuel et lettres d\'essai retirés ; les règles sont remises comme avant')
+
+
+def partie_multi(c):
+    """Une publication prévue sur plusieurs réseaux en une fois : création, visuels, réseau ajouté, report, gabarit, IA."""
+    print('Publication sur plusieurs réseaux en une fois')
+    import datetime, shutil, socket, tempfile, time
+    TITRE = 'Concert d\'essai multi-réseaux'
+    INTITULE = '[essai] Annonce multi-réseaux'
+    DEPART = 'Texte de départ de l\'essai.'
+    jour = datetime.date.today()
+    dans = lambda n: (jour + datetime.timedelta(days=n)).isoformat()
+    travail = tempfile.mkdtemp(prefix='multi-essai-')
+    avant = json.loads(php('echo json_encode(["max" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM communications"), "medias" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM medias"),'
+                           ' "taches" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM taches"), "appels" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM appels_ia")]);'))
+    concert = 0
+    faux = None
+
+    def visuels(action):
+        return json.loads(php('echo json_encode(bd_colonne("SELECT CONCAT(m.largeur, \'x\', m.hauteur) FROM medias_usages u JOIN medias m ON m.id = u.media_id WHERE u.objet = \'communications\' AND u.objet_id = ? ORDER BY m.largeur, m.hauteur", ["%d"]));' % action))
+
+    def dates(lot):
+        return php('echo implode(",", array_unique(bd_colonne("SELECT prevue_le FROM communications WHERE lot = %d")));' % lot)
+    try:
+        concert = int(php('[$id, $e] = concert_enregistrer(null, ["titre_en" => "%s", "ensemble_en" => "Orchestre d\'essai", "ville_en" => "Paris", "salle_en" => "Salle d\'essai", "reps" => [["date" => "%s", "heure" => "20:00"]]]);'
+                          ' if ($e) { fwrite(STDERR, implode(" ", $e)); exit(1); } bd_requete("UPDATE representations SET statut = \'annoncee\' WHERE concert_id = ?", [$id]); echo $id;' % (TITRE, dans(12))))
+        # ---- prévoir la publication sur trois réseaux, avec un texte de départ et deux visuels, en une fois
+        aller(c, 'communication', id='nouvelle', concert=concert)
+        page_saine(c, 'nouvelle publication')
+        cases = c.js('Array.prototype.map.call(document.querySelectorAll(\'input[name="canaux[]"]\'), function(e){return e.value})')
+        verifier(cases[:4] == ['instagram', 'facebook', 'youtube', 'linkedin'] and not c.js('!!document.querySelector(\'select[name="canal"]\')'), 'une publication nouvelle se prévoit sur un ou plusieurs réseaux : des cases à cocher (%s)' % ', '.join(cases))
+        c.js('Array.prototype.forEach.call(document.querySelectorAll(\'input[name="canaux[]"]\'), function(e){ e.checked = ["instagram", "facebook", "linkedin"].indexOf(e.value) >= 0; });')
+        remplir(c, {'titre': INTITULE, 'texte': DEPART, 'date_prevue': dans(5), 'heure_prevue': '10:00', 'adapter': False})
+        portrait, paysage, story = (os.path.join(travail, n) for n in ('essai-portrait.png', 'essai-paysage.png', 'essai-story.png'))
+        image_png(portrait, 1080, 1350); image_png(paysage, 1200, 630); image_png(story, 1080, 1920)
+        deposer(c, '#fichiers-visuels', [portrait, paysage])
+        envoyer(c, '#fiche button[type="submit"]:not([form])')
+        page_saine(c, 'fiche de la publication, après sa création')
+        lot = json.loads(php('echo json_encode(bd_lignes("SELECT id, canal, lot, texte, statut, prevue_le, (SELECT GROUP_CONCAT(concert_id) FROM communications_concerts x WHERE x.communication_id = k.id) AS concerts FROM communications k WHERE id > %d ORDER BY id"));' % avant['max']))
+        ids = {x['canal']: int(x['id']) for x in lot}
+        verifier('prévue sur 3 réseaux' in message(c) and [x['canal'] for x in lot] == ['instagram', 'facebook', 'linkedin'] and len({x['lot'] for x in lot}) == 1 and int(lot[0]['lot'] or 0) == ids.get('instagram')
+                 and all(x['texte'] == DEPART and x['prevue_le'] == dans(5) + ' 10:00:00' and x['concerts'] == str(concert) and x['statut'] == 'a_preparer' for x in lot),
+                 'une action par réseau, reliées entre elles, avec le même texte de départ, la même date et le même concert')
+        principal = ids['instagram']
+        verifier(visuels(ids['instagram']) == ['1080x1350'] and visuels(ids['facebook']) == ['1080x1350', '1200x630'] and visuels(ids['linkedin']) == ['1080x1350', '1200x630'],
+                 'chaque visuel importé va aux réseaux dont il a le format (le portrait partout, le paysage sur Facebook et LinkedIn)')
+        onglets = json.loads(c.js('JSON.stringify(Array.prototype.map.call(document.querySelectorAll(".lot__reseau"), function(a){return [a.textContent.trim().split(/\\s+/)[0], a.getAttribute("aria-current")]}))'))
+        verifier([o[0] for o in onglets] == ['Instagram', 'Facebook', 'LinkedIn'] and onglets[0][1] == 'page' and not c.js('!!document.querySelector(\'#fiche select[name="canal"]\')'),
+                 'la fiche montre les réseaux de la publication en onglets ; le réseau d\'une fiche ne se change plus')
+        verifier(php('echo (int) bd_valeur("SELECT COUNT(*) FROM taches WHERE id > %d AND type = \'publication_redaction\'");' % avant['taches']) == '0', 'sans la case de l\'IA, aucun texte n\'est demandé')
+        # ---- un réseau de plus, après coup
+        c.js('document.querySelector("#lot-canal").value = "youtube"')
+        envoyer(c, '.lot__ajout button[type="submit"]')
+        page_saine(c, 'fiche du réseau ajouté')
+        y = json.loads(php('echo json_encode(bd_ligne("SELECT id, lot, texte, prevue_le FROM communications WHERE id > %d AND canal = \'youtube\'"));' % avant['max']) or 'null')
+        verifier('Réseau ajouté' in message(c) and bool(y) and int(y['lot'] or 0) == principal and y['texte'] == DEPART and c.js('document.querySelectorAll(".lot__reseau").length') == 4,
+                 'un réseau s\'ajoute après coup : il reprend le texte, la date, les concerts')
+        ids['youtube'] = int(y['id'])
+        # ---- la date se reporte d'un réseau aux autres, à la demande
+        aller(c, 'communication', id=principal)
+        remplir(c, {'date_prevue': dans(9)})
+        envoyer(c, '#fiche button[type="submit"]:not([form])')
+        verifier(dates(principal).count(',') == 1, 'sans la case « Reporter », la date ne change que sur ce réseau')
+        remplir(c, {'reporter': True})
+        envoyer(c, '#fiche button[type="submit"]:not([form])')
+        verifier('reportés sur 3 autres réseaux' in message(c) and dates(principal) == dans(9) + ' 10:00:00', 'avec la case, la date prévue est reportée sur les autres réseaux')
+        # ---- un visuel importé depuis une fiche va aux réseaux dont il a le format
+        aller(c, 'communication', id=ids['facebook'], ancre='#visuels')
+        deposer(c, '#visuel-fichier', [story])
+        envoyer(c, '#visuels form.visuel-ajout button[type="submit"]')
+        verifier('Instagram' in message(c) and '1080x1920' in visuels(ids['instagram']) and '1080x1920' not in visuels(ids['facebook']), 'importée depuis la fiche Facebook, une story va au seul réseau qui l\'attend : Instagram')
+        # ---- le gabarit : un visuel dessiné à chaque format attendu, puis joint
+        aller(c, 'communication', id=principal, ancre='#gabarit')
+        c.js('document.querySelector("#gabarit").open = true')
+        for _ in range(60):
+            if c.js('(document.querySelector("[data-gabarit-apercus]").getAttribute("data-dessine") || "0") !== "0"'):
+                break
+            c.attendre(0.3)
+        c.attendre(0.5)
+        g = json.loads(c.js('JSON.stringify((function(){ var t = document.querySelectorAll("[data-gabarit-apercus] canvas"), k = t[0], x = k.getContext("2d"), d = x.getImageData(0, Math.round(k.height * 0.45), k.width, Math.round(k.height * 0.5)).data, clairs = 0;'
+                            ' for (var i = 0; i < d.length; i += 4) if (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) clairs++;'
+                            ' return {formats: Array.prototype.map.call(t, function(z){return z.width + "x" + z.height}), clairs: clairs, titre: document.querySelector(\'[name="g_titre"]\').value, date: document.querySelector(\'[name="g_date"]\').value,'
+                            ' lieu: document.querySelector(\'[name="g_lieu"]\').value, polices: document.fonts.check(\'italic 300 40px "Inria Serif"\') && document.fonts.check("600 20px Inter")}; })())'))
+        verifier(g['formats'] == ['1080x1350', '1080x1080', '1080x1920', '1200x630', '1280x720'] and g['clairs'] > 500 and g['polices'], 'le gabarit dessine le visuel à chaque format attendu par les réseaux de la publication, dans les polices du site (%s)' % ', '.join(g['formats']))
+        verifier(g['titre'] == TITRE and g['lieu'] == 'Salle d\'essai, Paris' and g['date'].endswith(str((jour + datetime.timedelta(days=12)).year)), 'ses textes viennent de la fiche du concert (« %s », « %s », « %s »)' % (g['date'], g['titre'], g['lieu']))
+        n_avant = int(php('echo (int) bd_valeur("SELECT COUNT(*) FROM medias WHERE id > %d");' % avant['medias']))
+        envoyer(c, '[data-gabarit-generer]')
+        for _ in range(40):
+            if int(php('echo (int) bd_valeur("SELECT COUNT(*) FROM medias WHERE id > %d");' % avant['medias'])) >= n_avant + 5 and c.js('document.readyState') == 'complete':
+                break
+            c.attendre(0.4)
+        c.attendre(0.6)
+        page_saine(c, 'fiche de la publication, après la génération')
+        verifier('5 visuels joints' in message(c) and '1280x720' in visuels(ids['youtube']) and '1080x1080' in visuels(ids['instagram']) and '1280x720' not in visuels(ids['instagram']),
+                 '« Générer et joindre » range les visuels dans la médiathèque et les joint aux réseaux dont ils ont le format')
+        m = json.loads(php('echo json_encode(bd_ligne("SELECT mime, largeur, hauteur, taille FROM medias WHERE id > %d ORDER BY id DESC LIMIT 1"));' % avant['medias']))
+        verifier(m['mime'] == 'image/jpeg' and int(m['taille']) > 8000, 'les visuels générés sont de vraies images JPEG (%s × %s, %d Ko)' % (m['largeur'], m['hauteur'], int(m['taille']) // 1024))
+        # ---- le texte de chaque réseau, demandé à l'IA d'après le texte de départ (fausse API)
+        if php('echo (int) (trim((string) (env_lire(RACINE . "/.env")["ANTHROPIC_API_KEY"] ?? "")) !== "");') == '1':
+            print('  (une clé de l\'IA est réglée dans pupitre/.env : l\'adaptation par l\'IA ne tourne que sur une fausse API, elle est passée ici)')
+        else:
+            def port_libre():
+                s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
+            web = port_libre()
+            faux = subprocess.Popen([sys.executable, os.path.join(RACINE, 'pupitre', 'tests', 'faux-services.py'), str(web), str(port_libre())], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            env = {**os.environ, 'ANTHROPIC_API_KEY': 'cle-essai', 'ANTHROPIC_URL': 'http://127.0.0.1:%d/anthropic/v1/messages' % web}
+            for _ in range(60):
+                try:
+                    socket.create_connection(('127.0.0.1', web), timeout=0.5).close(); break
+                except OSError:
+                    time.sleep(0.25)
+            r = subprocess.run([PHP, '-r', 'require "%s/pupitre/inclus/amorce.php"; foreach (bd_colonne("SELECT id FROM communications WHERE lot = %d ORDER BY id") as $id) tache_creer("publication_redaction", ["communication" => (int) $id]); taches_executer();'
+                                ' echo json_encode(bd_lignes("SELECT canal, texte, COALESCE(proposition, \'\') AS proposition FROM communications WHERE lot = %d ORDER BY id"));' % (RACINE, principal, principal)], capture_output=True, text=True, env=env)
+            p = json.loads(r.stdout or '[]')
+            verifier(len(p) == 4 and all(x['texte'] == DEPART and x['proposition'].startswith(DEPART + ' (adapted for ') for x in p) and len({x['proposition'] for x in p}) == 4 and 'LinkedIn' in p[2]['proposition'],
+                     'l\'IA adapte le texte de départ à chaque réseau : quatre propositions distinctes, le texte de chacun n\'est pas touché')
+            aller(c, 'communication', id=ids['facebook'])
+            page_saine(c, 'fiche d\'un réseau, avec sa proposition')
+            verifier(c.js('document.querySelectorAll(".lot__reseau .puce--accent").length') == 4 and 'adapted for Facebook' in (c.js('document.querySelector("#texte").innerText') or ''),
+                     'les onglets signalent les textes proposés ; la fiche de chaque réseau montre le sien')
+            envoyer(c, 'button[form="f-adopter"]')
+            verifier(php('echo (string) bd_valeur("SELECT texte FROM communications WHERE id = %d");' % ids['facebook']).endswith('(adapted for Facebook) #essai'), '« Reprendre ce texte » : le texte de Facebook devient celui que l\'IA a adapté pour Facebook')
+        # ---- supprimer des réseaux : la publication continue, puis redevient une action seule
+        php('communication_supprimer(%d); communication_supprimer(%d);' % (ids['youtube'], ids['linkedin']))
+        verifier(php('echo (int) bd_valeur("SELECT COUNT(*) FROM communications WHERE lot = %d");' % principal) == '2', 'un réseau supprimé quitte la publication, les autres restent reliés')
+        php('communication_supprimer(%d);' % ids['facebook'])
+        verifier(php('echo json_encode(bd_valeur("SELECT lot FROM communications WHERE id = %d"));' % principal) == 'null', 'restée sur un seul réseau, elle redevient une publication ordinaire')
+    finally:
+        if faux:
+            faux.terminate()
+        php('foreach (bd_colonne("SELECT id FROM communications WHERE id > %d") as $id) communication_supprimer((int) $id);'
+            ' foreach (bd_colonne("SELECT id FROM medias WHERE id > %d") as $id) media_supprimer((int) $id);'
+            ' bd_requete("DELETE FROM taches WHERE id > %d AND type = \'publication_redaction\'");'
+            ' bd_requete("DELETE FROM appels_ia WHERE id > %d AND objet LIKE \'rédaction d\\\'une publication%%\'");' % (avant['max'], avant['medias'], avant['taches'], avant['appels']))
+        if concert:
+            php('concert_supprimer(%d); alertes_recalculer();' % concert)
+        shutil.rmtree(travail, ignore_errors=True)
+        verifier(php('echo (int) bd_valeur("SELECT COUNT(*) FROM concerts WHERE titre_en = ?", ["%s"]) + (int) bd_valeur("SELECT COUNT(*) FROM communications WHERE id > %d") + (int) bd_valeur("SELECT COUNT(*) FROM medias WHERE id > %d");' % (TITRE, avant['max'], avant['medias'])) == '0',
+                 'concert, publications et visuels d\'essai retirés')
+
+
+def partie_infos(c):
+    """Infos trouvées par l'IA : concert et album, sur une fausse API locale."""
+    print('Infos trouvées par l\'IA : concerts et albums')
+    import datetime, socket, time
+    TITRE = 'Concert d\'essai des infos'
+    ALBUM = '*Album d\'essai des infos*'
+    LABEL = 'Label d\'essai'
+    avant = json.loads(php('echo json_encode(["taches" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM taches"), "appels" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM appels_ia"), "annuaire" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM annuaire")]);'))
+    concert = concert2 = disque = 0
+    faux = None
+    try:
+        if php('echo (int) (trim((string) (env_lire(RACINE . "/.env")["ANTHROPIC_API_KEY"] ?? "")) !== "");') == '1':
+            print('  (une clé de l\'IA est réglée dans pupitre/.env : la recherche d\'infos ne tourne que sur une fausse API, elle est passée ici)')
+            return
+
+        def port_libre():
+            s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
+        web = port_libre()
+        faux = subprocess.Popen([sys.executable, os.path.join(RACINE, 'pupitre', 'tests', 'faux-services.py'), str(web), str(port_libre())], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        env = {**os.environ, 'ANTHROPIC_API_KEY': 'cle-essai', 'ANTHROPIC_URL': 'http://127.0.0.1:%d/anthropic/v1/messages' % web}
+
+        def phpx(code):
+            r = subprocess.run([PHP, '-r', 'require "%s/pupitre/inclus/amorce.php"; %s' % (RACINE, code)], capture_output=True, text=True, env=env)
+            if r.returncode != 0:
+                raise SystemExit('php : ' + r.stderr.strip() + r.stdout.strip())
+            return r.stdout.strip()
+        for _ in range(60):
+            try:
+                socket.create_connection(('127.0.0.1', web), timeout=0.5).close(); break
+            except OSError:
+                time.sleep(0.25)
+        date = (datetime.date.today() + datetime.timedelta(days=400)).isoformat()
+        concert = int(php('[$id, $e] = concert_enregistrer(null, ["titre_en" => "%s", "ensemble_en" => "Ensemble d\'essai des infos", "reps" => [["date" => "%s", "heure" => ""]]]);'
+                          ' if ($e) { fwrite(STDERR, implode(" ", $e)); exit(1); } echo $id;' % (TITRE, date)))
+        m = json.loads(php('echo json_encode(infos_manques("concert", concert_lire(%d)));' % concert))
+        verifier(sorted(m['champs']) == ['description', 'lien_billetterie', 'mentions', 'page_organisateur', 'pays', 'salle', 'ville'] and m['heures'] == [date] and m['programme'] and m['participants'],
+                 'Pupitre sait ce qui manque à la fiche : %s' % ', '.join(sorted(m['champs'])))
+
+        # ---- la recherche : seul ce qui manque, avec une source lue et une confiance suffisante, entre « proposé »
+        r = json.loads(phpx('echo json_encode(objet_infos_chercher("concert", %d));' % concert))
+        verifier(r[2] == '' and r[0] == 8, 'la recherche propose 8 informations (%s) : %s' % (r[0], r[2] or 'sans erreur'))
+        props = json.loads(php('echo json_encode(bd_lignes("SELECT champ, cle, valeur, source, etat FROM propositions_ia WHERE objet = \'concert\' AND objet_id = %d ORDER BY id"));' % concert))
+        champs = [p['champ'] for p in props]
+        verifier(sorted(champs) == ['description', 'heure', 'lien_billetterie', 'participants', 'pays', 'programme', 'salle', 'ville'] and all(p['etat'] == 'propose' for p in props),
+                 'ne sont proposés ni ce qui était déjà saisi (l\'orchestre), ni ce qui n\'a pas de source, ni ce dont la confiance est faible : %s' % ', '.join(sorted(champs)))
+        par = {p['champ']: p for p in props}
+        verifier(par['lien_billetterie']['valeur'] == 'https://billetterie.exemple.test/e/42' and par['salle']['source'] == 'https://exemple.test/evenement?id=42', 'les paramètres de suivi (utm_…) sont retirés des adresses')
+        verifier(par['heure']['valeur'] == '20:30' and par['heure']['cle'] == date, 'une heure lue « 20h30 » est rangée en 20:30, rattachée à sa date')
+        verifier('Pierre Bleuse' not in par['participants']['valeur'] and 'Soliste d\'essai' in par['participants']['valeur'], 'l\'artiste du site n\'est pas proposé comme participant : il dirige tous ses concerts')
+        verifier(php('echo (int) bd_valeur("SELECT COUNT(*) FROM concerts WHERE id = %d AND salle_en = \'\' AND ville_en = \'\'");' % concert) == '1', 'rien n\'est écrit dans la fiche tant qu\'on n\'a pas repris')
+
+        # ---- l'écran : la carte montre les propositions, on reprend ce qui est coché
+        aller(c, 'concert', id=concert)
+        page_saine(c, 'fiche d\'un concert avec des propositions de l\'IA')
+        n_cases = c.js('document.querySelectorAll("#infos-ia input[name=\'prop[]\']").length')
+        verifier(n_cases == 8 and c.js('Array.prototype.every.call(document.querySelectorAll("#infos-ia input[name=\'prop[]\']"), function(e){return e.checked})'), 'la carte « Infos trouvées par l\'IA » liste les 8 propositions, cochées, chacune avec sa page source')
+        verifier(c.js('document.querySelectorAll("#infos-ia a[href^=\'https://exemple.test\']").length') == 8, 'chaque proposition porte le lien de la page lue')
+        c.js('Array.prototype.forEach.call(document.querySelectorAll("#infos-ia input[name=\'prop[]\']"), function(e){ if (e.closest("li").innerText.indexOf("Pays") === 0 || e.closest("li").innerText.indexOf("Description") === 0) e.checked = false; })')
+        envoyer(c, '#infos-ia button[value="infos_reprendre"]')
+        page_saine(c, 'fiche après la reprise')
+        verifier('6 informations reprises' in message(c), 'le bouton reprend ce qui est coché : %s' % message(c)[:90])
+        f = json.loads(php('echo json_encode(bd_ligne("SELECT salle_en, ville_en, pays_en, lien_billetterie, description_en FROM concerts WHERE id = %d"));' % concert))
+        verifier(f['salle_en'] == 'Salle d\'essai' and f['ville_en'] == 'Villeessai' and f['lien_billetterie'] == 'https://billetterie.exemple.test/e/42' and f['pays_en'] == '' and f['description_en'] in ('', None),
+                 'salle, ville et billetterie sont dans la fiche ; le pays et la description, décochés, n\'y sont pas')
+        rep = json.loads(php('echo json_encode(bd_ligne("SELECT heure FROM representations WHERE concert_id = %d"));' % concert))
+        prog = json.loads(php('echo json_encode(bd_lignes("SELECT compositeur_en, oeuvre_en FROM programme WHERE concert_id = %d ORDER BY ordre"));' % concert))
+        part = json.loads(php('echo json_encode(bd_lignes("SELECT nom, role_en FROM participants WHERE concert_id = %d"));' % concert))
+        verifier(rep['heure'] == '20:30' and [p['oeuvre_en'] for p in prog] == ['La Mer', 'Daphnis et Chloé, suite n° 2'] and part == [{'nom': 'Soliste d\'essai', 'role_en': 'piano'}],
+                 'l\'heure, le programme (dans l\'ordre) et le soliste sont reportés dans la fiche')
+        verifier(php('echo (int) bd_valeur("SELECT COUNT(*) FROM propositions_ia WHERE objet = \'concert\' AND objet_id = %d AND etat = \'propose\'");' % concert) == '2', 'il reste deux propositions en attente : celles qu\'on n\'a pas reprises')
+        envoyer(c, '#infos-ia button[value="infos_ecarter"]')
+        verifier(php('echo (int) bd_valeur("SELECT COUNT(*) FROM propositions_ia WHERE objet = \'concert\' AND objet_id = %d AND etat = \'ecartee\'");' % concert) == '2', '« Écarter » les met de côté')
+
+        # ---- une proposition écartée ne revient pas ; ce qui est reparti dans la fiche ne se cherche plus
+        r = json.loads(phpx('echo json_encode(objet_infos_chercher("concert", %d));' % concert))
+        verifier(r[2] == '' and r[0] == 0 and php('echo (int) bd_valeur("SELECT COUNT(*) FROM propositions_ia WHERE objet = \'concert\' AND objet_id = %d AND etat = \'propose\'");' % concert) == '0',
+                 'une nouvelle recherche ne repropose ni ce qui a été écarté, ni ce qui est repris')
+
+        # ---- ce qui est saisi entre-temps n'est jamais écrasé
+        concert2 = int(php('[$id, $e] = concert_enregistrer(null, ["titre_en" => "%s bis", "ensemble_en" => "Ensemble d\'essai des infos", "reps" => [["date" => "%s", "heure" => "19:00"]]]); echo $id;' % (TITRE, date)))
+        phpx('echo json_encode(objet_infos_chercher("concert", %d));' % concert2)
+        php('bd_modifier("concerts", ["salle_en" => "Salle saisie à la main"], ["id" => %d]);' % concert2)
+        aller(c, 'concert', id=concert2)
+        c.js('Array.prototype.forEach.call(document.querySelectorAll("#infos-ia input[name=\'prop[]\']"), function(e){ e.checked = e.closest("li").innerText.indexOf("Salle") === 0; })')
+        envoyer(c, '#infos-ia button[value="infos_reprendre"]')
+        verifier('renseigné depuis' in message(c) and php('echo (string) bd_valeur("SELECT salle_en FROM concerts WHERE id = %d");' % concert2) == 'Salle saisie à la main', 'une salle saisie entre-temps n\'est pas écrasée : %s' % message(c)[:90])
+
+        # ---- un album
+        disque = int(php('echo (int) objet_enregistrer("disques", null, ["cle" => cle_unique("disques", "album-essai-infos"), "titre" => "%s", "ensemble" => "Orchestre d\'essai des infos", "publie" => 0, "ordre" => 0], "disque", "essai");' % ALBUM))
+        m = json.loads(php('echo json_encode(infos_manques("disque", disque_lire(%d)));' % disque))
+        verifier('ensemble' not in m['champs'] and m['liens'] and {'maison', 'annee', 'descriptif', 'oeuvres'} <= set(m['champs']), 'Pupitre sait ce qui manque à l\'album : %s' % ', '.join(sorted(m['champs'])))
+        r = json.loads(phpx('echo json_encode(objet_infos_chercher("disque", %d));' % disque))
+        verifier(r[2] == '' and r[0] == 6, 'la recherche propose 6 informations pour l\'album (%s)' % r[0])
+        aller(c, 'disque', id=disque)
+        page_saine(c, 'fiche d\'un album avec des propositions de l\'IA')
+        envoyer(c, '#infos-ia button[value="infos_reprendre"]')
+        d = json.loads(php('echo json_encode(bd_ligne("SELECT d.annee, d.descriptif_en, d.oeuvres_en, d.maison_id, a.nom AS maison FROM disques d LEFT JOIN annuaire a ON a.id = d.maison_id WHERE d.id = %d"));' % disque))
+        liens = json.loads(php('echo json_encode(bd_lignes("SELECT nature, plateforme, url FROM disques_liens WHERE disque_id = %d ORDER BY nature"));' % disque))
+        verifier(d['annee'] == 2026 and d['maison'] == LABEL and d['oeuvres_en'] == 'Maurice Ravel : La Valse\nMaurice Ravel : Boléro' and d['descriptif_en'].startswith('A recording'), 'année, label (fiche créée dans l\'annuaire), œuvres et descriptif sont repris')
+        verifier(sorted(liens, key=lambda l: l['nature']) == [{'nature': 'commande', 'plateforme': '', 'url': 'https://boutique.exemple.test/essai'}, {'nature': 'ecoute', 'plateforme': 'spotify', 'url': 'https://open.spotify.com/album/essai'}],
+                 'les liens d\'écoute et de commande sont repris, la plateforme reconnue, le suivi retiré')
+        # ---- la sortie d'un album est une date de l'agenda, à part de la liste des concerts
+        verifier(php('echo count(agenda_representations(["type_sauf" => "disque"])) < count(agenda_representations());') == '1' or php('echo (int) bd_valeur("SELECT COUNT(*) FROM concerts WHERE type = \'disque\'");') == '0',
+                 'la liste des concerts n\'affiche pas les sorties d\'album')
+    finally:
+        if faux:
+            faux.terminate()
+        for x in (concert, concert2):
+            if x:
+                php('concert_supprimer(%d);' % x)
+        if disque:
+            php('disque_supprimer(%d);' % disque)
+        php('bd_requete("DELETE FROM propositions_ia WHERE objet IN (\'concert\', \'disque\') AND objet_id NOT IN (SELECT id FROM concerts) AND objet = \'concert\'");'
+            ' bd_requete("DELETE FROM propositions_ia WHERE objet = \'disque\' AND objet_id NOT IN (SELECT id FROM disques)");'
+            ' foreach (bd_colonne("SELECT id FROM annuaire WHERE id > %d AND nom LIKE ?", ["Label d%%essai"]) as $f) { bd_supprimer("annuaire_comptes", ["fiche_id" => $f]); bd_supprimer("annuaire", ["id" => $f]); }'
+            ' bd_requete("DELETE FROM taches WHERE id > %d AND type = \'objet_infos\'");'
+            ' bd_requete("DELETE FROM appels_ia WHERE id > %d AND objet LIKE \'recherche d%%infos%%\'");' % (avant['annuaire'], avant['taches'], avant['appels']))
+        verifier(php('echo (int) bd_valeur("SELECT COUNT(*) FROM concerts WHERE titre_en LIKE \'%%essai des infos%%\'") + (int) bd_valeur("SELECT COUNT(*) FROM disques WHERE titre LIKE \'%%essai des infos%%\'") + (int) bd_valeur("SELECT COUNT(*) FROM annuaire WHERE id > %d AND nom LIKE ?", ["Label d%%essai"]);' % avant['annuaire']) == '0',
+                 'concerts, album, fiche de label et propositions d\'essai retirés')
+
+
+def partie_modeles(c):
+    """Modèles de publication et de lettre : prévoir d'un geste, visuels du modèle, composition d'une lettre."""
+    print('Modèles de publication et de lettre')
+    import datetime, shutil, socket, tempfile, time
+    TITRE = 'Concert d\'essai des modèles'
+    PASSE = 'Concert passé d\'essai des modèles'
+    JOUR = datetime.date.today()
+    dans = lambda n: (JOUR + datetime.timedelta(days=n)).isoformat()
+    travail = tempfile.mkdtemp(prefix='modeles-essai-')
+    avant = json.loads(php('echo json_encode(["max" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM communications"), "medias" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM medias"),'
+                           ' "taches" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM taches"), "appels" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM appels_ia"),'
+                           ' "modeles" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM modeles_publication"), "lettres" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM modeles_lettre"),'
+                           ' "articles" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM articles"), "originaux" => bd_lignes("SELECT id, cle, fond_media_id, kicker FROM modeles_publication")]);'))
+    futur = passe = 0
+    faux = None
+    try:
+        def concert(titre, jours, statut, avec_programme=True):
+            return int(php('[$id, $e] = concert_enregistrer(null, ["titre_en" => "%s", "ensemble_en" => "Orchestre d\'essai des modèles", "salle_en" => "Salle d\'essai", "ville_en" => "Villeessai", "pays_en" => "France",'
+                           ' "reps" => [["date" => "%s", "heure" => "20:00"]]%s]); if ($e) { fwrite(STDERR, implode(" ", $e)); exit(1); }'
+                           ' bd_requete("UPDATE representations SET statut = \'%s\' WHERE concert_id = ?", [$id]); echo $id;'
+                           % (titre, dans(jours), ', "prog" => [["compositeur_en" => "Claude Debussy", "oeuvre_en" => "La Mer"]]' if avec_programme else '', statut)))
+        futur = concert(TITRE, 20, 'annoncee')
+        passe = concert(PASSE, -10, 'publiee')
+        php('$a = bd_inserer("articles", ["cle" => cle_unique("articles", "essai-modeles"), "titre_en" => "Review of the essai concert", "publie" => 1, "date_article" => "%s"]);'
+            ' bd_inserer("articles_citations", ["article_id" => $a, "texte" => "“A superb evening.”", "langue" => "en", "principale" => 1, "verifiee" => 1, "ordre" => 0]);'
+            ' bd_inserer("articles_concerts", ["article_id" => $a, "concert_id" => %d]);' % (dans(-8), passe))
+        ids = json.loads(php('echo json_encode(array_column(modeles_lister(), "id", "cle"));'))
+        photo = php('echo (int) bd_valeur("SELECT id FROM medias WHERE type = \'image\' AND url_externe = \'\' AND mime <> \'image/svg+xml\' AND largeur >= 1500 ORDER BY id LIMIT 1");')
+        if photo != '0':
+            php('bd_modifier("modeles_publication", ["fond_media_id" => %s], ["id" => %d]);' % (photo, ids['annonce']))
+        verifier(sorted(ids) == ['annonce', 'mois', 'retour'], 'trois modèles de publication sont livrés : Annonce de concert, Les concerts du mois, Retour sur un concert')
+
+        # ---- l'écran des modèles : une vignette par modèle ; l'aperçu du visuel ; l'image de fond fournie
+        aller(c, 'modeles')
+        page_saine(c, 'écran des modèles de publication')
+        verifier(c.js('document.querySelectorAll(".modele").length') >= 3, 'chaque modèle a sa vignette')
+        aller(c, 'modeles', id=ids['annonce'])
+        page_saine(c, 'fiche du modèle « Annonce de concert »')
+        c.attendre(1.5)
+        clairs = c.js('(function(){ var k = document.querySelector("[data-modele-apercu] canvas"), x = k.getContext("2d"), d = x.getImageData(0, Math.round(k.height * 0.68), k.width, Math.round(k.height * 0.24)).data, n = 0; for (var i = 0; i < d.length; i += 4) if (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) n++; return [k.width, k.height, n]; })()')
+        verifier(clairs[0] == 1080 and clairs[1] == 1350 and clairs[2] > 400, 'l\'aperçu du modèle est dessiné (date, titre et lieu d\'exemple en blanc sur le fond)')
+        fond = os.path.join(travail, 'fond-retour.png')
+        image_png(fond, 1080, 1350)
+        aller(c, 'modeles', id=ids['retour'])
+        deposer(c, '#fond_fichier', [fond])
+        remplir(c, {'fond_credit': '© Essai'})
+        c.attendre(0.6)
+        envoyer(c, '#modele .actions--bas button[type="submit"]')
+        m = json.loads(php('echo json_encode(bd_ligne("SELECT m.fond_media_id, x.largeur, x.credit FROM modeles_publication m LEFT JOIN medias x ON x.id = m.fond_media_id WHERE m.id = %d"));' % ids['retour']))
+        verifier('Modèle enregistré' in message(c) and m['fond_media_id'] and int(m['largeur']) == 1080 and m['credit'] == '© Essai', 'l\'image de fond fournie rejoint la médiathèque et devient celle du modèle (crédit gardé)')
+        # un modèle neuf, puis supprimé
+        aller(c, 'modeles', id='nouveau')
+        remplir(c, {'nom': 'Modèle d\'essai', 'disposition': 'retour'})
+        envoyer(c, '#modele .actions--bas button[type="submit"]')
+        verifier('Modèle créé' in message(c), 'un modèle se crée : %s' % message(c)[:60])
+        neuf = int(php('echo (int) bd_valeur("SELECT id FROM modeles_publication WHERE nom = \'Modèle d\\\'essai\'");'))
+        envoyer(c, 'form button.bouton--danger')
+        verifier('Modèle supprimé' in message(c) and php('echo (int) bd_valeur("SELECT COUNT(*) FROM modeles_publication WHERE id = %d");' % neuf) == '0', 'un modèle sans emploi se supprime')
+
+        # ---- « Prévoir une action » depuis un concert : une publication par réseau, du modèle qui convient, avec son texte et ses visuels
+        aller(c, 'concert', id=futur)
+        page_saine(c, 'fiche d\'un concert à venir')
+        verifier(c.js('!!document.querySelector("#communication form[action*=\'prevoir\'] button")'), '« Prévoir une action » est un envoi : rien ne se crée par un simple lien')
+        envoyer(c, '#communication form[action*="prevoir"] button[type="submit"]')
+        page_saine(c, 'fiche de la publication prévue')
+        lot = json.loads(php('echo json_encode(bd_lignes("SELECT id, canal, lot, modele_id, titre, texte, prevue_le, visuels_le, (SELECT GROUP_CONCAT(concert_id) FROM communications_concerts x WHERE x.communication_id = k.id) AS concerts FROM communications k WHERE id > %d ORDER BY id"));' % avant['max']))
+        ids_a = {x['canal']: int(x['id']) for x in lot}
+        verifier([x['canal'] for x in lot] == ['instagram', 'facebook'] and len({x['lot'] for x in lot}) == 1 and all(int(x['modele_id']) == ids['annonce'] and x['concerts'] == str(futur) for x in lot),
+                 '« Prévoir » crée une publication par réseau, reliées, avec le modèle « Annonce de concert » et le concert')
+        verifier(lot[0]['titre'] == 'Annonce · ' + TITRE and lot[0]['prevue_le'] == dans(6) + ' 10:00:00', 'titre et date viennent du modèle : « Annonce · … », quatorze jours avant le concert (%s)' % lot[0]['prevue_le'])
+        verifier('La Mer' in lot[0]['texte'] and TITRE in lot[0]['texte'] and 'Tickets' not in lot[0]['texte'] and 'Salle d\'essai, Villeessai' in lot[0]['texte'],
+                 'sans IA, le texte du modèle est posé, rempli d\'après la fiche (une ligne sans valeur, « Tickets: », disparaît)')
+        # une fiche dont les visuels du modèle n'ont pas encore été générés les génère d'elle-même : le HTML que le serveur envoie le dit (avant tout script)
+        neuve = int(php('[$id, $e] = communication_enregistrer(null, ["canal" => "instagram", "titre" => "Essai auto", "texte" => "x", "statut" => "a_preparer", "concerts" => [%d], "modele_id" => %d]); echo $id;' % (futur, ids['annonce'])))
+        html_fiche = c.js('fetch("index.php?page=communication&id=%d", {credentials: "same-origin"}).then(function(r){ return r.text(); }).then(function(t){ return JSON.stringify([t.indexOf("data-auto") >= 0, /<details class="gabarit" id="gabarit" open/.test(t)]); })' % neuve)
+        verifier(json.loads(html_fiche) == [True, True], 'la fiche d\'une publication dont les visuels du modèle manquent ouvre le gabarit et le lance d\'elle-même (data-auto)')
+        php('communication_supprimer(%d);' % neuve)
+        for _ in range(80):
+            if int(php('echo (int) bd_valeur("SELECT COUNT(*) FROM medias_usages WHERE objet = \'communications\' AND objet_id = ?", ["%d"]);' % ids_a['instagram'])) >= 3:
+                break
+            c.attendre(0.4)
+        c.attendre(1.0)
+        def formats(action):
+            return sorted(json.loads(php('echo json_encode(bd_colonne("SELECT CONCAT(m.largeur, \'x\', m.hauteur) FROM medias_usages u JOIN medias m ON m.id = u.media_id WHERE u.objet = \'communications\' AND u.objet_id = ?", ["%d"]));' % action)))
+        verifier(formats(ids_a['instagram']) == ['1080x1080', '1080x1350', '1080x1920'] and formats(ids_a['facebook']) == ['1080x1350', '1200x630'],
+                 'les visuels sont générés à chaque format, et joints aux réseaux dont ils ont le format (Instagram : portrait, carré, story ; Facebook : portrait, 1200 × 630)')
+        verifier(php('echo (int) (bd_valeur("SELECT visuels_le FROM communications WHERE id = %d") !== null);' % ids_a['instagram']) == '1' and php('echo (int) (bd_valeur("SELECT visuels_le FROM communications WHERE id = %d") !== null);' % ids_a['facebook']) == '1',
+                 'l\'envoi marque la génération faite, sur toutes les fiches de la publication')
+        n_avant = int(php('echo (int) bd_valeur("SELECT COUNT(*) FROM medias WHERE id > %d");' % avant['medias']))
+        aller(c, 'communication', id=ids_a['instagram'])
+        c.attendre(2.5)
+        verifier(not c.js('!!document.querySelector("[data-auto]")') and int(php('echo (int) bd_valeur("SELECT COUNT(*) FROM medias WHERE id > %d");' % avant['medias'])) == n_avant, 'rouverte, la fiche ne régénère rien : les visuels du modèle ne sont générés qu\'une fois')
+        taille = int(php('echo (int) bd_valeur("SELECT MAX(taille) FROM medias WHERE id > %d AND mime = \'image/jpeg\'");' % avant['medias']))
+        if photo != '0':
+            verifier(taille > 60000, 'le visuel porte l\'image de fond du modèle (%d Ko : un fond uni ne pèserait presque rien)' % (taille // 1024))
+
+        # ---- le formulaire d'une publication neuve : le modèle propose titre, date, concerts et réseaux
+        aller(c, 'communication', id='nouvelle', concert=futur)
+        page_saine(c, 'nouvelle publication depuis un concert')
+        s = json.loads(c.js('JSON.stringify({modele: document.querySelector("#m-modele").value, titre: document.querySelector("[name=titre]").value, coches: Array.prototype.filter.call(document.querySelectorAll("input[name=\'canaux[]\']"), function(e){return e.checked}).map(function(e){return e.value}), cache: (document.querySelector("input[name=modele_id]") || {}).value, concert: document.querySelector("input[name=\'concerts[]\'][value=\'%d\']").checked})' % futur))
+        verifier(s['modele'] == 'annonce' and s['titre'] == 'Annonce · ' + TITRE and s['cache'] == str(ids['annonce']) and s['concert'] and 'instagram' in s['coches'], 'sans choix, le modèle qui convient à la date du concert est proposé, avec son titre, ses réseaux et le concert coché')
+        aller(c, 'communication', id='nouvelle', concert=futur, modele='libre')
+        verifier(c.js('document.querySelector("#m-modele").value') == 'libre' and c.js('document.querySelector("[name=titre]").value') == '' and not c.js('!!document.querySelector("input[name=modele_id]")'), '« Publication libre » : rien n\'est proposé, aucun modèle ne s\'attache')
+        mois = dans(20)[:7]
+        aller(c, 'communication', id='nouvelle', modele='mois', mois=mois)
+        page_saine(c, 'nouvelle publication : les concerts du mois')
+        verifier(c.js('!!document.querySelector("select[name=mois]")') and c.js('document.querySelector("input[name=\'concerts[]\'][value=\'%d\']").checked' % futur) and c.js('document.querySelector("input[name=periode]").value') == mois,
+                 '« Les concerts du mois » demande le mois, et coche les concerts annoncés de ce mois')
+
+        # ---- l'IA, sur une fausse API : le modèle atteint la consigne ; les extraits de presse vérifiés sont fournis pour un retour
+        def phpx_env():
+            def port_libre():
+                s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
+            web = port_libre()
+            f = subprocess.Popen([sys.executable, os.path.join(RACINE, 'pupitre', 'tests', 'faux-services.py'), str(web), str(port_libre())], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            for _ in range(60):
+                try:
+                    socket.create_connection(('127.0.0.1', web), timeout=0.5).close(); break
+                except OSError:
+                    time.sleep(0.25)
+            return f, {**os.environ, 'ANTHROPIC_API_KEY': 'cle-essai', 'ANTHROPIC_URL': 'http://127.0.0.1:%d/anthropic/v1/messages' % web}
+        if php('echo (int) (trim((string) (env_lire(RACINE . "/.env")["ANTHROPIC_API_KEY"] ?? "")) !== "");') == '1':
+            print('  (une clé de l\'IA est réglée dans pupitre/.env : la rédaction par l\'IA ne tourne que sur une fausse API, elle est passée ici)')
+        else:
+            faux, env = phpx_env()
+
+            def phpx(code):
+                r = subprocess.run([PHP, '-r', 'require "%s/pupitre/inclus/amorce.php"; %s' % (RACINE, code)], capture_output=True, text=True, env=env)
+                if r.returncode != 0:
+                    raise SystemExit('php : ' + r.stderr.strip() + r.stdout.strip())
+                return r.stdout.strip()
+            r = json.loads(phpx('echo json_encode(communications_prevoir(["concert" => %d]));' % futur))
+            phpx('taches_executer();')
+            props = json.loads(php('echo json_encode(bd_colonne("SELECT proposition FROM communications WHERE id IN (%s) ORDER BY id"));' % ','.join(str(i) for i in r[0])))
+            verifier(r[2] == '' and len(r[1]) == 2 and all(TITRE in p and '[modèle : Annonce de concert]' in p for p in props), 'avec l\'IA, « Prévoir » demande un texte par réseau, et la consigne du modèle « Annonce de concert » arrive à l\'IA')
+            r = json.loads(phpx('echo json_encode(communications_prevoir(["concert" => %d]));' % passe))
+            phpx('taches_executer();')
+            retour = [int(i) for i in r[0]]
+            props = json.loads(php('echo json_encode(bd_lignes("SELECT titre, proposition, prevue_le FROM communications WHERE id IN (%s) ORDER BY id"));' % ','.join(str(i) for i in retour)))
+            verifier(r[2] == '' and all(p['titre'] == 'Retour sur ' + PASSE and '[modèle : Retour sur un concert]' in p['proposition'] and '[presse]' in p['proposition'] for p in props) and props[0]['prevue_le'] == dans(1) + ' 10:00:00',
+                     'un concert passé reçoit « Retour sur… » : l\'extrait de presse vérifié est fourni à l\'IA, la date est celle de demain (%s)' % props[0]['prevue_le'])
+            r = json.loads(phpx('echo json_encode(communications_prevoir(["modele" => "mois", "mois" => "%s"]));' % mois))
+            phpx('taches_executer();')
+            du_mois = [int(i) for i in r[0]]
+            props = json.loads(php('echo json_encode(bd_lignes("SELECT proposition, periode, (SELECT COUNT(*) FROM communications_concerts x WHERE x.communication_id = k.id AND x.concert_id = %d) AS notre FROM communications k WHERE id IN (%s) ORDER BY id"));' % (futur, ','.join(str(i) for i in du_mois))))
+            verifier(all('[modèle : Les concerts du mois]' in p['proposition'] and p['periode'] == mois and int(p['notre']) == 1 for p in props), '« Les concerts du mois » rattache les concerts annoncés du mois, mémorise le mois, et l\'IA reçoit le modèle')
+            v = json.loads(phpx('echo json_encode(communications_prevoir(["modele" => "mois", "mois" => "2099-01"]));'))
+            verifier(v[0] == [] and 'Aucun concert annoncé' in v[2], 'un mois sans concert annoncé : rien n\'est créé, la raison est dite')
+            # ---- le visuel selon la disposition : un retour porte sa ligne, sa date passée et son extrait ; un mois, ses lignes
+            php('bd_requete("UPDATE communications SET visuels_le = NOW() WHERE id > %d");' % avant['max'])
+            aller(c, 'communication', id=retour[0])
+            page_saine(c, 'fiche d\'un retour sur concert')
+            g = json.loads(c.js('JSON.stringify({dispo: document.querySelector("form[data-gabarit]").getAttribute("data-disposition"), kicker: document.querySelector("[name=g_kicker]").value, titre: document.querySelector("[name=g_titre]").value, date: document.querySelector("[name=g_date]").value, citation: document.querySelector("[name=g_citation]").value})'))
+            verifier(g['dispo'] == 'retour' and g['kicker'] == 'Looking back at' and g['titre'] == PASSE and g['date'] != '' and 'A superb evening' in g['citation'], 'le gabarit d\'un retour : « Looking back at », le titre, la date passée, l\'extrait de presse vérifié')
+            aller(c, 'communication', id=du_mois[0])
+            page_saine(c, 'fiche des concerts du mois')
+            g = json.loads(c.js('JSON.stringify({dispo: document.querySelector("form[data-gabarit]").getAttribute("data-disposition"), lignes: document.querySelector("[name=g_lignes]").value, titre: document.querySelector("[name=g_titre]").value})'))
+            verifier(g['dispo'] == 'mois' and TITRE in g['lignes'] and 'Villeessai' in g['lignes'] and g['titre'][-4:] == mois[:4], 'le gabarit des concerts du mois : une ligne « date | titre | lieu » par concert annoncé, et le mois en titre')
+            c.js('document.querySelector("#gabarit").open = true')
+            dessine = None
+            for _ in range(40):
+                c.attendre(0.3)
+                dessine = c.js('document.querySelector("[data-gabarit-apercus]").getAttribute("data-dessine")')
+                if dessine not in (None, '0'):
+                    break
+            verifier(dessine not in (None, '0'), 'le visuel du mois se dessine, une fois le volet ouvert (%s formats)' % dessine)
+
+        # ---- une lettre : charger sa mise en page, ses zones actives, sa composition
+        aller(c, 'modeles_lettre')
+        page_saine(c, 'écran des modèles de lettre')
+        verifier('Lettre de départ' in c.js('document.querySelector("main").innerText'), 'la mise en page de départ est livrée')
+        html = os.path.join(travail, 'lettre-essai.html')
+        with open(html, 'w', encoding='utf-8') as f:
+            f.write('<html><body><h1>{{objet}}</h1><script>alert(1)</script><div onclick="x()">{{zone:edito}}</div>\n<!-- si:concerts --><ul><!-- zone:concerts --><li>{{item.date}} — {{item.titre}} ({{item.lieu}})<!-- si-item:billetterie --> <a href="{{item.billetterie}}">Tickets</a><!-- /si-item --></li><!-- /zone --></ul><!-- /si -->\n'
+                    '<p>{{zone:mot_du_mois}}</p><img src="logo.png"><a href="[[UNSUB_LINK_EN]]">x</a> {{var:prenom:""}}</body></html>')
+        aller(c, 'modeles_lettre', id='nouveau')
+        remplir(c, {'nom': 'Lettre d\'essai des modèles', 'nature': 'mois'})
+        deposer(c, '#html_fichier', [html])
+        envoyer(c, '#modele-lettre .actions--bas button[type="submit"]')
+        page_saine(c, 'fiche du modèle de lettre chargé')
+        ml = json.loads(php('echo json_encode(bd_ligne("SELECT id, html, fichier FROM modeles_lettre WHERE nom = \'Lettre d\\\'essai des modèles\'"));'))
+        verifier('Modèle chargé' in message(c) and '3 zones actives' in message(c) and ml['fichier'] == 'lettre-essai.html', 'le fichier HTML est chargé : %s' % message(c)[:70])
+        verifier('<script' not in ml['html'] and 'onclick' not in ml['html'] and '{{var:prenom:""}}' in ml['html'], 'les scripts et les gestionnaires d\'événements sont retirés, les marques de l\'outil d\'envoi gardées')
+        zones = c.js('Array.prototype.map.call(document.querySelectorAll("#zones .items code"), function(e){return e.textContent}).join(",")')
+        verifier(zones == 'edito,concerts,mot_du_mois' or sorted(zones.split(',')) == ['concerts', 'edito', 'mot_du_mois'], 'Pupitre reconnaît les zones : %s (la dernière est une zone libre)' % zones)
+        verifier('adresse complète' in c.js('document.querySelector("#zones").innerText'), 'une image sans adresse complète est signalée')
+        lettre = int(php('[$id, $e] = communication_enregistrer(null, ["canal" => "lettre", "titre" => "Lettre d\'essai", "texte" => "Hello **world**", "statut" => "a_preparer", "date_prevue" => "%s", "concerts" => [%d], "modele_lettre_id" => %d]); if ($e) { fwrite(STDERR, implode(" ", $e)); exit(1); } echo $id;' % (dans(3), futur, ml['id'])))
+        aller(c, 'communication', id=lettre)
+        page_saine(c, 'fiche d\'une lettre composée')
+        verifier(c.js('!!document.querySelector("#mise-en-page iframe.lettre-apercu")') and c.js('!!document.querySelector("textarea[name=\'zone_libre[mot_du_mois]\']")'), 'la fiche montre l\'aperçu de la lettre, et un champ pour la zone libre')
+        remplir(c, {'zone_libre[mot_du_mois]': 'A *free* word.'})
+        envoyer(c, '#mise-en-page form.composition button[type="submit"]')
+        verifier('Composition enregistrée' in message(c), 'la composition s\'enregistre')
+        rendu = php('$a = communication_lire(%d); echo lettre_rendre(modele_lettre_lire(%d), $a);' % (lettre, ml['id']))
+        esc = lambda x: x.replace('&', '&amp;').replace("'", '&#039;')
+        verifier(esc('<h1>Lettre d\'essai</h1>') in rendu and '<strong>world</strong>' in rendu and 'A <em>free</em> word.' in rendu and esc(TITRE) in rendu and 'Villeessai' in rendu and '{{' not in rendu.replace('{{var:prenom:""}}', '') and '[[UNSUB_LINK_EN]]' in rendu and 'Tickets' not in rendu,
+                 'la lettre est rendue : objet, édito (gras), zone libre (italique), concerts du mois ; « Tickets » absent faute de billetterie ; les marques de l\'outil d\'envoi intactes')
+        c.js('document.querySelector("#mise-en-page form.composition input[name^=\'zone_gardes[concerts]\']").checked = false')
+        envoyer(c, '#mise-en-page form.composition button[type="submit"]')
+        rendu = php('$a = communication_lire(%d); echo lettre_rendre(modele_lettre_lire(%d), $a);' % (lettre, ml['id']))
+        verifier('<li>' not in rendu and esc(TITRE) not in rendu and '<ul>' not in rendu, 'un concert décoché est écarté de la lettre ; sans plus aucun concert, la rubrique disparaît')
+        h = json.loads(c.js('fetch("lettre-apercu.php?id=%d&vue=source", {credentials: "same-origin"}).then(function(r){ return r.text().then(function(t){ return JSON.stringify([r.status, r.headers.get("x-frame-options"), r.headers.get("content-security-policy"), t.indexOf("<strong>world") >= 0]); }); })' % lettre))
+        verifier(h[0] == 200 and h[1] == 'SAMEORIGIN' and 'sandbox' in h[2] and h[3], 'l\'aperçu est servi dans un cadre isolé (sandbox, sans script), le HTML se copie')
+        aller(c, 'modeles_lettre', id=ml['id'])
+        envoyer(c, 'form button.bouton--danger')
+        verifier('sert à 1 lettre' in message(c) and php('echo (int) bd_valeur("SELECT COUNT(*) FROM modeles_lettre WHERE id = %d");' % ml['id']) == '1', 'un modèle qui sert à une lettre ne se supprime pas : on le désactive')
+    finally:
+        if faux:
+            faux.terminate()
+        php('foreach (bd_colonne("SELECT id FROM communications WHERE id > %d") as $id) communication_supprimer((int) $id);'
+            ' foreach (bd_colonne("SELECT id FROM medias WHERE id > %d") as $id) media_supprimer((int) $id);'
+            ' bd_requete("DELETE FROM taches WHERE id > %d AND type = \'publication_redaction\'");'
+            ' bd_requete("DELETE FROM appels_ia WHERE id > %d AND objet LIKE \'rédaction d%%\'");'
+            ' bd_requete("DELETE FROM modeles_publication WHERE id > %d"); bd_requete("DELETE FROM modeles_lettre WHERE id > %d");'
+            ' foreach (bd_colonne("SELECT id FROM articles WHERE id > %d") as $a) article_supprimer((int) $a);' % (avant['max'], avant['medias'], avant['taches'], avant['appels'], avant['modeles'], avant['lettres'], avant['articles']))
+        for o in avant['originaux']:
+            php('bd_modifier("modeles_publication", ["fond_media_id" => %s, "kicker" => "%s"], ["id" => %d]);' % ('null' if not o['fond_media_id'] else o['fond_media_id'], o['kicker'].replace('"', ''), int(o['id'])))
+        for x in (futur, passe):
+            if x:
+                php('concert_supprimer(%d);' % x)
+        php('alertes_recalculer();')
+        shutil.rmtree(travail, ignore_errors=True)
+        verifier(php('echo (int) bd_valeur("SELECT COUNT(*) FROM concerts WHERE titre_en LIKE \'%%essai des modèles%%\'") + (int) bd_valeur("SELECT COUNT(*) FROM communications WHERE id > %d") + (int) bd_valeur("SELECT COUNT(*) FROM modeles_publication WHERE id > %d") + (int) bd_valeur("SELECT COUNT(*) FROM modeles_lettre WHERE id > %d");' % (avant['max'], avant['modeles'], avant['lettres'])) == '0',
+                 'concerts, publications, visuels, modèles et lettres d\'essai retirés ; les trois modèles livrés sont remis comme avant')
+
+
+def partie_controle(c):
+    """Le contrôle de la parution d'une publication, à l'écran : la carte « Contrôle de la parution », « Contrôler maintenant », les verdicts
+    (en attente, KO, retrouvée), la date de publication remplie toute seule, l'alerte « Publication KO ». Sur un faux Metricool
+    (tests/faux-metricool.py) et un second serveur web réglé pour lui : jamais sur le vrai."""
+    global P
+    import base64, datetime, shutil, socket, tempfile, time
+    from zoneinfo import ZoneInfo
+    print('Le contrôle de la parution, à l\'écran')
+    reglees = php('$e = env_lire(RACINE . "/.env"); echo implode(",", array_keys(array_filter(array_intersect_key($e, array_flip(["METRICOOL_JETON", "METRICOOL_UTILISATEUR", "METRICOOL_URL"])), "strlen")));')
+    if reglees:
+        print('  (%s réglé dans pupitre/.env : cette partie ne tourne que sur un faux Metricool, elle est passée pour ne toucher à rien de réel)' % reglees)
+        return
+    if php('echo (int) bd_colonne_existe("communications", "controle");') != '1':
+        print('  (la migration « contrôle des publications » n\'est pas passée : partie passée)')
+        return
+    PARIS = ZoneInfo('Europe/Paris')
+    maintenant = lambda: datetime.datetime.now(PARIS).replace(microsecond=0)
+    local = lambda dt: dt.astimezone(PARIS).strftime('%Y-%m-%d %H:%M:%S')
+    pj = lambda v: 'json_decode(base64_decode("%s"), true)' % base64.b64encode(json.dumps(v, ensure_ascii=False).encode()).decode()
+    TEXTE = 'Tonight we play Ravel and Debussy in Madrid with the Orquesta Nacional de España. Tickets at the link in bio.'
+    TITRE = '[essai] Contrôle de la parution'
+    LIEN = 'https://www.instagram.com/p/essai-controle/'
+    travail = tempfile.mkdtemp(prefix='controle-ecran-')
+    fichier_etat = os.path.join(travail, 'etat.json')
+
+    def etat(**kw):
+        e = {'marque': '111', 'programmes': [], 'comptes': {'instagram': [], 'facebook': [], 'linkedin': []}, 'reels': {}, 'codes': {}}
+        e.update(kw)
+        with open(fichier_etat, 'w', encoding='utf-8') as f:
+            json.dump(e, f, ensure_ascii=False)
+
+    def port_libre():
+        t = socket.socket(); t.bind(('127.0.0.1', 0)); p = t.getsockname()[1]; t.close(); return p
+
+    def attendre_port(p):
+        for _ in range(80):
+            try:
+                socket.create_connection(('127.0.0.1', p), timeout=0.5).close(); return
+            except OSError:
+                time.sleep(0.25)
+        raise SystemExit('Le service d\'essai ne démarre pas (port %d).' % p)
+
+    base = json.loads(php('echo json_encode(["actions" => bd_lignes("SELECT id, prevue_le FROM communications"), "max" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM communications"), '
+                          '"reglages" => array_intersect_key(reglages_tous(), array_flip(["metricool_marque_reelle", "metricool_marque_reelle_nom", "metricool_mode", "controle_erreur", "controle_erreur_le"])), '
+                          '"taches" => (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM taches")], JSON_UNESCAPED_UNICODE);'))
+    faux = serveur = None
+    ancien_p = P
+    try:
+        # les actions qui existent déjà sortent du champ du contrôle (leur date prévue est mise de côté, puis remise)
+        php('bd_requete("UPDATE communications SET prevue_le = NULL WHERE id <= %d"); reglage_ecrire("metricool_marque_reelle", "111"); reglage_ecrire("metricool_marque_reelle_nom", "Artiste d\'essai"); '
+            'reglage_ecrire("metricool_mode", "reel"); reglage_ecrire("controle_erreur", ""); reglage_ecrire("controle_erreur_le", "");' % base['max'])
+        etat()
+        pf, pw = port_libre(), port_libre()
+        faux = subprocess.Popen([sys.executable, os.path.join(RACINE, 'pupitre', 'tests', 'faux-metricool.py'), str(pf), fichier_etat], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        attendre_port(pf)
+        env = {**os.environ, 'METRICOOL_JETON': 'jeton-essai', 'METRICOOL_UTILISATEUR': '42', 'METRICOOL_URL': 'http://127.0.0.1:%d/metricool' % pf}
+        serveur = subprocess.Popen([PHP, '-S', '127.0.0.1:%d' % pw], cwd=RACINE, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        attendre_port(pw)
+        for _ in range(40):                      # la première page d'un serveur tout neuf est lente : on la sert avant d'y envoyer le navigateur
+            try:
+                urllib.request.urlopen('http://127.0.0.1:%d/pupitre/connexion.php' % pw, timeout=30).read()
+                break
+            except OSError:
+                time.sleep(0.5)
+
+        # une publication Instagram programmée, dont l'heure prévue est passée depuis 30 minutes
+        prevue = maintenant() - datetime.timedelta(minutes=30)
+        champs = {'canal': 'instagram', 'titre': TITRE, 'texte': TEXTE, 'statut': 'programmee', 'date_prevue': prevue.strftime('%Y-%m-%d'), 'heure_prevue': prevue.strftime('%H:%M'), 'concerts': []}
+        pub = int(php('[$id, $e] = communication_enregistrer(null, %s); if ($e) { fwrite(STDERR, implode(" ", $e)); exit(1); } bd_modifier("communications", ["prevue_le" => %s], ["id" => $id]); echo $id;' % (pj(champs), pj(local(prevue)))))
+
+        # --- Metricool non relié (le serveur de l'essai ordinaire) : la carte le dit, sans bouton
+        aller(c, 'communication', id=pub)
+        page_saine(c, 'fiche d\'une publication programmée, Metricool non relié')
+        carte = c.js('(document.querySelector("#controle") || {}).innerText') or ''
+        verifier('Contrôle de la parution' in carte and 'Non contrôlée' in carte and 'pas relié' in carte, 'Metricool non relié : « Non contrôlée », et la raison (%s)' % carte.replace('\n', ' ')[:110])
+        verifier(not c.js('!!document.querySelector("#controle button[form=\\"f-controler\\"]")'), 'Metricool non relié : pas de bouton « Contrôler maintenant »')
+
+        # --- Metricool relié : un second serveur web, réglé pour le faux Metricool
+        P = 'http://127.0.0.1:%d/pupitre/' % pw
+        with Chrome(taille=(1440, 900), port=port_libre()) as c2:          # un second navigateur : son propre port de pilotage, sa propre session
+            c2.erreurs = []
+            connecter(c2, 'pilote')
+            aller(c2, 'communication', id=pub)
+            page_saine(c2, 'fiche d\'une publication programmée, Metricool relié')
+            carte = c2.js('(document.querySelector("#controle") || {}).innerText') or ''
+            verifier('Contrôle en attente' in carte and 'Contrôler maintenant' in carte, 'Metricool relié : « Contrôle en attente » et le bouton « Contrôler maintenant » (%s)' % carte.replace('\n', ' ')[:110])
+            # 1. rien sur Metricool, l'heure est passée depuis 30 minutes : en attente de parution
+            envoyer(c2, '#controle button[form="f-controler"]')
+            page_saine(c2, 'après « Contrôler maintenant » (en attente)')
+            carte = c2.js('(document.querySelector("#controle") || {}).innerText') or ''
+            verifier('En attente de parution' in carte and bool(message(c2)), '30 minutes après l\'heure prévue, sans rien sur Metricool : « En attente de parution » (%s)' % message(c2)[:80])
+            # 2. deux heures après l'heure prévue, toujours rien : KO, avec une alerte prioritaire
+            prevue = maintenant() - datetime.timedelta(minutes=130)
+            php('bd_modifier("communications", ["prevue_le" => %s], ["id" => %d]);' % (pj(local(prevue)), pub))
+            aller(c2, 'communication', id=pub)
+            envoyer(c2, '#controle button[form="f-controler"]')
+            carte = c2.js('(document.querySelector("#controle") || {}).innerText') or ''
+            verifier('Non retrouvée sur Instagram' in carte and bool(c2.js('!!document.querySelector("#controle .puce--erreur")')) and bool(c2.js('!!document.querySelector(".message--erreur")')),
+                     'rien après 2 h : « Non retrouvée sur Instagram », puce rouge, message d\'erreur (%s)' % carte.replace('\n', ' ')[:100])
+            alerte = json.loads(php('alertes_recalculer(); echo json_encode(bd_ligne("SELECT niveau, message FROM alertes WHERE type = \'parution\' AND message LIKE ? ORDER BY id DESC LIMIT 1", ["%%" . %s . "%%"]) ?: null, JSON_UNESCAPED_UNICODE);' % pj(TITRE)) or 'null')
+            verifier(bool(alerte) and alerte['niveau'] == 'prioritaire' and 'Publication KO' in alerte['message'], 'l\'alerte prioritaire « Publication KO » est levée (%s)' % (alerte or {}).get('message', '')[:90])
+            aller(c2, 'notifications', niveau='prioritaire')
+            verifier(TITRE in (c2.js('document.querySelector("main").innerText') or ''), 'elle est dans le centre de notifications')
+            # 3. la publication est maintenant sur Metricool, à l'heure prévue : retrouvée, et Pupitre remplit la date de publication
+            etat(programmes=[{'id': 9001, 'publicationDate': {'dateTime': (prevue + datetime.timedelta(minutes=2)).strftime('%Y-%m-%dT%H:%M:%S'), 'timezone': 'Europe/Paris'}, 'text': TEXTE, 'draft': False, 'autoPublish': True,
+                              'providers': [{'network': 'instagram', 'id': 'prov-9001', 'status': 'PUBLISHED', 'publicUrl': LIEN, 'detailedStatus': ''}]}])
+            aller(c2, 'communication', id=pub)
+            envoyer(c2, '#controle button[form="f-controler"]')
+            page_saine(c2, 'après « Contrôler maintenant » (retrouvée)')
+            carte = c2.js('(document.querySelector("#controle") || {}).innerText') or ''
+            champs_vus = json.loads(c2.js('JSON.stringify({statut: document.querySelector("[name=statut]").value, date: document.querySelector("[name=date_publiee]").value, lien: document.querySelector("[name=lien]").value})'))
+            verifier('Retrouvée sur Instagram' in carte and bool(c2.js('!!document.querySelector("#controle .puce--ok")')), 'la publication est retrouvée sur Metricool : « Retrouvée sur Instagram », puce verte (%s)' % carte.replace('\n', ' ')[:100])
+            verifier(champs_vus['statut'] == 'publiee' and champs_vus['date'] == (prevue + datetime.timedelta(minutes=2)).strftime('%Y-%m-%d') and champs_vus['lien'] == LIEN,
+                     'Pupitre a rempli tout seul le statut « Publiée », la date de publication et l\'adresse : %s' % champs_vus)
+            reste = php('alertes_recalculer(); echo (int) bd_valeur("SELECT COUNT(*) FROM alertes WHERE type = \'parution\' AND message LIKE ?", ["%%" . %s . "%%"]);' % pj(TITRE))
+            verifier(reste == '0', 'l\'alerte « Publication KO » disparaît une fois la publication retrouvée')
+    finally:
+        P = ancien_p
+        for processus in (serveur, faux):
+            if processus:
+                processus.terminate()
+        php('foreach (bd_colonne("SELECT id FROM communications WHERE id > %d") as $id) communication_supprimer((int) $id);' % base['max'])
+        for a in base['actions']:
+            php('bd_modifier("communications", ["prevue_le" => %s], ["id" => %d]);' % (pj(a['prevue_le']), int(a['id'])))
+        php('bd_requete("DELETE FROM taches WHERE id > %d");' % base['taches'])
+        for cle in ('metricool_marque_reelle', 'metricool_marque_reelle_nom', 'metricool_mode', 'controle_erreur', 'controle_erreur_le'):
+            if cle in base['reglages']:
+                php('reglage_ecrire(%s, %s);' % (pj(cle), pj(base['reglages'][cle])))
+            else:
+                php('bd_requete("DELETE FROM reglages WHERE cle = ?", [%s]);' % pj(cle))
+        php('alertes_recalculer();')
+        shutil.rmtree(travail, ignore_errors=True)
+        print('(remise en état : actions d\'essai supprimées, réglages et dates prévues remis comme avant)')
+
+
+PARTIES = {'controle': partie_controle, 'modeles': partie_modeles, 'infos': partie_infos, 'regles': partie_regles, 'multi': partie_multi, 'gestes': partie_gestes, 'album': partie_album, 'apercu': partie_apercu, 'depot': partie_depot, 'connexions': partie_connexions}
 
 
 def main():

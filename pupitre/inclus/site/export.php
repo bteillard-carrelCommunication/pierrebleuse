@@ -92,6 +92,9 @@ function export_site(): array
     return [
         'langues' => ['reference' => langue_reference(), 'defaut' => langue_defaut(), 'liste' => $langues],
         'blocs' => (object) blocs_visibilite(),
+        // le formulaire de la lettre envoie les adresses ici (pupitre/inscription.php) : une adresse complète, pour le cas
+        // où le site est servi d'une autre origine que Pupitre (poste de développement)
+        'lettre' => ['inscription' => adresse_pupitre() . '/inscription.php'],
     ];
 }
 
@@ -189,6 +192,7 @@ function export_agenda(array $statuts = STATUTS_SUR_LE_SITE): array
             if (trim((string) $c['description_en']) !== '') $e['description'] = multi('concerts', $c, 'description');
             $e['tempsFort'] = (bool) $c['temps_fort'];
             $e['lien'] = $c['lien_billetterie'] !== '' ? $c['lien_billetterie'] : $c['page_organisateur'];
+            if ($e['lien'] !== '') $e['lienNature'] = $c['lien_billetterie'] !== '' ? 'billetterie' : 'organisateur';    // le site nomme le lien d'après sa nature
             $evenements[] = $e;
             $version = max($version, substr($c['modifie_le'], 0, 10));
         }

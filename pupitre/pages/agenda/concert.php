@@ -21,6 +21,8 @@ if (!$nouveau && !$c) {
     return;
 }
 $erreurs = [];
+$GLOBALS['concert_type'] = $c['type'] ?? '';          // pour le menu et le fil d'Ariane : la sortie d'un album se lit sous « Albums »
+if ($c && $c['type'] !== 'disque') infos_traiter('concert', $id, url('concert', ['id' => $id]));        // la carte « Infos trouvées par l'IA »
 
 if (est_post()) {
     $action = recu('action');
@@ -28,6 +30,12 @@ if (est_post()) {
         [$nouvel_id, $erreurs] = concert_enregistrer($id, $_POST);
         if (!$erreurs) {
             message('ok', $nouveau ? 'Concert créé. Ses représentations sont « connues » : elles ne sortent pas sur le site tant qu\'elles ne sont pas annoncées.' : 'Fiche enregistrée.');
+            // un concert qu'on vient de saisir : l'IA cherche ce qui lui manque, si on l'a demandé
+            if ($nouveau && !empty($_POST['ia_chercher']) && ia_configuree() && infos_a_chercher(infos_manques('concert', concert_lire((int) $nouvel_id)))) {
+                $tache = tache_creer('objet_infos', ['objet' => 'concert', 'id' => (int) $nouvel_id]);
+                taches_lancer_en_fond();
+                rediriger(url('concert', ['id' => $nouvel_id, 'tache' => $tache]) . '#infos-ia');
+            }
             rediriger(url('concert', ['id' => $nouvel_id]));
         }
     } elseif ($c && $action === 'statut') {
@@ -188,7 +196,7 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
     return '<p class="aide en-ligne">Hors annuaire. <button type="submit" form="creer-' . e($cle) . '" class="bouton bouton--petit">Créer la fiche « ' . e(couper($nom, 40)) . ' »</button></p>';
 };
 ?>
-<p class="fil"><a href="<?= e(url('agenda')) ?>">Concerts</a></p>
+<?php if (($c['type'] ?? '') === 'disque'): ?><p class="fil"><a href="<?= e(url('disques')) ?>">Albums</a></p><?php else: ?><p class="fil"><a href="<?= e(url('agenda')) ?>">Concerts</a></p><?php endif; ?>
 <div class="titre">
   <h1><?= e($titre) ?></h1>
   <?php if ($c): ?>
@@ -279,9 +287,10 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
       <?= champ('contact_com_email', 'Adresse e-mail', $v('contact_com_email'), ['type' => 'email', 'max' => 190, 'indication' => 'communication@…']) ?>
       <?= champ_choix('contact_com_langue', 'Langue du mail', ['en' => 'Anglais', 'fr' => 'Français'], $v('contact_com_langue') ?: 'en') ?>
     </div>
+    <?php if ($nouveau && ia_configuree()): ?><?= champ_case('ia_chercher', 'Chercher avec l\'IA les infos qui manquent, après la création', true, ['aide' => 'Salle, heures, programme, solistes, billetterie, description : l\'IA les cherche sur le web et les propose sur la fiche, avec la page où elle les a lues. Rien n\'est repris sans votre accord.']) ?><?php endif; ?>
     <div class="actions actions--bas">
       <button type="submit" class="bouton bouton--plein"><?= $nouveau ? 'Créer le concert' : 'Enregistrer la fiche' ?></button>
-      <a class="bouton" href="<?= e(url('agenda')) ?>">Retour à l'agenda</a>
+      <a class="bouton" href="<?= e(url(($c['type'] ?? '') === 'disque' ? 'disques' : 'agenda')) ?>"><?= ($c['type'] ?? '') === 'disque' ? 'Retour aux albums' : 'Retour aux concerts' ?></a>
     </div>
   </form>
   <?= implode('', $annexes) ?>
@@ -295,6 +304,7 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
 
 <?php if ($c): ?>
 <div>
+  <?php if ($c['type'] !== 'disque'): ?><?= infos_carte('concert', $id) ?><?php endif; ?>
   <?php if (peut('communication')): $actions_com = communications_de_concert($id); $annonce = (bool) array_filter($c['representations'], fn($r) => in_array($r['statut'], ['annoncee', 'publiee'], true)); ?>
   <div class="carte" id="communication">
     <div class="carte__tete"><h2>Communication</h2><span class="carte__compte"><?= count($actions_com) ?></span></div>
@@ -309,7 +319,10 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
       <?php endforeach; ?>
       </ul>
     <?php endif; ?>
-    <p class="actions"><a class="bouton bouton--petit<?= (!$actions_com && $annonce) ? ' bouton--doux' : '' ?>" href="<?= e(url('communication', ['id' => 'nouvelle', 'concert' => $id])) ?>"><?= icone('plus') ?>Prévoir une action</a>
+    <form method="post" action="<?= e(url('prevoir')) ?>" class="actions"><?= champ_csrf() ?><input type="hidden" name="concert" value="<?= $id ?>">
+      <button type="submit" class="bouton bouton--petit<?= (!$actions_com && $annonce) ? ' bouton--doux' : '' ?>"><?= icone('ia') ?>Prévoir une action</button>
+      <span class="aide">Le texte est rédigé par l'IA d'après cette fiche, avec le modèle qui convient à la date du concert (<?= max(array_column($c['representations'], 'date') ?: ['9999']) < aujourdhui() ? '« Retour sur un concert »' : '« Annonce de concert »' ?>).</span></form>
+    <p class="actions"><a class="bouton bouton--petit" href="<?= e(url('communication', ['id' => 'nouvelle', 'concert' => $id])) ?>"><?= icone('plus') ?>Publication libre</a>
       <a class="bouton bouton--petit" href="<?= e(url('editorial')) ?>#concerts">Tableau de bord éditorial</a></p>
   </div>
   <?php endif; ?>

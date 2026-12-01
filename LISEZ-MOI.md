@@ -15,6 +15,68 @@ qu'elle était après les retours du 13/11/2026 ; ce qui n'est pas repris dans �
 27/11/2026 » n'a pas changé (nuée, moteur, matrice, barre du haut, aimantation, musique, lumière,
 pages légales), et là où les deux se contredisent, c'est la section du 27/11 qui dit vrai.
 
+## Intervention des 30/11 et 01/12/2026 : ce qui a changé sur le site
+
+Là où cette section et les précédentes se contredisent, c'est celle-ci qui dit vrai. L'analyse qui l'a
+précédée : `docs/site/RAPPORT-EVOLUTIONS-ET-ROBUSTESSE-2026-11-30.md`.
+
+- **Agenda : « En savoir plus » déplie la fiche du concert sur place.** Le titre et le bouton d'une fiche
+  « À l'affiche » ouvrent le même panneau accordéon que les albums et les articles (`SiteSections.panneau`,
+  prêté par `js/sections.js` à `js/agenda.js`) ; une ligne du tableau « Les concerts » se déplie sous elle,
+  comme sur `concerts.html` (le mois n'est écrit que sur la première ligne du mois, plus de `rowspan`). Dans
+  la fiche : les liens externes nommés d'après Pupitre (`lienNature` : « Billetterie » ou « Site de
+  l'organisateur », sinon « Informations et billetterie ») et « Voir sur la page des concerts » (adresse
+  partageable). Sans script, le titre mène à `concerts.html#c-<id>`.
+- **Aimantation de proximité, à l'arrêt, jamais verrouillée** (`js/main.js`) : rien ne bouge tant qu'on
+  défile ; à l'arrêt (`AIMANT_REPOS` = 160 ms sans mouvement, Lenis au repos), si une frontière de section est à
+  moins de 18 % de la hauteur d'écran (`AIMANT_BANDE`), la page y glisse en moins d'une seconde, et tout geste
+  l'interrompt (molette, doigt, ascenseur, touches ; une trêve de 0,7 s suit). Plus de verrou Lenis, plus de
+  queue d'inertie avalée. `?aimant=0` et la case du panneau la coupent toujours.
+- **Musique** : la lecture automatique refusée part au premier geste qui compte pour le navigateur, désormais
+  dès l'appui (`pointerdown`, `mousedown` : l'ascenseur compris), à la fin d'un tap ou à une touche ; en
+  attendant, une **invitation** discrète au-dessus du bouton Scroll (`.invite`, libellé `lecteur.invite`),
+  effacée au premier défilement ou geste. Le morceau d'ouverture se met en mémoire dès le chargement sur
+  ordinateur (`preload="auto"` ; `none` sur tactile ou en économie de données) : le son part à l'instant du
+  geste. Les trois extraits sont réencodés en AAC 128 kb/s, 4 à 5,7 Mo (originaux dans
+  `_sources/musique/originaux-20261130/`). Les vidéos des blocs visuels se mettent en mémoire quand leur section
+  approche (deux écrans et demi).
+- **Mode allégé** (`html.allege`) : sans défilement lissé, sans aimantation, apparitions sans flou, visuels en
+  image seule, nuée à moitié de densité. Choisi au chargement (`?lite=1` ; bouton « Version allégée » du pied de
+  page, mémorisé dans `localStorage` sous `pb-allege`, `?lite=0` l'oublie), imposé quand la nuée est
+  indisponible (WebGL2 absent ou refusé, moteur absent, `?nuee=0`), ou décidé par le **gouverneur** : moins de
+  30 images par seconde (`IPS_MIN`) pendant trois secondes, page visible et animée, chargement passé, et l'on
+  y passe pour de bon. `__h4.etat()` dit `allege` et `raisonAllege`.
+- **Sans nuée** (`html.sans-nuee`) : une **boucle vidéo du vol** (`assets/media/nuee-boucle.mp4`, 24 s, 720p,
+  3,3 Mo ; affiche `nuee-affiche.jpg`), rendue une fois par le vrai moteur (`python3 outils/nuee-boucle.py`,
+  Chrome headless, `?tampon=1` garde l'image du canvas), joue en fond de l'ouverture, muette et en boucle
+  (`<video data-nuee-video>` ; affiche seule en mouvement réduit ; « Pause de l'animation » l'arrête). À refaire
+  si les réglages de la nuée ou la couleur de fond changent.
+- **Polices et bibliothèques servies par le site** : `css/polices.css` et `assets/polices/` (Inria Serif 400,
+  300 et 400 italique, Inter variable ; woff2 latin et latin étendu, les fichiers de Pupitre),
+  `js/lib/lenis-1.1.14.min.js`, `js/lib/gsap-3.12.5.min.js`. Plus aucune requête vers Google Fonts, unpkg ni
+  cdnjs ; la page de confidentialité le dit (deux passages tranchés).
+- **Replis CSS pour Safari 13 et 14.0** : les douze `inset` doublés de leurs propriétés longues, les règles
+  `:hover, :focus-visible` séparées (une liste de sélecteurs dont un est inconnu est ignorée en entier), marges
+  de repli pour `gap` en flexbox et hauteur de repli pour `aspect-ratio`, sous `@supports not (inset: 0)` et
+  `@supports not (aspect-ratio: 1)`.
+- **Lettre d'information : le formulaire est actif.** L'adresse part à `pupitre/inscription.php` (Pupitre), qui
+  envoie un e-mail de confirmation ; l'inscription n'est effective qu'après ce clic (double consentement), puis
+  l'adresse rejoint la liste Mailjet réglée dans Pupitre. Piège à robots (champ `site_web`), état affiché sous le
+  formulaire (libellés `lettre.*`), retour depuis les liens des mails par `?lettre=<etat>#suivre`. Sans script,
+  Pupitre répond par une page. L'adresse du point d'entrée vient de `data/site.js` (`lettre.inscription`),
+  sinon de l'attribut `action`. La page de confidentialité décrit le traitement.
+- **`diagnostic.html`** : une page de diagnostic écrite en ES5 (ce que le navigateur sait faire de ce que le
+  site demande : WebGL, syntaxe, API, CSS, médias, cadence, et le palier estimé, A plein / B allégé / C
+  statique), à ouvrir sur une machine qui pose problème, « Copier le rapport ». Hors robots.
+- **Outils** : `sh outils/syntaxe.sh` contrôle aussi le niveau de langage (ES2020 au plus dans `js/`, hors
+  `js/lib/`) ; `python3 outils/tests-site.py` (67 contrôles dans Chrome headless : accueil, agenda, musique,
+  aimantation, allégé, pages, diagnostic, lettre) ; `python3 outils/navigateurs-journaux.py access.log` (la
+  part de chaque navigateur et le palier estimé, d'après les journaux du serveur, sans traceur) ;
+  `python3 outils/nuee-boucle.py`.
+- **Après cette intervention, publier depuis Pupitre** (migration 018 passée le 01/12) : `data/libelles.js`
+  reçoit les quinze nouveaux libellés et le texte de `lettre.note`, `data/site.js` l'adresse d'inscription,
+  `data/agenda.json` `lienNature`. Jusque-là, en anglais, `SiteContenu.ecarts` signale `lettre.note`.
+
 ## Intervention du 28/11/2026 : ce qui a changé sur le site
 
 Là où cette section et celle du 27/11 se contredisent, c'est celle-ci qui dit vrai.
@@ -144,8 +206,9 @@ MySQL) et reste séparé du site :
   les zones de repli des pages entre leurs repères et le numéro de version `?v=` des scripts, et
   copie dans `assets/pupitre/` les médias employés ;
 - le site ne reçoit que les représentations annoncées par leur organisateur ;
-- la mise en ligne (envoi vers le serveur, git) reste manuelle. `pupitre/` ne se déploie pas avec
-  le site statique : c'est une application à part, à protéger.
+- la mise en ligne (envoi vers le serveur, git) reste manuelle. `pupitre/` est une application à part, à protéger :
+  `python3 outils/paquet/fabriquer-paquet.py` fabrique le paquet de déploiement du site ET de Pupitre
+  (`_deploy/pierre-bleuse/`, avec son LISEZ-MOI), à fabriquer APRÈS la publication depuis Pupitre.
 
 On ne modifie donc plus à la main ni les fichiers de `data/` ni le contenu entre deux repères :
 la publication suivante l'écraserait. Ce qui se modifie à la main dans le site : les feuilles de
@@ -187,9 +250,11 @@ style, les scripts de `js/`, le HTML hors des repères, les pages légales.
 | `_archives/phase-hypotheses/` | les hypothèses H1 à H4, la maquette, la documentation d'origine des moteurs |
 | `_sources/musique/` | fichiers .mov fournis (non suivis par git, hors du site) |
 
-Socle inchangé : HTML, CSS et JS sans npm ni bundler ; Lenis et GSAP par CDN, versions figées.
-Polices : Inria Serif (titres, citation ; elle remplace Cormorant Garamond depuis le 13/11/2026)
-et Inter, par Google Fonts.
+Socle inchangé : HTML, CSS et JS sans npm ni bundler ; Lenis 1.1.14 et GSAP 3.12.5 servis par le site
+(`js/lib/`, versions figées, depuis le 30/11/2026 ; plus de CDN). Polices : Inria Serif (titres, citation ;
+elle remplace Cormorant Garamond depuis le 13/11/2026) et Inter, servies par le site (`css/polices.css`,
+`assets/polices/` ; plus de Google Fonts). Nouveaux fichiers : `diagnostic.html` (page de diagnostic),
+`assets/media/nuee-boucle.mp4` et `nuee-affiche.jpg` (la nuée en vidéo, pour les navigateurs sans WebGL2).
 
 ## Données : les fichiers de `data/`
 
@@ -405,16 +470,15 @@ sortants s'ouvrent dans un nouvel onglet (`SiteContenu.liensSortants`).
 
 - **Pictogramme de l'ouverture** : un chevron dans un cercle, au centre, en bas. Il mène à la
   section suivante et s'efface dès qu'on défile.
-- **Aimantation des sections** (à travailler) : dès que 10 % d'une section sont à l'écran dans le
-  sens du défilement, la page défile seule jusqu'à elle. Vers le bas, on s'aligne sur le haut de
-  la section. Vers le haut, sur son haut si elle tient dans l'écran, sinon sur son bas (on entre
-  dans une section longue par la fin). Dans une section plus haute que l'écran, le défilement
-  reste libre. Avec Lenis (ordinateur), l'aimantation part à l'instant où le seuil est franchi et
-  verrouille le défilement le temps du trajet ; en défilement natif (tactile), elle part à l'arrêt
-  du geste. Elle est suspendue pendant un trajet du menu, du logo ou du bouton de retour en haut,
-  pendant 1,5 s après la touche Tab, et coupée en mouvement réduit.
-  Réglages : `SEUIL_AIMANT` dans `js/main.js` ; case « Aimantation des sections » du panneau ;
-  `?aimant=0` pour la couper.
+- **Aimantation des sections** (de proximité, depuis le 30/11/2026) : rien ne bouge tant qu'on
+  défile. Quand le défilement s'arrête, si une frontière de section (son haut, ou son bas pour une
+  section plus haute que l'écran) est à moins de 18 % de la hauteur d'écran, la page y glisse en
+  moins d'une seconde ; tout geste l'interrompt, et l'aimantation se tait 0,7 s. Loin d'une
+  frontière, le défilement reste libre. Elle est suspendue pendant un trajet du menu, du logo ou du
+  bouton de retour en haut, pendant 1,5 s après la touche Tab, pendant qu'on tient l'ascenseur ou
+  l'écran, et coupée en mouvement réduit et en mode allégé.
+  Réglages : `AIMANT_BANDE` et `AIMANT_REPOS` dans `js/main.js` ; case « Aimantation des sections »
+  du panneau ; `?aimant=0` pour la couper.
 - **Apparition des blocs** : un bloc apparaît avec le défilement, puis finit d'apparaître seul en
   une seconde environ une fois dans la fenêtre (la page s'arrête sur une section, le bas de
   l'écran ne reste pas à demi révélé).
@@ -428,8 +492,11 @@ Berlioz, *Symphonie fantastique* (SWR Symphonieorchester, ARD Klassik), *The Cen
 Boulez* (Ensemble intercontemporain & Friends, ARTE Concert).
 
 - **Ouverture** : lecture automatique du premier titre. Les navigateurs la refusent souvent sans
-  geste du visiteur : elle part alors au premier clic ou à la première touche (le défilement ne
-  compte pas). En attendant, la nuée vole en mode autonome.
+  geste du visiteur : elle part alors au premier geste qui compte pour eux : un appui (souris,
+  barre de défilement), un tap, une touche (le défilement ne compte pas). En attendant, une
+  invitation discrète au-dessus du bouton Scroll le dit (jusqu'au premier défilement), et la nuée
+  vole en mode autonome. Sur ordinateur, le morceau est déjà en mémoire : le son part à l'instant
+  du geste.
 - **Lecteur de l'ouverture** (ordinateur et tablette) : bouton Play / Pause, puis la liste des
   titres, alignée sur l'icône de lecture ; un clic change de musique, le titre en cours est en
   surbrillance. Le pictogramme de la liste n'y figure plus. Sur téléphone, seul le lecteur de la
@@ -610,7 +677,7 @@ Les passages à fournir sont balisés `<mark class="a-completer">` et s'affichen
 | Page | À compléter |
 |---|---|
 | Mentions légales | capital social d'Ortus Creatio, droit applicable à confirmer, date de mise à jour |
-| Confidentialité | durée de conservation des journaux de l'hébergeur, lettre d'information à son ouverture, hébergement des polices et des bibliothèques à trancher, date de mise à jour |
+| Confidentialité | durée de conservation des journaux de l'hébergeur, date de mise à jour (la lettre d'information et l'hébergement des polices et des bibliothèques sont rédigés depuis le 30/11/2026) |
 | Crédits | photographes des trois photographies, autorisations ARD Klassik et ARTE Concert, source et autorisation de la captation de Prades |
 
 Éditeur : Ortus Creatio (SARL, RCS Nanterre 994 930 899). Hébergeur, conception et réalisation :
@@ -619,10 +686,10 @@ ni adresse postale ; le directeur de la publication est désigné par sa fonctio
 d'Ortus Creatio »). Données lues dans l'annuaire public des entreprises (Pappers refuse la lecture
 automatique) ; le capital n'y figure pas. TVA calculée depuis le SIREN.
 
-La page de confidentialité décrit ce que fait le site aujourd'hui : pas de cookie, deux
-préférences dans le navigateur (langue, musique en pause), polices Google Fonts et bibliothèques
-chargées depuis des CDN. La tenir à jour si un formulaire, un outil de mesure ou un service tiers
-est ajouté.
+La page de confidentialité décrit ce que fait le site aujourd'hui : pas de cookie, les préférences
+dans le navigateur (langue, musique en pause, version allégée), polices et bibliothèques servies par
+le site, et la lettre d'information (adresse e-mail, double consentement, Mailjet, désinscription). La
+tenir à jour si un outil de mesure ou un service tiers est ajouté.
 
 ## Langues
 
@@ -652,14 +719,18 @@ Dans la console : `__h4.etat()` (dont `video`, `aimant`, `lumieres`), `__h4.gele
 
 ## Outils
 
-Node n'est pas installé sur le poste : tout est en Python 3 standard ou en shell.
+Tout est en Python 3 standard ou en shell (Node est installé sur le poste depuis novembre 2026, mais
+rien n'en dépend).
 
 | Commande | Rôle |
 |---|---|
 | `python3 outils/generer-agenda.py` | remplacé par Pupitre, qui écrit l'agenda à la publication ; gardé, plus nécessaire |
 | `python3 outils/analyse-bande-son.py média sortie.json` | analyse d'une bande-son, musique ou vidéo (demande ffmpeg) ; Pupitre le lance quand on ajoute une musique |
 | `python3 outils/generer-cartes.py` | régénère `data/cartes.js` (Natural Earth, domaine public) |
-| `sh outils/syntaxe.sh` | vérifie la syntaxe des scripts de `js/` et de `data/` |
+| `sh outils/syntaxe.sh` | vérifie la syntaxe des scripts de `js/` et de `data/`, et le niveau de langage (ES2020 au plus, pour Safari 13.1, Chrome 80, Firefox 74) |
+| `python3 outils/tests-site.py [partie]` | le site dans Chrome headless : accueil, agenda (panneau), musique (geste, invitation), aimantation, mode allégé, pages, diagnostic, lettre ; `SITE_URL` pour une autre adresse |
+| `python3 outils/nuee-boucle.py` | rend `assets/media/nuee-boucle.mp4` et `nuee-affiche.jpg` : la nuée en vidéo pour les navigateurs sans WebGL2 |
+| `python3 outils/navigateurs-journaux.py access.log …` | la part de chaque navigateur et le palier estimé (plein, allégé, statique) d'après les journaux du serveur, sans traceur |
 | `outils/cdp.py` | pilote Chrome headless pour tester et capturer (`molette()` envoie de vrais crans de molette) |
 | `python3 outils/temoin.py capturer dossier`, puis `comparer docs/pupitre/captures/reference dossier` | prouve que le rendu n'a pas changé : texte visible, DOM, écarts, erreurs de console, en français et en anglais |
 

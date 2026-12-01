@@ -17,7 +17,10 @@ const TENTATIVES_FENETRE = 900;    // …par quart d'heure, par adresse et par p
 function session_demarrer(): void
 {
     if (en_cli() || session_status() === PHP_SESSION_ACTIVE) return;
-    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+    // derrière un serveur frontal (nginx devant Apache), HTTPS n'est pas posé : l'en-tête transmis, ou l'adresse de Pupitre, le dit
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https'
+        || str_starts_with(env('APP_URL'), 'https://');
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
     session_name('pupitre');

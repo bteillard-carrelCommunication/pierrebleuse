@@ -18,22 +18,29 @@ $canal = isset($canaux[recu('canal')]) ? recu('canal') : '';
 $decompte = communications_decompte($famille);
 $total = array_sum($decompte);
 $actions = communications_lister(['famille' => $famille, 'statut' => $statut, 'canal' => $canal, 'recentes' => $statut === 'publiee']);
+// les autres réseaux d'une publication prévue sur plusieurs réseaux en une fois : lot => [action => réseau]
+$lots = [];
+if (!$lettre && bd_colonne_existe('communications', 'lot')) foreach (bd_lignes('SELECT id, canal, lot FROM communications WHERE lot IS NOT NULL ORDER BY id') as $x) $lots[(int) $x['lot']][(int) $x['id']] = $x['canal'];
 $libelle_statut = fn(string $s) => STATUTS_COMMUNICATION[$s][$lettre ? 1 : 0];
 $adresse = fn(array $p) => url($ecran, array_filter($p + ['statut' => $statut, 'canal' => $canal], 'strlen'));
 $comptes = comptes_artiste();
-$inscrits = bd_table_existe('lettre_inscrits') ? (int) bd_valeur('SELECT COUNT(*) FROM lettre_inscrits') : 0;
+$inscrits = function_exists('inscriptions_pretes') && inscriptions_pretes() ? (int) bd_valeur("SELECT COUNT(*) FROM lettre_inscrits WHERE statut = 'confirmee'") : (bd_table_existe('lettre_inscrits') ? (int) bd_valeur('SELECT COUNT(*) FROM lettre_inscrits') : 0);
 ?>
 <div class="titre">
   <h1><?= e($titre) ?></h1>
   <span class="titre__suite"><?= e(pluriel($total, $lettre ? 'lettre' : 'publication', $lettre ? 'lettres' : 'publications')) ?></span>
   <div class="titre__actions">
+    <?php if (!$lettre && modele_par_cle('mois')): $mois_prochain = date('Y-m', strtotime(substr(aujourdhui(), 0, 7) . '-01 +1 month')); ?>
+    <form method="post" action="<?= e(url('prevoir')) ?>" class="en-ligne"><?= champ_csrf() ?><input type="hidden" name="modele" value="mois"><input type="hidden" name="mois" value="<?= e($mois_prochain) ?>">
+      <button type="submit" class="bouton" title="Une publication par réseau, avec tous les concerts annoncés du mois prochain ; le texte est rédigé par l'IA"><?= icone('ia') ?>Les concerts du mois</button></form>
+    <?php endif; ?>
     <a class="bouton" href="<?= e(url('editorial')) ?>"><?= icone('editorial') ?>Calendrier éditorial</a>
     <a class="bouton bouton--plein" href="<?= e(url('communication', ['id' => 'nouvelle'] + ($lettre ? ['famille' => 'lettre'] : []))) ?>"><?= icone('plus') ?><?= $lettre ? 'Nouvelle lettre' : 'Nouvelle publication' ?></a>
   </div>
 </div>
 <p class="intro"><?= $lettre
-    ? 'Les lettres d\'information : celles qui sont à préparer, celles qui sont programmées, celles qui ont été envoyées. Chaque lettre se rattache aux concerts qu\'elle annonce.'
-    : 'Les publications sur les réseaux : celles qui sont à préparer, celles qui sont programmées, celles qui ont été publiées. Chaque publication se rattache aux concerts qu\'elle concerne.' ?></p>
+    ? 'Les lettres d\'information : celles qui sont à préparer, celles qui sont programmées, celles qui ont été envoyées. Chaque lettre se rattache aux concerts qu\'elle annonce. Celle du mois se prépare d\'elle-même, avec ses concerts : voir les <a href="' . e(url('regles')) . '">règles de préparation</a>.'
+    : 'Les publications sur les réseaux : celles qui sont à préparer, celles qui sont programmées, celles qui ont été publiées. Chaque publication se rattache aux concerts qu\'elle concerne. L\'annonce de chaque concert se prépare d\'elle-même : voir les <a href="' . e(url('regles')) . '">règles de préparation</a>.' ?></p>
 
 <div class="indicateurs">
   <?= indicateur($libelle_statut('a_preparer'), $decompte['a_preparer'], 'prévues, pas encore prêtes', ['icone' => 'brouillon', 'lien' => $adresse(['statut' => 'a_preparer'])]) ?>
@@ -74,7 +81,9 @@ $inscrits = bd_table_existe('lettre_inscrits') ? (int) bd_valeur('SELECT COUNT(*
     <?php foreach ($actions as $a): $quand = communication_date($a); $retard = $a['statut'] !== 'publiee' && $a['prevue_le'] && $a['prevue_le'] < date('Y-m-d H:i:s'); ?>
       <tr role="row">
         <th scope="row" role="rowheader">
-          <?php if (!$lettre): ?><?= canal_afficher($a['canal']) ?><br><?php endif; ?>
+          <?php if (!$lettre): ?><?= canal_afficher($a['canal']) ?>
+            <?php $autres = array_diff_key($lots[(int) ($a['lot'] ?? 0)] ?? [], [(int) $a['id'] => 1]); if ($autres): ?><span class="discret aussi-sur">aussi sur <?php foreach ($autres as $autre => $reseau): ?><a href="<?= e(url('communication', ['id' => $autre])) ?>" title="<?= e(CANAUX[$reseau][0] ?? $reseau) ?>"><?= canal_afficher($reseau, false) ?></a><?php endforeach; ?></span><?php endif; ?>
+            <br><?php endif; ?>
           <a href="<?= e(url('communication', ['id' => $a['id']])) ?>"><?= e(communication_libelle($a)) ?></a>
           <?php if (trim((string) $a['titre']) !== '' && trim((string) $a['texte']) !== ''): ?><br><span class="discret"><?= e(couper(preg_replace('/\s+/u', ' ', (string) $a['texte']), 110)) ?></span><?php endif; ?>
         </th>
@@ -93,7 +102,7 @@ $inscrits = bd_table_existe('lettre_inscrits') ? (int) bd_valeur('SELECT COUNT(*
   <?php if ($lettre): ?>
   <div class="carte">
     <h2>Inscriptions</h2>
-    <p><?= $inscrits ? e(pluriel($inscrits, 'adresse inscrite', 'adresses inscrites')) . '.' : 'Aucune adresse inscrite.' ?></p>
+    <p><?= $inscrits ? e(pluriel($inscrits, 'adresse confirmée', 'adresses confirmées')) . '.' : 'Aucune adresse confirmée.' ?> <a href="<?= e(url('inscrits')) ?>">Voir les inscriptions</a></p>
     <p class="aide">Le formulaire d'inscription du site est inactif : il ne collecte et n'envoie rien. L'inscription, la liste des abonnés et l'envoi des lettres seront ouverts dans une seconde phase, avec l'outil d'envoi retenu.</p>
     <p class="actions"><a class="bouton bouton--petit" href="<?= e(url('bloc', ['cle' => 'suivre'])) ?>">Textes du bloc « Restons en contact »</a></p>
   </div>

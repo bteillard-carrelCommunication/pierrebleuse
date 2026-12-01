@@ -10,13 +10,14 @@
    2. Rendu de l'accueil : SiteAgenda.rendreAccueil() remplit [data-agenda] :
       les quatre prochains concerts publiés, dans l'ordre des dates, en fiches,
       les suivants en tableau (« Les concerts »), le bouton « Tous les
-      concerts ». « En savoir plus » mène à l'adresse externe du concert
-      (billetterie ou page de l'organisateur) quand Pupitre en donne une ;
-      sinon à la fiche du concert, sur concerts.html : jamais de lien mort. Le
-      titre de la fiche mène toujours à cette fiche interne. Les concerts
-      passés ne sont pas sur l'accueil : ils sont sur concerts.html. Rendu
-      synchrone, avant les scripts du moteur, pour que les [data-revele]
-      soient recensés par main.js.
+      concerts ». Depuis le 30/11/2026, « En savoir plus » et le titre d'une
+      fiche DÉPLIENT la fiche du concert sur place, dans le panneau accordéon
+      des albums et des articles (js/sections.js) ; une ligne du tableau se
+      déplie sous elle, comme sur concerts.html. On ne quitte plus la page :
+      les liens externes (billetterie, organisateur) sont dans la fiche, nommés
+      d'après ce que Pupitre en dit (lienNature). Sans script, le titre mène à
+      concerts.html#c-<id>. Rendu synchrone, avant les scripts du moteur, pour
+      que les [data-revele] soient recensés par main.js.
    3. Rendu de concerts.html : SiteAgenda.rendrePage() remplit [data-concerts]
       (tous les concerts, à venir puis passés, en tableaux, la distinction se
       calculant sur la date du jour). Chaque ligne porte l'ancre c-<id> et se
@@ -35,7 +36,7 @@
   var C = window.SiteContenu;
   if (!C) return;
 
-  var NBSP = ' ';
+  var NBSP = ' ';
   var EN = (C.langue === 'en');
   var NB_AFFICHE = 4;       // « À l'affiche » : les quatre prochaines dates, de la prochaine vers les suivantes
   var NB_DERNIERS = 4;      // derniers concerts gardés dans l'état calculé (plus affichés sur l'accueil)
@@ -243,28 +244,33 @@
     var avec = ev.jours.filter(function (d) { return d.lien && !d.passee; })[0] || ev.jours.filter(function (d) { return d.lien; })[0];
     return avec ? avec.lien : '';
   }
+  /* Le lien externe d'un concert et le nom qu'il mérite : « Billetterie » quand Pupitre dit que c'est
+     la billetterie, « Site de l'organisateur » quand c'est la page de l'organisateur (lienNature, écrit
+     par Pupitre depuis le 30/11/2026), sinon le libellé général. Le lien d'une date est toujours une
+     billetterie. */
+  function lienExterne(ev) {
+    if (ev.lien) {
+      var nature = ev.source.lienNature;
+      return { url: ev.lien, cle: nature === 'organisateur' ? 'agenda.organisateur' : (nature === 'billetterie' ? 'agenda.billetterie' : 'agenda.lien') };
+    }
+    var d = ev.jours.filter(function (x) { return x.lien && !x.passee; })[0] || ev.jours.filter(function (x) { return x.lien; })[0];
+    return d ? { url: d.lien, cle: 'agenda.billetterie' } : null;
+  }
 
   /* Adresse de la fiche interne d'un concert : sa ligne dans le tableau de concerts.html, qui se
      déplie à l'arrivée. */
   function adresseFiche(ev) {
     return 'concerts.html#c-' + encodeURIComponent(ev.id);
   }
-  /* « En savoir plus » d'une fiche : l'adresse externe du concert (billetterie, sinon page de
-     l'organisateur) quand Pupitre en donne une ; sinon la fiche interne du concert (une tournée
-     y renvoie toujours : ses dates portent déjà chacune leur lien). Jamais de lien inactif. */
-  function lienPlus(ev) {
-    var url = ev.lien || (ev.type === 'tournee' ? '' : lienDe(ev));
-    if (url) return sortant(url, h(C.t('agenda.plus')), 'lien');
-    return '<a class="lien" href="' + C.echapper(adresseFiche(ev)) + '">' + h(C.t('agenda.plus')) + '</a>';
-  }
 
   /* Fiche détaillée (À l'affiche) : trois colonnes de la matrice. Dans l'ordre (13/11/2026) :
-     titre, date, heure, lieu, salle, orchestre, programme, avec, mentions, lien. */
+     titre, date, heure, lieu, salle, orchestre, programme, avec, mentions, « En savoir plus ».
+     Le titre et « En savoir plus » déplient la fiche du concert sur place (panneau) ; sans script,
+     le titre mène à la fiche interne, sur concerts.html. */
   function fiche(ev) {
     var tournee = (ev.type === 'tournee');
-    var s = '<article class="fiche bloc-quart' + (ev.tempsFort ? ' fiche--fort' : '') + '" data-revele>';
-    /* le titre mène à la fiche interne du concert, que « En savoir plus » mène ailleurs ou non */
-    s += '<h4 class="fiche__titre"><a class="fiche__vers" href="' + C.echapper(adresseFiche(ev)) + '" title="' + C.echapper(C.brut(C.t('concerts.detail'))) + '">' + h(ev.titre) + '</a></h4>';
+    var s = '<article class="fiche bloc-quart' + (ev.tempsFort ? ' fiche--fort' : '') + '" data-revele data-concert-fiche="' + C.echapper(ev.id) + '">';
+    s += '<h4 class="fiche__titre"><a class="fiche__vers" href="' + C.echapper(adresseFiche(ev)) + '" data-concert="' + C.echapper(ev.id) + '" title="' + C.echapper(C.brut(C.t('concerts.detail'))) + '">' + h(ev.titre) + '</a></h4>';
     var e = etiquettes(ev);
     if (e) s += '<p class="fiche__etiquettes">' + e + '</p>';
 
@@ -314,7 +320,7 @@
       s += '<p class="fiche__serie">' + h(C.t('agenda.tournee', { n: ev.villes.length })) + '</p>';
     }
     if (ev.mentions) s += '<p class="fiche__note">' + h(ev.mentions) + '</p>';
-    s += lienPlus(ev);
+    s += '<button type="button" class="lien fiche__plus" data-concert="' + C.echapper(ev.id) + '" aria-expanded="false">' + h(C.t('agenda.plus')) + '</button>';
     return s + '</article>';
   }
 
@@ -333,8 +339,8 @@
     ev.jours.forEach(function (d) { if (d.salle && vus.indexOf(d.salle) < 0) vus.push(d.salle); });
     return '<td class="tableau__lieu">' + vus.map(h).join('<br>') + '</td>';
   }
-  /* orchestre + infos : titre, ensemble, programme sur une ligne. $fiche (page des concerts) : le
-     titre est un bouton qui déplie la fiche du concert, sous la ligne. */
+  /* orchestre + infos : titre, ensemble, programme sur une ligne. $fiche : le titre est un bouton
+     qui déplie la fiche du concert, sous la ligne (concerts.html, et le tableau de l'accueil). */
   function celluleInfos(ev, fiche) {
     var titre = fiche
       ? '<button type="button" class="tableau__ouvrir" data-fiche="' + C.echapper(ev.id) + '" aria-expanded="false" aria-controls="f-' + C.echapper(ev.id) + '" title="' + C.echapper(C.brut(C.t('concerts.detail'))) + '">' + h(ev.titre) + '</button>'
@@ -351,14 +357,22 @@
     else if (ev.mentions) s += '<span class="tableau__programme">' + h(ev.mentions) + '</span>';
     return s + '</td>';
   }
-  /* « En savoir plus » : vers la billetterie ou la salle, quand l'adresse est connue. $fiche (page
-     des concerts) : pour un disque, vers sa page ; pour un concert passé qui a des articles publiés,
-     « Revue de presse de ce concert », qui déplie sa fiche à cet endroit. */
-  function celluleAction(ev, fiche) {
-    var url = ev.type === 'disque' ? (fiche ? ev.lien : '') : lienDe(ev);
-    var s = url ? sortant(url, h(C.t('agenda.plus')), 'lien') : '';
-    if (fiche && ev.passe && articlesDe(ev).length) {
-      s += '<button type="button" class="lien tableau__presse" data-fiche="' + C.echapper(ev.id) + '" data-fiche-vers="presse">' + h(C.t('concerts.presse')) + '</button>';
+  /* Dernière colonne. mode 'page' (concerts.html) : vers la billetterie ou la salle quand l'adresse est
+     connue ; pour un disque, vers sa page ; pour un concert passé qui a des articles publiés, « Revue de
+     presse de ce concert », qui déplie sa fiche à cet endroit. mode 'accueil' : « En savoir plus »
+     déplie la fiche sous la ligne, où se trouvent les liens ; on ne quitte pas la page. */
+  function celluleAction(ev, mode) {
+    var s = '';
+    if (mode === 'accueil') {
+      if (ev.type !== 'disque' || ev.source.description || ev.lien) {
+        s += '<button type="button" class="lien" data-fiche="' + C.echapper(ev.id) + '">' + h(C.t('agenda.plus')) + '</button>';
+      }
+    } else {
+      var url = ev.type === 'disque' ? ev.lien : lienDe(ev);
+      s = url ? sortant(url, h(C.t('agenda.plus')), 'lien') : '';
+      if (ev.passe && articlesDe(ev).length) {
+        s += '<button type="button" class="lien tableau__presse" data-fiche="' + C.echapper(ev.id) + '" data-fiche-vers="presse">' + h(C.t('concerts.presse')) + '</button>';
+      }
     }
     return '<td class="tableau__action">' + s + '</td>';
   }
@@ -370,8 +384,14 @@
   function colonnes(largeurs) {
     return '<colgroup>' + largeurs.map(function (l) { return l ? '<col style="width:' + l + '">' : '<col>'; }).join('') + '</colgroup>';
   }
+  /* La ligne cachée qui reçoit la fiche d'un concert quand on la déplie (concerts.html, accueil). */
+  function ligneFicheVide(ev, nb) {
+    return '<tr class="tableau__fiche" id="f-' + C.echapper(ev.id) + '" hidden><td colspan="' + nb + '"></td></tr>';
+  }
 
-  /* Les dates suivantes : Mois | Date | Pays, ville | Orchestre, programme | En savoir plus */
+  /* Les dates suivantes : Mois | Date | Pays, ville | Orchestre, programme | En savoir plus. Le mois
+     n'est écrit que sur la première ligne du mois (pas de rowspan : chaque ligne est suivie de la
+     ligne cachée de sa fiche, qui s'ouvre sous elle). */
   function tableauSaison(groupes) {
     var s = '<table class="tableau tableau--saison bloc-plein" data-revele><caption class="sr-only">' + h(C.t('agenda.saison')) + '</caption>' +
       colonnes(['15%', '16%', '18%', '', '12%']) +
@@ -379,8 +399,10 @@
     groupes.forEach(function (g) {
       g.evenements.forEach(function (ev, i) {
         var quand = ev.premiere === ev.derniere ? ecrire(ev.premiere, OPT.jour) : ecrirePlage(ev.premiere, ev.derniere, OPT.courte);
-        s += '<tr' + (ev.tempsFort ? ' data-temps-fort' : '') + '>' + (i === 0 ? '<th scope="rowgroup" rowspan="' + g.evenements.length + '" class="tableau__mois">' + h(g.mois) + '</th>' : '') +
-          '<td class="tableau__date">' + h(quand) + '</td>' + celluleLieu(ev) + celluleInfos(ev) + celluleAction(ev) + '</tr>';
+        s += '<tr id="c-' + C.echapper(ev.id) + '"' + (ev.tempsFort ? ' data-temps-fort' : '') + '>' +
+          (i === 0 ? '<th scope="row" class="tableau__mois">' + h(g.mois) + '</th>' : '<td class="tableau__mois tableau__mois--suite"></td>') +
+          '<td class="tableau__date">' + h(quand) + '</td>' + celluleLieu(ev) + celluleInfos(ev, true) + celluleAction(ev, 'accueil') + '</tr>' +
+          ligneFicheVide(ev, 5);
       });
     });
     return s + '</tbody></table>';
@@ -403,12 +425,71 @@
     return s;
   }
 
+  /* Dépliage des lignes d'un tableau : la fiche d'un concert s'ouvre sous sa ligne, une seule à la
+     fois sur l'accueil (comme les panneaux), autant qu'on veut sur concerts.html. Rend { ouvrir }. */
+  function installerDepliage(zone, parId, options) {
+    options = options || {};
+    var ouvertes = {};
+    function ligneFiche(id) { return zone.querySelector('#f-' + (window.CSS && CSS.escape ? CSS.escape(id) : id)); }
+    function bouton(id) { return zone.querySelector('.tableau__ouvrir[data-fiche="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]'); }
+    /* Déplie ou replie la fiche d'un concert. vers : 'presse' pour amener sa revue de presse à l'écran. */
+    function ouvrir(id, oui, vers) {
+      var ligne = ligneFiche(id);
+      var ev = parId[id];
+      if (!ligne || !ev) return;
+      if (oui && options.uneSeule) Object.keys(ouvertes).forEach(function (autre) { if (autre !== id) ouvrir(autre, false); });
+      if (oui && !ligne.firstChild.firstChild) ligne.firstChild.innerHTML = ficheConcert(ev, { permalien: !!options.permalien });
+      ligne.hidden = !oui;
+      if (oui) ouvertes[id] = true; else delete ouvertes[id];
+      var b = bouton(id);
+      if (b) b.setAttribute('aria-expanded', oui ? 'true' : 'false');
+      Array.prototype.forEach.call(zone.querySelectorAll('.tableau__action [data-fiche="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]'), function (x) {
+        if (!x.hasAttribute('data-fiche-vers')) x.setAttribute('aria-expanded', oui ? 'true' : 'false');
+      });
+      var rangee = zone.querySelector('#c-' + (window.CSS && CSS.escape ? CSS.escape(id) : id));
+      if (rangee) rangee.classList.toggle('est-ouverte', oui);
+      if (oui && C.liensSortants) C.liensSortants(ligne);
+      if (oui && vers) {
+        var partie = ligne.querySelector('[data-fiche-partie="' + vers + '"]');
+        if (partie && partie.scrollIntoView) partie.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+      if (options.surChangement) options.surChangement(id, oui);
+    }
+    zone.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-fiche]') : null;
+      if (!b || !zone.contains(b)) return;
+      var id = b.getAttribute('data-fiche');
+      var vers = b.getAttribute('data-fiche-vers');
+      ouvrir(id, vers ? true : !ouvertes[id], vers);
+    });
+    return { ouvrir: ouvrir, ouvertes: function () { return Object.keys(ouvertes); } };
+  }
+
   function rendreAccueil(options) {
     var donnees = window.AGENDA_DONNEES;
     if (!donnees) return null;
     var etat = calculer(donnees, options);
     var zone = document.querySelector('[data-agenda]');
-    if (zone) zone.innerHTML = htmlAgenda(etat);
+    if (zone) {
+      zone.innerHTML = htmlAgenda(etat);
+      var parId = {};
+      etat.aVenir.concat(etat.passes).forEach(function (ev) { parId[ev.id] = ev; });
+      /* le tableau « Les concerts » : une ligne se déplie sous elle ; la page remesure ses sections */
+      installerDepliage(zone, parId, { uneSeule: true, permalien: true, surChangement: function () { if (window.__h4 && window.__h4.relayout) window.setTimeout(window.__h4.relayout, 0); } });
+      /* les fiches « À l'affiche » : le titre et « En savoir plus » déplient le panneau du concert,
+         sous la rangée, dans le même panneau que les albums et les articles (js/sections.js) */
+      zone.addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('[data-concert]') : null;
+        if (!b) return;
+        var P = window.SiteSections && window.SiteSections.panneau;
+        var ev = parId[b.getAttribute('data-concert')];
+        var carte = b.closest('[data-concert-fiche]');
+        if (!P || !ev || !carte) return;                     /* sans panneau : le titre mène à la page des concerts */
+        e.preventDefault();
+        var declencheur = carte.querySelector('.fiche__plus[data-concert]') || b;
+        P.basculer(carte.parentNode, carte, declencheur, ficheConcert(ev, { permalien: true }), C.brut(ev.titre));
+      });
+    }
     return etat;
   }
 
@@ -419,7 +500,7 @@
      programme, solistes, mentions. Sans accents ni majuscules. */
   function sansAccent(s) {
     s = String(s || '').toLowerCase();
-    return s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s;
+    return s.normalize ? s.normalize('NFD').replace(/[̀-ͯ]/g, '') : s;
   }
   function valeurs(liste) { return liste.filter(function (v, i) { return v && liste.indexOf(v) === i; }); }
   /* Ce qu'on cherche et ce qu'on trie dans un événement, calculé une fois */
@@ -507,8 +588,8 @@
       enTete(['agenda.col.date', 'agenda.col.lieu', 'agenda.col.salle', 'agenda.col.infos', 'agenda.col.lien']) + '<tbody>';
     evenements.forEach(function (ev) {
       s += '<tr id="c-' + C.echapper(ev.id) + '"' + (ev.tempsFort ? ' data-temps-fort' : '') + '><td class="tableau__date">' + h(ecrirePlage(ev.premiere, ev.derniere, OPT.annee)) + '</td>' +
-        celluleLieu(ev) + celluleSalle(ev) + celluleInfos(ev, true) + celluleAction(ev, true) + '</tr>' +
-        '<tr class="tableau__fiche" id="f-' + C.echapper(ev.id) + '" hidden><td colspan="5"></td></tr>';
+        celluleLieu(ev) + celluleSalle(ev) + celluleInfos(ev, true) + celluleAction(ev, 'page') + '</tr>' +
+        ligneFicheVide(ev, 5);
     });
     return s + '</tbody></table>';
   }
@@ -520,8 +601,11 @@
     var P = Array.isArray(window.PRESSE) ? window.PRESSE : [];
     return P.filter(function (a) { return Array.isArray(a.concerts) && a.concerts.indexOf(ev.id) >= 0; });
   }
-  /* Le contenu de la fiche : tout ce que Pupitre sait du concert et qui est publié. */
-  function ficheConcert(ev) {
+  /* Le contenu de la fiche : tout ce que Pupitre sait du concert et qui est publié. Le même sur
+     concerts.html (ligne dépliée) et sur l'accueil (panneau, ligne dépliée) ; là, options.permalien
+     ajoute le lien vers la page des concerts (adresse partageable). */
+  function ficheConcert(ev, options) {
+    options = options || {};
     var src = ev.source;
     var tournee = (ev.type === 'tournee');
     var s = '<div class="concert-fiche"><div class="concert-fiche__colonne">';
@@ -532,7 +616,7 @@
       if (tournee || ev.jours.length > 1) {
         var ou = lieu(d) + (d.salle ? ' · ' + d.salle : '');
         if (tournee && ou) s += '<span class="fiche__etape">' + h(ou) + '</span>';
-        if (d.lien && !d.passee && d.lien !== ev.lien) s += lienInfos(d.lien);
+        if (d.lien && !d.passee && d.lien !== ev.lien) s += sortant(d.lien, h(C.t('agenda.billetterie')), 'lien');
       }
       s += '</li>';
     });
@@ -541,8 +625,9 @@
       s += '<p class="fiche__lieu">' + h(lieu(ev.jours[0])) + (ev.jours[0].salle ? '<br>' + h(ev.jours[0].salle) : '') + '</p>';
     }
     if (ev.ensemble) s += '<p class="fiche__ensemble">' + h(ev.ensemble) + '</p>';
-    var url = lienDe(ev);
-    if (url && !ev.passe) s += '<p class="concert-fiche__lien">' + sortant(url, h(C.t('agenda.lien')), 'lien') + '</p>';
+    var externe = lienExterne(ev);
+    if (externe && (!ev.passe || ev.type === 'disque')) s += '<p class="concert-fiche__lien">' + sortant(externe.url, h(C.t(ev.type === 'disque' ? 'disques.page' : externe.cle)), 'lien') + '</p>';
+    if (options.permalien) s += '<p class="concert-fiche__page"><a class="lien" href="' + C.echapper(adresseFiche(ev)) + '">' + h(C.t('agenda.page')) + '</a></p>';
     s += '</div><div class="concert-fiche__colonne">';
     var prog = src.programme || [];
     if (prog.length) {
@@ -592,38 +677,14 @@
     var formulaire = zone.querySelector('[data-filtres]');
     var parId = {};
     etat.aVenir.concat(etat.passes).forEach(function (ev) { parId[ev.id] = ev; });
-    var ouvertes = {};                 /* fiches dépliées : elles le restent quand on filtre ou qu'on trie */
-    function ligneFiche(id) { return document.getElementById('f-' + id); }
-    /* Déplie ou replie la fiche d'un concert. vers : 'presse' pour amener sa revue de presse à l'écran. */
-    function ouvrir(id, oui, vers) {
-      var ligne = ligneFiche(id);
-      var ev = parId[id];
-      if (!ligne || !ev) return;
-      if (oui && !ligne.firstChild.firstChild) ligne.firstChild.innerHTML = ficheConcert(ev);
-      ligne.hidden = !oui;
-      if (oui) ouvertes[id] = true; else delete ouvertes[id];
-      var bouton = resultats.querySelector('.tableau__ouvrir[data-fiche="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
-      if (bouton) bouton.setAttribute('aria-expanded', oui ? 'true' : 'false');
-      var rang = document.getElementById('c-' + id);
-      if (rang) rang.classList.toggle('est-ouverte', oui);
-      if (oui && vers) {
-        var partie = ligne.querySelector('[data-fiche-partie="' + vers + '"]');
-        if (partie && partie.scrollIntoView) partie.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      }
-    }
+    var depliage = installerDepliage(resultats, parId, {});      /* fiches dépliées : elles le restent quand on filtre ou qu'on trie */
     function afficher() {
+      var ouvertes = depliage.ouvertes();
       var t = tableaux(etat);
       resultats.innerHTML = t.html;
       compte.textContent = C.brut(C.t(t.compte > 1 ? 'concerts.compte.n' : 'concerts.compte.un', { n: t.compte }));
-      Object.keys(ouvertes).forEach(function (id) { ouvrir(id, true); });
+      ouvertes.forEach(function (id) { depliage.ouvrir(id, true); });
     }
-    resultats.addEventListener('click', function (e) {
-      var b = e.target && e.target.closest ? e.target.closest('[data-fiche]') : null;
-      if (!b) return;
-      var id = b.getAttribute('data-fiche');
-      var vers = b.getAttribute('data-fiche-vers');
-      ouvrir(id, vers ? true : !ouvertes[id], vers);
-    });
     /* concerts.html#c-<id> : la fiche de ce concert s'ouvre, sa ligne vient à l'écran */
     function ouvrirAncre() {
       var m = /^#c-(.+)$/.exec(window.location.hash || '');
@@ -631,9 +692,9 @@
       var id = decodeURIComponent(m[1]);
       if (!parId[id]) return;
       if (!document.getElementById('c-' + id)) { formulaire.reset(); Object.keys(filtres).forEach(function (k) { filtres[k] = k === 'tri' ? 'date' : ''; }); afficher(); }
-      ouvrir(id, true);
-      var rang = document.getElementById('c-' + id);
-      if (rang && rang.scrollIntoView) window.setTimeout(function () { rang.scrollIntoView({ block: 'start' }); }, 60);
+      depliage.ouvrir(id, true);
+      var rangee = document.getElementById('c-' + id);
+      if (rangee && rangee.scrollIntoView) window.setTimeout(function () { rangee.scrollIntoView({ block: 'start' }); }, 60);
     }
     window.addEventListener('hashchange', ouvrirAncre);
     function lire() {
@@ -656,6 +717,7 @@
     ecrirePlage: ecrirePlage,
     ecrireHeure: ecrireHeure,
     formats: OPT,
+    ficheConcert: ficheConcert,
     rendreAccueil: rendreAccueil,
     rendrePage: rendrePage,
     etat: null

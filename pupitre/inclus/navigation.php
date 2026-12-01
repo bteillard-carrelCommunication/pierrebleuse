@@ -2,13 +2,16 @@
 /**
  * Navigation de Pupitre : le menu latéral, le fil d'Ariane de la barre du haut, la recherche.
  *
- * Quatre espaces, plus l'administration :
+ * Huit entrées de premier niveau, dans cet ordre :
  *   Tableau de bord                l'accueil : ce qui arrive, ce qui attend, ce qui cloche ;
- *   Site internet                  les textes et les blocs de la page, les données qu'elle affiche, leurs traductions, la mise en ligne ;
+ *   Pilotage de la communication   le calendrier éditorial, les réseaux, la lettre, les règles de préparation ;
+ *   Concerts                       les concerts, leurs dates et leurs statuts, l'import de l'extrait de l'agence ;
+ *   Albums                         les albums : fiche, liens d'écoute et de commande, distinctions, critiques, sortie ;
  *   Carrière                       le parcours, les orchestres dirigés, la carte du monde, le carnet d'adresses ;
- *   Pilotage de la communication   le calendrier éditorial, les réseaux, la lettre ;
+ *   Site internet                  les textes et les blocs de la page, les données qu'elle affiche, leurs traductions, la mise en ligne ;
  *   Médiathèque                    les fichiers, communs au site et à la communication ;
  *   Administration                 comptes, réglages, base, journal.
+ * Le mode d'emploi (page « aide ») s'ouvre depuis le pied du menu et le menu du compte.
  *
  * Une section est une liste d'entrées. Une entrée : [libellé, page, paramètres, droit, pages qui
  * l'allument, pictogramme]. Une ligne ['@' => 'Données'] pose un intertitre dans la section. Les
@@ -20,13 +23,32 @@ defined('PUPITRE') or exit;
 
 const NAVIGATION = [
     'bord' => ['libelle' => 'Tableau de bord', 'icone' => 'tableau', 'entree' => ['Tableau de bord', 'bord', [], 'bord', ['bord', 'notifications', 'recherche'], 'tableau']],
+    'communication' => ['libelle' => 'Pilotage de la communication', 'court' => 'Communication', 'icone' => 'communication', 'entrees' => [
+        ['Tableau de bord éditorial', 'editorial', [], 'communication', ['editorial'], 'editorial'],
+        ['Social Media', 'social', [], 'communication', ['social', 'communication:social'], 'social'],
+        ['Newsletter', 'newsletter', [], 'communication', ['newsletter', 'communication:lettre'], 'newsletter'],
+        ['Inscriptions à la lettre', 'inscrits', [], 'communication', ['inscrits'], 'newsletter'],
+        ['Règles de préparation', 'regles', [], 'communication', ['regles'], 'actions'],
+        ['Modèles de publication', 'modeles', [], 'communication', ['modeles'], 'visuels'],
+        ['Modèles de lettre', 'modeles_lettre', [], 'communication', ['modeles_lettre'], 'newsletter'],
+        ['Résultats des publications', 'resultats', [], 'communication', ['resultats'], 'mesures'],
+        ['Veille', 'veille', [], 'communication', ['veille'], 'veille'],
+        ['Courrier', 'courrier', [], 'communication', ['courrier'], 'courrier'],
+        ['Images des concerts', 'depots', [], 'communication', ['depots', 'depot'], 'depot'],
+    ]],
+    'concerts' => ['libelle' => 'Concerts', 'icone' => 'concerts', 'entree' => ['Concerts', 'agenda', [], 'agenda', ['agenda', 'concert', 'imports', 'import'], 'concerts']],
+    'albums' => ['libelle' => 'Albums', 'icone' => 'disques', 'entree' => ['Albums', 'disques', [], 'contenus', ['disques', 'disque', 'concert:disque'], 'disques']],
+    'carriere' => ['libelle' => 'Carrière', 'icone' => 'carriere', 'entrees' => [
+        ['Parcours', 'parcours', [], 'contenus', ['parcours'], 'parcours'],
+        ['Orchestres du monde', 'orchestres', [], 'contenus', ['orchestres'], 'orchestres'],
+        ['Carte interactive', 'carte', [], 'contenus', ['carte'], 'carte'],
+        ['Annuaire', 'annuaire', [], 'annuaire', ['annuaire', 'fiche'], 'annuaire'],
+    ]],
     'site' => ['libelle' => 'Site internet', 'icone' => 'site', 'entrees' => [
         ['Textes du site', 'blocs', [], 'contenus', ['blocs', 'bloc', 'textes'], 'textes'],
         ['Blocs visuels', 'visuels', [], 'contenus', ['visuels'], 'visuels'],
         ['@' => 'Données'],
-        ['Concerts', 'agenda', [], 'agenda', ['agenda', 'concert', 'imports', 'import'], 'concerts'],
         ['Presse', 'presse', [], 'contenus', ['presse', 'article'], 'presse'],
-        ['Discographie', 'disques', [], 'contenus', ['disques', 'disque'], 'disques'],
         ['Distinctions', 'distinctions', [], 'contenus', ['distinctions'], 'distinctions'],
         ['Playlist', 'musiques', [], 'contenus', ['musiques'], 'playlist'],
         ['Téléchargements', 'contenu', ['type' => 'telechargements'], 'contenus', ['contenu:telechargements'], 'telechargements'],
@@ -37,21 +59,6 @@ const NAVIGATION = [
         ['Apparence', 'apparence', [], 'reglages', ['apparence'], 'apparence'],
         ['Aperçus et validations', 'apercus', [], 'site.voir', ['apercus', 'apercu'], 'oeil'],
         ['Publication', 'site', [], 'site.voir', ['site'], 'publier'],
-    ]],
-    'carriere' => ['libelle' => 'Carrière', 'icone' => 'carriere', 'entrees' => [
-        ['Parcours', 'parcours', [], 'contenus', ['parcours'], 'parcours'],
-        ['Orchestres du monde', 'orchestres', [], 'contenus', ['orchestres'], 'orchestres'],
-        ['Carte interactive', 'carte', [], 'contenus', ['carte'], 'carte'],
-        ['Annuaire', 'annuaire', [], 'annuaire', ['annuaire', 'fiche'], 'annuaire'],
-    ]],
-    'communication' => ['libelle' => 'Pilotage de la communication', 'court' => 'Communication', 'icone' => 'communication', 'entrees' => [
-        ['Tableau de bord éditorial', 'editorial', [], 'communication', ['editorial'], 'editorial'],
-        ['Social Media', 'social', [], 'communication', ['social', 'communication:social'], 'social'],
-        ['Newsletter', 'newsletter', [], 'communication', ['newsletter', 'communication:lettre'], 'newsletter'],
-        ['Résultats des publications', 'resultats', [], 'communication', ['resultats'], 'mesures'],
-        ['Veille', 'veille', [], 'communication', ['veille'], 'veille'],
-        ['Courrier', 'courrier', [], 'communication', ['courrier'], 'courrier'],
-        ['Images des concerts', 'depots', [], 'communication', ['depots', 'depot'], 'depot'],
     ]],
     'medias' => ['libelle' => 'Médiathèque', 'icone' => 'medias', 'entree' => ['Médiathèque', 'medias', [], 'medias', ['medias', 'media'], 'medias']],
     'administration' => ['libelle' => 'Administration', 'icone' => 'administration', 'entrees' => [
@@ -68,6 +75,7 @@ function navigation_repere(string $page): string
 {
     if ($page === 'contenu') return 'contenu:' . ($_GET['type'] ?? '');
     if ($page === 'communication') return 'communication:' . ($GLOBALS['communication_famille'] ?? 'social');
+    if ($page === 'concert') return ($GLOBALS['concert_type'] ?? '') === 'disque' ? 'concert:disque' : 'concert';        // la sortie d'un album se lit sous « Albums »
     return $page;
 }
 
@@ -185,7 +193,7 @@ function recherche(string $q, int $par_groupe = 6): array
         foreach (bd_lignes('SELECT id, titre, annee FROM disques WHERE titre LIKE ? OR descriptif_en LIKE ? ORDER BY ordre' . $limite, [$comme, $comme]) as $d) {
             $l[] = [preg_replace('/\*/', '', (string) $d['titre']), (string) $d['annee'], url('disque', ['id' => $d['id']]), 'disques'];
         }
-        if ($l) $groupes[] = ['Discographie', $l];
+        if ($l) $groupes[] = ['Albums', $l];
     }
     if (peut('annuaire')) {
         $l = [];

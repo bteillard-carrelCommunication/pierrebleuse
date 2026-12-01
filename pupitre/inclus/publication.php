@@ -8,7 +8,7 @@
  * stockage/publications/<date>/. L'écriture est atomique : fichier temporaire, puis renommage ;
  * en cas d'erreur, tout est remis en place.
  *
- * La mise en ligne (envoi vers le serveur, git) reste manuelle.
+ * Sur le poste de travail, la mise en ligne (envoi vers le serveur, git) reste manuelle ; sur le serveur, publier met le site à jour (publication_suite()).
  */
 
 defined('PUPITRE') or exit;
@@ -58,6 +58,18 @@ function fichiers_equivalents(string $chemin, ?string $avant, string $apres): bo
     $a = $lire($avant);
     $b = $lire($apres);
     return $a !== null && $a === $b;
+}
+
+/**
+ * Ce qu'il reste à faire après une publication, selon l'endroit où Pupitre tourne. Sur le poste de travail
+ * (APP_ENV=dev), les fichiers écrits restent à envoyer au serveur ; sur le serveur, ils sont dans le dossier
+ * que le serveur web sert : le site est à jour dès que « Publier » a fini.
+ */
+function publication_suite(): string
+{
+    if (en_dev()) return 'La mise en ligne (envoi vers le serveur) reste à faire à la main.';
+    $s = site_adresse();
+    return 'Les fichiers sont écrits dans le dossier servi par ce serveur : le site est à jour' . ($s !== '' ? ' sur ' . $s : '') . ' (rechargez la page du site, Maj + rechargement si le navigateur garde l\'ancienne version).';
 }
 
 /** Médias employés par le site dont le fichier n'y est pas encore : [source => chemin dans le site]. */

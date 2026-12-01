@@ -1,6 +1,19 @@
 # Pupitre : installer la base
 
-## Voie normale : restaurer une sauvegarde
+## Installer un SERVEUR : le script d'installation (voie recommandée)
+
+```sh
+php pupitre/sql/installer-serveur.php [fichier.sql]     # écrit le script (par défaut dans stockage/sauvegardes/)
+php pupitre/sql/installer-serveur.php --voir            # dit ce qu'il écrirait, table par table
+```
+
+C'est le script que le paquet de déploiement embarque (`outils/paquet/fabriquer-paquet.py`, dossier `BASE/`). À la différence
+d'une sauvegarde, il ne porte **aucun mot de passe** (le compte pilote choisit le sien par « Recevoir un lien par mail »), aucun lien
+de connexion, aucune tentative de connexion, ni ce qui tient à un poste ou à des personnes (tâches, aperçus et validations, zones de
+dépôt, courrier, inscrits à la lettre), ni les réglages « dernier passage » d'un poste. Il supprime puis recrée chacune de ses
+tables : **à jouer une seule fois, sur une base vide**, avec phpMyAdmin (MySQL 8) ou `php pupitre/sql/restaurer.php <fichier> --oui`.
+
+## Autre voie : restaurer une sauvegarde complète
 
 Depuis l'intervention du 27/11/2026, la base se construit par des migrations numérotées
 (`sql/migrations/`), qui posent aussi des données sans lesquelles Pupitre ne fonctionne pas : les

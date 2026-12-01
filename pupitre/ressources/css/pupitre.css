@@ -47,6 +47,15 @@
 @font-face { font-family: "Manrope"; font-style: normal; font-weight: 600; font-display: swap; src: url("../polices/manrope-latin-ext-600-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: "Manrope"; font-style: normal; font-weight: 700; font-display: swap; src: url("../polices/manrope-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Manrope"; font-style: normal; font-weight: 700; font-display: swap; src: url("../polices/manrope-latin-ext-700-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+/* Les polices du site de l'artiste (Inria Serif, Inter) : elles ne servent qu'au gabarit de visuel, et ne se chargent que lorsqu'il s'ouvre. */
+@font-face { font-family: "Inria Serif"; font-style: italic; font-weight: 300; font-display: swap; src: url("../polices/inriaserif-latin-ext-300-italic.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Inria Serif"; font-style: italic; font-weight: 300; font-display: swap; src: url("../polices/inriaserif-latin-300-italic.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Inria Serif"; font-style: italic; font-weight: 400; font-display: swap; src: url("../polices/inriaserif-latin-ext-400-italic.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Inria Serif"; font-style: italic; font-weight: 400; font-display: swap; src: url("../polices/inriaserif-latin-400-italic.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Inria Serif"; font-style: normal; font-weight: 400; font-display: swap; src: url("../polices/inriaserif-latin-ext-400-normal.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Inria Serif"; font-style: normal; font-weight: 400; font-display: swap; src: url("../polices/inriaserif-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400 600; font-display: swap; src: url("../polices/inter-latin-ext-variable.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400 600; font-display: swap; src: url("../polices/inter-latin-variable.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
 /* ---------- 2. Jetons ---------- */
 :root {
@@ -195,6 +204,8 @@ abbr[title] { text-decoration: none; }
 .menu__sous > li:first-child.menu__titre { margin-top: 0.2rem; }
 .menu__pastille { margin-left: auto; min-width: 1.25rem; padding: 0 0.35rem; border-radius: var(--r-rond); background: var(--primaire); color: var(--sur-primaire); font: 700 0.6875rem/1.25rem var(--police); text-align: center; }
 .lateral__pied { padding: 0.8rem 1.5rem 1rem; border-top: 1px solid var(--sombre-trait); font-size: var(--t-xs); color: var(--sur-sombre-doux); }
+.lateral__pied a { color: var(--sur-sombre); text-decoration: underline; text-underline-offset: 0.2em; }
+.lateral__pied a:hover, .lateral__pied a[aria-current] { color: var(--pp-mandarine); }
 
 .principal { min-width: 0; margin-left: calc(var(--menu-largeur) + var(--marge)); padding-right: var(--marge); transition: margin-left var(--transition); }
 .sans-menu .principal, .vue-artiste .principal { margin-left: 0; padding: 0 var(--marge); }
@@ -366,9 +377,12 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 1.15rem; height
    d'après ses colonnes (44rem pour quatre ou cinq, « tableau--large » à partir de six). */
 .defile > .tableau, .tableau-defile > .tableau { min-width: 44rem; }
 .defile > .tableau--large, .tableau-defile > .tableau--large { min-width: 62rem; }
+/* l'annuaire : la colonne du nom garde sa place, même pour un nom long et bilingue (« Orchestre symphonique d'Odense · Odense Symphony Orchestra ») */
+.tableau--noms tbody th[scope="row"] { min-width: 14rem; }
 .tableau--large .tableau__actions .en-ligne { flex-wrap: nowrap; }
 /* une cellule qui porte plusieurs étiquettes garde la place d'en poser deux de front */
 .tableau__etats { min-width: 11rem; }
+.tableau__issue { min-width: 15rem; }          /* une issue et son message technique (« erreur HTTP 401 authentication_error ») */
 .tableau__etats .puce { margin: 0.1rem 0; }
 
 /* Le tableau qui s'empile : les listes du quotidien (agenda, tableau de bord éditorial, publications et lettres) ne
@@ -861,6 +875,58 @@ audio, video.lecteur { width: 100%; max-width: 30rem; }
 .apercu-youtube { position: relative; display: inline-block; line-height: 0; color: #fff; text-decoration: none; }
 .apercu-youtube img { display: block; max-width: 100%; border-radius: var(--r-md); }
 .apercu-youtube span { position: absolute; left: 0.6rem; bottom: 0.6rem; padding: 0.3rem 0.6rem; line-height: 1.2; font-size: var(--t-sm); background: rgba(0, 0, 0, 0.75); border-radius: 6px; }
+/* les modèles de publication : une vignette par modèle, avec son image de fond ; l'aperçu de son visuel ; les modèles de lettre */
+.modeles { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1.2rem; margin-top: 1rem; }
+.modele { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.8rem; background: var(--surface); border: 1px solid var(--trait); border-radius: var(--r-lg); color: var(--texte); text-decoration: none; }
+.modele:hover { border-color: var(--texte); }
+.modele--inactif { opacity: 0.6; }
+.modele__image { display: grid; place-items: center; aspect-ratio: 4 / 5; border-radius: var(--r-md); background: var(--sombre-fond) center / cover no-repeat; }
+.modele__vide { padding: 1rem; text-align: center; font-size: var(--t-sm); color: var(--sur-sombre-doux); }
+.modele__nom { font: 600 var(--t-base)/1.25 var(--police-titre); }
+.modele-apercu { display: block; width: 100%; height: auto; border-radius: var(--r-md); border: 1px solid var(--trait); background: var(--sombre-fond); }
+.lettre-apercu { display: block; width: 100%; height: 38rem; border: 1px solid var(--trait); border-radius: var(--r-md); background: #fff; }
+textarea.code { font: 400 0.8rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow: auto; tab-size: 2; }
+/* une publication prévue sur plusieurs réseaux : les onglets de ses réseaux, sous le titre */
+.lot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin: -0.4rem 0 1.4rem; }
+.lot__titre { font: 600 var(--t-sm)/1.2 var(--police-titre, var(--police)); color: var(--texte-doux); }
+.lot__reseaux { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.lot__reseau { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.8rem 0.4rem 0.5rem; border: 1px solid var(--trait-fort); border-radius: 999px; background: var(--surface); color: var(--texte); font-size: var(--t-sm); font-weight: 500; text-decoration: none; }
+.lot__reseau:hover { border-color: var(--texte); }
+.lot__reseau[aria-current] { border-color: var(--sombre-fond); box-shadow: inset 0 0 0 1px var(--sombre-fond); }
+.lot__ajout { display: inline-flex; align-items: center; gap: 0.5rem; margin-left: auto; font-size: var(--t-sm); }
+.lot__ajout label { color: var(--texte-doux); white-space: nowrap; }
+.lot__ajout select { width: auto; min-width: 8rem; padding-top: 0.35rem; padding-bottom: 0.35rem; }
+.aussi-sur { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.5rem; font-weight: 400; }
+.aussi-sur a { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5rem; min-height: 1.5rem; }     /* cible d'au moins 24 px, même si la pastille est plus petite */
+/* le contrôle de la parution d'une publication (Metricool), au-dessus de ses dates */
+.controle { margin: 0 0 1.2rem; padding: 0.85rem 1rem; border: 1px solid var(--trait); border-radius: var(--r-md); background: var(--surface-douce); }
+.controle__ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; margin: 0 0 0.25rem; }
+.controle .aide { margin: 0.2rem 0 0; }
+.controle .actions { margin: 0.6rem 0 0; }
+.aussi-sur .canal__bulle { width: 1.35rem; height: 1.35rem; }
+.reseaux-choix { gap: 0.4rem 1.4rem; }
+.reseaux-choix label { display: inline-flex; align-items: center; gap: 0.5rem; }
+@media (max-width: 700px) { .lot__ajout { margin-left: 0; flex-wrap: wrap; } }
+/* le gabarit de visuel : ses réglages, puis l'aperçu de chaque format, à l'échelle */
+.gabarit { margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--trait-fort); }
+.gabarit > summary { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; font-weight: 600; font-size: var(--t-sm); color: var(--texte); }
+.gabarit > summary .icone { width: 1.1rem; height: 1.1rem; }
+.gabarit__corps { margin-top: 0.9rem; }
+.gabarit__apercus { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0.8rem; align-items: end; margin: 0.4rem 0 1rem; }
+.gabarit__apercu { margin: 0; }
+.gabarit__apercu canvas { display: block; width: 100%; height: auto; border-radius: var(--r-sm, 6px); border: 1px solid var(--trait); }
+.gabarit__apercu figcaption { margin-top: 0.3rem; font-size: var(--t-xs); color: var(--texte-doux); text-align: center; }
+/* la carte « Infos trouvées par l'IA » : une information par ligne, cochée par défaut, avec la page où elle a été lue */
+.infos-ia { margin: 0 0 0.8rem; }
+.infos-ia li { padding: 0.55rem 0; }
+.infos-ia__ligne { display: flex; gap: 0.7rem; align-items: flex-start; font-weight: 400; margin: 0 0 0.15rem; }
+.infos-ia__ligne input { flex: none; margin-top: 0.25rem; }
+.infos-ia__valeur { color: var(--texte); overflow-wrap: anywhere; }
+.proposition-ia { margin-bottom: 1.2rem; }
+.proposition-ia p { margin: 0 0 0.5rem; }
+.proposition-ia__ligne { display: flex; gap: 0.6rem; align-items: baseline; margin: 0 0 0.45rem; font-weight: 400; }
+.proposition-ia__ligne input { flex: none; }
+.proposition-ia .actions { margin: 0.7rem 0 0; }
 .visuel-ligne { padding: 0.9rem 0; border-top: 1px solid var(--trait); }
 .visuel-ligne:first-of-type { border-top: 0; padding-top: 0; }
 .visuel-ajout { margin-top: 0.9rem; padding-top: 1rem; border-top: 1px dashed var(--trait-fort); }
@@ -1157,4 +1223,149 @@ audio, video.lecteur { width: 100%; max-width: 30rem; }
   .porte__carte, .carte { border: 0; max-width: none; padding: 0; }
   .principal { margin: 0; padding: 0; }
   body { background: #fff; }
+}
+
+/* ==========================================================================
+   Mode d'emploi (pages/aide/aide.php)
+   Fichier d'attente : à fusionner dans pupitre.css. Toutes les règles partent d'une classe
+   « .aide-… » ; aucun composant existant n'est retouché. Couleurs par les rôles de la charte.
+   ========================================================================== */
+
+/* ---------- Couverture : à l'impression seulement ---------- */
+.aide-couverture { display: none; }
+
+/* ---------- Mise en page : le sommaire à gauche, le texte à droite ---------- */
+.aide-page { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); gap: 2rem; align-items: start; }
+.aide-corps { min-width: 0; max-width: 56rem; }
+
+.aide-sommaire { position: sticky; top: calc(var(--tete-hauteur) + 1rem); max-height: calc(100vh - var(--tete-hauteur) - 2rem); overflow-y: auto;
+  padding: 1.1rem 1.2rem 1.2rem; background: var(--surface); border: 1px solid var(--trait); border-radius: var(--r-lg); font-size: var(--t-sm); line-height: 1.4; }
+.aide-sommaire__titre { margin: 0 0 0.7rem; font: 600 var(--t-xs)/1.4 var(--police); letter-spacing: var(--approche-libelle); text-transform: uppercase; color: var(--texte-doux); }
+.aide-sommaire__liste, .aide-sommaire__sous { list-style: none; margin: 0; padding: 0; }
+.aide-sommaire__liste { counter-reset: aide-chapitre; display: grid; gap: 0.1rem; }
+.aide-sommaire__liste > li { counter-increment: aide-chapitre; }
+.aide-sommaire__liste > li > a { display: flex; gap: 0.55rem; align-items: baseline; padding: 0.4rem 0.5rem; border-radius: var(--r-sm); font-weight: 600; color: var(--texte); text-decoration: none; }
+.aide-sommaire__liste > li > a::before { content: counter(aide-chapitre); flex: none; min-width: 1.1rem; font: 600 var(--t-xs)/1 var(--police-titre); color: var(--accent); }
+.aide-sommaire__sous { margin: 0 0 0.35rem 1.65rem; padding-left: 0.75rem; border-left: 1px solid var(--trait); }
+.aide-sommaire__sous a { display: block; padding: 0.3rem 0.4rem; border-radius: var(--r-sm); color: var(--texte-doux); text-decoration: none; }
+.aide-sommaire a:hover { background: var(--primaire-doux); color: var(--primaire-encre); }
+
+/* ---------- Chapitres ---------- */
+.aide-section { margin: 0 0 3rem; scroll-margin-top: calc(var(--tete-hauteur) + 1rem); }
+.aide-section > h2 { display: flex; align-items: center; gap: 0.75rem; margin: 0 0 0.9rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--trait); font-size: var(--t-xl); line-height: 1.15; }
+.aide-numero { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 2.1rem; height: 2.1rem; padding: 0 0.55rem;
+  border-radius: var(--r-rond); background: var(--primaire); color: var(--sur-primaire); font: 600 var(--t-base)/1 var(--police-titre); letter-spacing: 0; }
+.aide-chapo { max-width: 48rem; margin: 0 0 1.25rem; font-size: var(--t-md); color: var(--texte-doux); }
+.aide-corps p:not([class]) { margin: 0 0 0.8rem; }
+.aide-corps h3 { scroll-margin-top: calc(var(--tete-hauteur) + 1rem); }
+.aide-corps h4 { margin: 1.1rem 0 0.4rem; font: 600 var(--t-md)/1.3 var(--police-titre); letter-spacing: var(--approche-titre); }
+.aide-sous-titre { margin: 1.75rem 0 0.8rem; font-size: var(--t-lg); line-height: 1.25; }
+.aide-retour { margin: 1rem 0 0; font-size: var(--t-sm); }
+
+/* ---------- Listes ---------- */
+.aide-liste { margin: 0 0 0.9rem; padding-left: 1.25rem; list-style: disc; }
+.aide-liste > li { margin: 0.3rem 0; padding-left: 0.15rem; }
+.aide-liste > li::marker { color: var(--accent); }
+
+/* Les étapes d'un geste : numérotées, une action par étape */
+.aide-etapes { counter-reset: aide-etape; list-style: none; display: grid; gap: 0.75rem; margin: 0.5rem 0 1rem; padding: 0; }
+.aide-etapes > li { counter-increment: aide-etape; position: relative; min-height: 1.9rem; padding-left: 2.7rem; }
+.aide-etapes > li::before { content: counter(aide-etape); position: absolute; left: 0; top: -0.15rem; display: flex; align-items: center; justify-content: center;
+  width: 1.9rem; height: 1.9rem; border-radius: var(--r-rond); background: var(--primaire-doux); color: var(--primaire-encre); font: 600 var(--t-sm)/1 var(--police-titre); }
+
+/* ---------- Les trois principes ---------- */
+.aide-principes { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin: 0 0 1.25rem; }
+.aide-principe { padding: 1.25rem 1.3rem 1.1rem; border-radius: var(--r-lg); background: var(--sombre-fond); color: var(--sur-sombre); }
+.aide-principe h3 { margin: 0.8rem 0 0.4rem; color: var(--sur-sombre); font-size: var(--t-lg); line-height: 1.2; }
+.aide-principes .aide-principe p { margin: 0; font-size: var(--t-sm); line-height: 1.5; color: var(--sur-sombre-doux); }
+.aide-principe__picto { display: inline-flex; color: var(--primaire); }
+.aide-principe__picto svg { width: 1.6rem; height: 1.6rem; }
+
+/* ---------- Les parties du menu ---------- */
+.aide-partie__tete { display: flex; align-items: center; gap: 0.75rem; margin: 0 0 0.5rem; }
+.aide-partie__tete h3 { margin: 0; font-size: var(--t-lg); line-height: 1.2; }
+.aide-picto { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: var(--r-md); background: var(--primaire-doux); color: var(--primaire-encre); }
+.aide-picto svg { width: 1.25rem; height: 1.25rem; }
+.aide-ecrans { display: grid; margin: 0.6rem 0 0; }
+.aide-ecrans > div { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 0.2rem 1.1rem; padding: 0.65rem 0; border-top: 1px solid var(--trait); overflow-wrap: anywhere; }
+.aide-ecrans dt { font-weight: 600; color: var(--texte); }
+.aide-ecrans dd { margin: 0; }
+.aide-ecrans__rubrique { margin: 0; padding: 0.9rem 0 0.1rem; border-top: 1px solid var(--trait); font: 600 var(--t-xs)/1.4 var(--police); letter-spacing: var(--approche-libelle); text-transform: uppercase; color: var(--texte-doux); }
+.aide-ecrans--suite { margin-top: 0; }
+.aide-ecrans--suite > div:first-child { border-top: 0; }
+
+/* ---------- Remarques, exemples, réglages en vigueur ---------- */
+.aide-note { margin: 0.9rem 0 1rem; padding: 0.75rem 1rem; border-left: 3px solid var(--primaire); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--surface-douce); font-size: var(--t-sm); line-height: 1.5; }
+.aide-exemple { margin: 0.9rem 0 1rem; padding: 0.95rem 1.1rem; border: 1px solid var(--trait); border-radius: var(--r-md); background: var(--primaire-tres-doux); }
+.aide-exemple__titre, .aide-vigueur__titre { margin: 0 0 0.4rem; font: 600 var(--t-xs)/1.4 var(--police); letter-spacing: var(--approche-libelle); text-transform: uppercase; color: var(--texte-doux); }
+.aide-exemple > p:last-child, .aide-note > p:last-child { margin-bottom: 0; }
+.aide-vigueur { margin: 0 0 1.25rem; padding: 1.1rem 1.25rem; border-radius: var(--r-lg); background: var(--primaire-doux); color: var(--primaire-encre); }
+.aide-vigueur__liste { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.6rem 1.5rem; margin: 0; }
+.aide-vigueur__liste dt { font-size: var(--t-sm); }
+.aide-vigueur__liste dd { margin: 0; font-weight: 600; }
+
+/* ---------- Tableaux ---------- */
+.aide-tableau td, .aide-tableau tbody th { font-size: var(--t-sm); line-height: 1.5; }
+.aide-tableau.tableau--large th[scope="row"] { min-width: 14rem; }          /* les tableaux à quatre colonnes : leur première colonne porte un nom et sa précision, elle ne se laisse pas écraser */
+.aide-tableau tbody th { font-weight: 600; }
+.aide-oui { font-weight: 600; color: var(--ok-encre); }
+.aide-non { color: var(--texte-doux); }
+
+/* ---------- Lexique ---------- */
+.aide-lexique { margin: 0; columns: 2 20rem; column-gap: 2.5rem; }
+.aide-lexique > div { break-inside: avoid; padding: 0.6rem 0; border-top: 1px solid var(--trait); }
+.aide-lexique dt { font-weight: 600; }
+.aide-lexique dd { margin: 0.15rem 0 0; font-size: var(--t-sm); line-height: 1.5; color: var(--texte-doux); }
+
+/* ---------- Écrans étroits ---------- */
+@media (max-width: 1180px) {
+  .aide-page { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .aide-sommaire { position: static; max-height: none; overflow: visible; }
+  .aide-sommaire__liste { display: block; columns: 2 15rem; column-gap: 1.5rem; }
+  .aide-sommaire__liste > li { break-inside: avoid; }
+}
+@media (max-width: 640px) {
+  .aide-section > h2 { font-size: 1.45rem; }
+  .aide-ecrans > div { grid-template-columns: minmax(0, 1fr); }
+  .aide-etapes > li { padding-left: 2.4rem; }
+}
+
+/* ---------- Impression : une couverture, le sommaire, puis les chapitres ---------- */
+@page aide-couverture { size: A4; margin: 0; }
+@page aide-corps { size: A4; margin: 18mm 16mm 20mm; }
+@media print {
+  .aide-entete, .aide-retour { display: none !important; }
+
+  .aide-couverture { display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; page: aide-couverture;
+    min-height: 100vh; margin-top: -0.5rem; padding: 28mm 24mm 22mm; background: var(--pp-lin); color: var(--pp-marine);
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; break-after: page; page-break-after: always; }
+  .aide-couverture__logo { display: block; height: 15mm; width: auto; }
+  .aide-couverture__sur { margin: 0 0 4mm; font: 600 10pt/1.3 var(--police); letter-spacing: var(--approche-libelle); text-transform: uppercase; color: var(--pp-ardoise); }
+  .aide-couverture__titre { margin: 0; font: 600 46pt/1 var(--police-titre); letter-spacing: var(--approche-titre); }
+  .aide-couverture__filet { display: block; width: 24mm; height: 2.2mm; margin: 8mm 0; border-radius: 2mm; background: var(--pp-mandarine); }
+  .aide-couverture__artiste { margin: 0; font: 500 18pt/1.25 var(--police-titre); }
+  .aide-couverture__resume { max-width: 120mm; margin: 6mm 0 0; font: 400 11pt/1.5 var(--police); color: var(--pp-ardoise); }
+  .aide-couverture__pied { margin: 0; font: 500 10pt/1.4 var(--police); color: var(--pp-ardoise); }
+
+  .aide-page { display: block; page: aide-corps; font-size: 10.5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .aide-corps { max-width: none; }
+  .aide-sommaire { position: static; max-height: none; overflow: visible; padding: 0; border: 0; border-radius: 0; font-size: 10.5pt; break-after: page; page-break-after: always; }
+  .aide-sommaire__titre { margin-bottom: 5mm; font: 600 20pt/1.1 var(--police-titre); letter-spacing: var(--approche-titre); text-transform: none; color: var(--pp-marine); }
+  .aide-sommaire__liste { display: block; columns: 2; column-gap: 12mm; }
+  .aide-sommaire__liste > li { break-inside: avoid; }
+  .aide-page a { color: inherit; text-decoration: none; }
+
+  .aide-section { margin-bottom: 9mm; }
+  .aide-section + .aide-section { break-before: page; page-break-before: always; }          /* chaque chapitre ouvre une page */
+  .aide-section > h2 { font-size: 18pt; break-after: avoid; page-break-after: avoid; }
+  .aide-corps h3, .aide-corps h4, .aide-sous-titre, .aide-partie__tete, .aide-chapo, .aide-ecrans__rubrique { break-after: avoid; page-break-after: avoid; }
+  .aide-page .aide-carte { margin-bottom: 5mm; padding: 4mm 5mm; border: 1px solid var(--pp-trait); border-radius: 3mm; }
+  /* une carte peut courir sur deux pages (un pas-à-pas est souvent plus long qu'une page) ; ce qui est court ne se coupe pas */
+  .aide-principe, .aide-note, .aide-exemple, .aide-vigueur, .aide-etapes > li, .aide-liste > li, .aide-ecrans > div, .aide-lexique > div, .aide-tableau tr { break-inside: avoid; page-break-inside: avoid; }
+  .aide-page .aide-defile { overflow: visible; }
+  .aide-page .aide-defile > .aide-tableau { min-width: 0; }
+  .aide-tableau td, .aide-tableau th { padding: 2mm 2.5mm; font-size: 9pt; }
+  .aide-principes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4mm; }
+  .aide-principe { padding: 4mm 4.5mm; border-radius: 3mm; }
+  .aide-lexique { columns: 2; column-gap: 10mm; }
 }

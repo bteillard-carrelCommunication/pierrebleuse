@@ -1,5 +1,8 @@
 <?php
-/** Concerts : la collection, date par date, la saison par mois ; filtres par statut, maison et période. */
+/**
+ * Concerts : la collection, date par date, la saison par mois ; filtres par statut, maison et période.
+ * Les sorties d'album, qui sont des dates de l'agenda de l'agence, n'y figurent pas : elles se lisent sous « Albums ».
+ */
 
 defined('PUPITRE') or exit;
 
@@ -20,7 +23,8 @@ elseif ($periode === 'dates') {
     if (date_valide(recu('du'))) $filtres['du'] = recu('du');
     if (date_valide(recu('au'))) $filtres['au'] = recu('au');
 }
-$reps = agenda_representations($filtres);
+$reps = agenda_representations($filtres + ['type_sauf' => 'disque']);
+$sorties = (int) bd_valeur("SELECT COUNT(*) FROM representations r JOIN concerts c ON c.id = r.concert_id WHERE c.type = 'disque'");
 $maisons = [];
 foreach (bd_lignes('SELECT * FROM maisons ORDER BY ordre, id') as $m) $maisons[(int) $m['id']] = $m['nom_en'];
 $par_mois = [];
@@ -35,6 +39,8 @@ $decompte = array_count_values(array_column($reps, 'statut'));
     <a class="bouton bouton--plein" href="<?= e(url('concert', ['id' => 'nouveau'])) ?>"><?= icone('plus') ?>Nouveau concert</a>
   </div>
 </div>
+
+<?php if ($sorties): ?><p class="aide">Les sorties d'album ne sont pas des concerts : elles se lisent, avec chaque album, sous <a href="<?= e(url('disques')) ?>">« Albums »</a>.</p><?php endif; ?>
 
 <form method="get" class="filtres">
   <input type="hidden" name="page" value="agenda">

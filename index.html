@@ -10,13 +10,11 @@
   <meta name="robots" content="noindex">
   <link rel="icon" href="data:,">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inria+Serif:ital,wght@0,300;0,400;0,700;1,300;1,400&family=Inter:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/polices.css?v=20261128b">
 
-  <link rel="stylesheet" href="css/etourneaux.css?v=20261128a">
-  <link rel="stylesheet" href="css/site.css?v=20261128a">
-  <link rel="stylesheet" href="css/reglages.css?v=20261128a">
+  <link rel="stylesheet" href="css/etourneaux.css?v=20261128b">
+  <link rel="stylesheet" href="css/site.css?v=20261128b">
+  <link rel="stylesheet" href="css/reglages.css?v=20261128b">
 
   <script>
     document.documentElement.classList.add('js');
@@ -28,10 +26,10 @@
   </script>
   <!-- Réglages du site (data/site.js : langues, blocs visibles ; la couleur de fond est dans css/reglages.css), libellés de l'interface (data/libelles.js)
        et textes éditables (data/textes.js), puis langue et dictionnaire : avant tout le reste (pose <html lang>, prépare le menu) -->
-  <script src="data/site.js?v=20261128a"></script>
-  <script src="data/libelles.js?v=20261128a"></script>
-  <script src="data/textes.js?v=20261128a"></script>
-  <script src="js/contenu.js?v=20261128a"></script>
+  <script src="data/site.js?v=20261128b"></script>
+  <script src="data/libelles.js?v=20261128b"></script>
+  <script src="data/textes.js?v=20261128b"></script>
+  <script src="js/contenu.js?v=20261128b"></script>
 </head>
 <body>
 
@@ -90,6 +88,12 @@
     <!-- HERO · nuée au premier plan. La citation et le lecteur, en bas à droite, sur leur halo sombre
          (pas sur téléphone : seule la barre du haut y porte le lecteur). -->
     <section class="ouverture nuee-premier-plan" id="ouverture" data-ouverture aria-labelledby="titre-page">
+      <!-- Sans nuée (WebGL2 absent ou refusé, mode allégé) : une boucle du vol, rendue une fois par le moteur
+           (outils/nuee-boucle.py), tient sa place dans l'ouverture ; muette, en boucle, l'affiche seule en
+           mouvement réduit. Montrée par js/main.js (html.sans-nuee), jamais chargée autrement. -->
+      <video class="ouverture__nuee" data-nuee-video muted loop playsinline preload="none" poster="assets/media/nuee-affiche.jpg" aria-hidden="true" tabindex="-1" disablepictureinpicture hidden>
+        <source src="assets/media/nuee-boucle.mp4" type="video/mp4">
+      </video>
       <h1 class="sr-only" id="titre-page" data-t="meta.titre">Pierre Bleuse, conductor</h1>
       <div class="ouverture__texte dessus" data-revele>
         <div class="ouverture__bloc">
@@ -113,6 +117,8 @@
     <!-- Bouton Scroll : la petite flèche et, dessous, le mot « Scroll ». Il reste à l'écran pendant
          la descente et mène chaque fois à la section suivante (js/main.js tient son adresse à jour et
          saute les blocs masqués) ; il s'efface sur la dernière. Sans JavaScript : il mène à l'édito. -->
+    <!-- Invitation à la musique : visible tant que la lecture automatique attend un geste du visiteur (js/main.js) -->
+    <p class="invite" data-invite data-t="lecteur.invite" hidden>This site has music: click anywhere to hear it</p>
     <a class="hint" href="#bio" data-hint aria-label="Scroll down" data-t-attr="aria-label:ouverture.defiler">
       <span class="hint__rond"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5l5.5 5.5 5.5-5.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       <span class="hint__mot" aria-hidden="true" data-t="ouverture.scroll">Scroll</span>
@@ -187,7 +193,7 @@
          on quitte la section elle s'arrête, et la musique reprend si elle jouait (js/main.js). -->
     <section class="visuel nuee-arriere-plan fond-100" id="visuel-2" data-section data-visuel="visuel-2">
       <!-- VISUEL-2-STATIQUE:DEBUT (repli sans JavaScript, généré par Pupitre, ne pas modifier à la main) -->
-      <video class="visuel__media" src="assets/media/captation.mp4" poster="assets/media/captation-affiche.jpg" muted loop playsinline preload="none" disablepictureinpicture aria-label="Pierre Bleuse in concert, excerpts from a filmed performance"></video>
+      <video class="visuel__media" src="assets/pupitre/20261128-4558880d-itwcroisee-makelableuse-web.mp4" poster="assets/pupitre/20261128-0657f041-itwcroisee-makelableuse-couverture.png" muted loop playsinline preload="none" disablepictureinpicture aria-label="Pierre Bleuse in concert, excerpts from a filmed performance"></video>
       <!-- VISUEL-2-STATIQUE:FIN -->
     </section>
 
@@ -359,13 +365,18 @@
             <!-- LETTRE-STATIQUE:DEBUT (repli sans JavaScript, généré par Pupitre, ne pas modifier à la main) -->
             <p class="texte" data-t="lettre.texte">The month's concerts and news, once a month.</p>
             <!-- LETTRE-STATIQUE:FIN -->
-            <!-- Inscription inerte : le champ et le bouton sont désactivés, rien n'est envoyé ni conservé.
+            <!-- Inscription à la lettre : l'adresse part à Pupitre (pupitre/inscription.php), qui envoie un e-mail de
+                 confirmation ; l'inscription n'est effective qu'après ce clic (js/sections.js, installerLettre). Le
+                 champ « site_web » est un piège à robots : il reste vide. Sans script, Pupitre répond par une page.
                  Les réseaux : des pictogrammes de la hauteur du bouton (Instagram, Facebook, YouTube, LinkedIn). -->
-            <form class="lettre" action="#" onsubmit="return false" novalidate>
+            <form class="lettre" action="pupitre/inscription.php" method="post" data-lettre>
+              <input type="hidden" name="langue" value="en">
+              <input type="hidden" name="origine" value="site">
+              <div class="lettre__piege" aria-hidden="true"><label for="lettre-site" data-t="lettre.piege">Leave this field empty</label><input type="text" id="lettre-site" name="site_web" tabindex="-1" autocomplete="off"></div>
               <label class="sr-only" for="lettre-mail" data-t="lettre.champ">Email address</label>
-              <input class="champ" id="lettre-mail" type="email" name="email" autocomplete="email" placeholder="Email address" data-t-attr="placeholder:lettre.champ" disabled>
+              <input class="champ" id="lettre-mail" type="email" name="email" autocomplete="email" placeholder="Email address" data-t-attr="placeholder:lettre.champ" required>
               <div class="lettre__rang">
-                <button type="submit" class="bouton" disabled data-t="lettre.bouton">Subscribe</button>
+                <button type="submit" class="bouton" data-t="lettre.bouton">Subscribe</button>
                 <ul class="reseaux" data-reseaux="tous">
                   <!-- RESEAUX-STATIQUE:DEBUT (repli sans JavaScript, généré par Pupitre, ne pas modifier à la main) -->
                   <li data-reseau="instagram"><a href="https://www.instagram.com/pierrebleuse/" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zm0 2a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3H7zm5 3.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zm4.75-3.3a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2z"/></svg></a></li>
@@ -375,7 +386,8 @@
                   <!-- RESEAUX-STATIQUE:FIN -->
                 </ul>
               </div>
-              <p class="lettre__note" data-t="lettre.note">Sign-up opening soon</p>
+              <p class="lettre__note" data-t="lettre.note">A confirmation email will be sent to you. Unsubscribe in one click, from any issue.</p>
+              <p class="lettre__etat" data-lettre-etat role="status" aria-live="polite" hidden></p>
             </form>
           </div>
         </div>
@@ -432,6 +444,7 @@
       <p class="pied__outils js-seulement">
         <button type="button" class="pied__outil" data-pause-animation aria-pressed="false" data-t="pied.pause">Pause the animation</button>
         <button type="button" class="pied__outil" data-ouvrir-reglages aria-expanded="false" aria-controls="reglages" aria-keyshortcuts="P" data-t="pied.reglages">Cloud settings</button>
+        <button type="button" class="pied__outil" data-allege aria-pressed="false" data-t="pied.allege">Lite version</button>
       </p>
     </div>
   </footer>
@@ -443,19 +456,19 @@
   <audio data-audio preload="none"></audio>
 
   <!-- Données, puis rendu synchrone, avant le moteur qui recense les [data-revele] à son chargement -->
-  <script src="data/agenda.js?v=20261128a"></script>
-  <script src="data/playlist.js?v=20261128a"></script>
-  <script src="data/visuels.js?v=20261128a"></script>
-  <script src="data/disques.js?v=20261128a"></script>
-  <script src="data/presse.js?v=20261128a"></script>
-  <script src="data/orchestres.js?v=20261128a"></script>
-  <script src="data/cartes.js?v=20261128a"></script>
-  <script src="data/parcours.js?v=20261128a"></script>
-  <script src="data/telechargements.js?v=20261128a"></script>
-  <script src="data/contacts.js?v=20261128a"></script>
-  <script src="data/reseaux.js?v=20261128a"></script>
-  <script src="js/agenda.js?v=20261128a"></script>
-  <script src="js/sections.js?v=20261128a"></script>
+  <script src="data/agenda.js?v=20261128b"></script>
+  <script src="data/playlist.js?v=20261128b"></script>
+  <script src="data/visuels.js?v=20261128b"></script>
+  <script src="data/disques.js?v=20261128b"></script>
+  <script src="data/presse.js?v=20261128b"></script>
+  <script src="data/orchestres.js?v=20261128b"></script>
+  <script src="data/cartes.js?v=20261128b"></script>
+  <script src="data/parcours.js?v=20261128b"></script>
+  <script src="data/telechargements.js?v=20261128b"></script>
+  <script src="data/contacts.js?v=20261128b"></script>
+  <script src="data/reseaux.js?v=20261128b"></script>
+  <script src="js/agenda.js?v=20261128b"></script>
+  <script src="js/sections.js?v=20261128b"></script>
   <script>
     try { window.SiteContenu.appliquer(document); }
     catch (e) { document.documentElement.classList.remove('i18n-attente'); console.error(e); }
@@ -464,18 +477,18 @@
     try { window.SiteContenu.liensSortants(document); } catch (e) { console.error(e); }
   </script>
 
-  <!-- Bibliothèques : versions figées -->
-  <script src="https://unpkg.com/lenis@1.1.14/dist/lenis.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <!-- Bibliothèques : versions figées, servies par le site (js/lib/) -->
+  <script src="js/lib/lenis-1.1.14.min.js?v=20261128b"></script>
+  <script src="js/lib/gsap-3.12.5.min.js?v=20261128b"></script>
 
   <!-- Moteur de la nuée, animations des blocs visuels (registre et modules) et lecteur de musique -->
-  <script src="js/lumiere.js?v=20261128a"></script>
-  <script src="js/animations.js?v=20261128a"></script>
-  <script src="js/parametres.js?v=20261128a"></script>
-  <script src="js/musique.js?v=20261128a"></script>
-  <script src="js/sync.js?v=20261128a"></script>
-  <script src="js/nuee.js?v=20261128a"></script>
-  <script src="js/reglages.js?v=20261128a"></script>
-  <script src="js/main.js?v=20261128a"></script>
+  <script src="js/lumiere.js?v=20261128b"></script>
+  <script src="js/animations.js?v=20261128b"></script>
+  <script src="js/parametres.js?v=20261128b"></script>
+  <script src="js/musique.js?v=20261128b"></script>
+  <script src="js/sync.js?v=20261128b"></script>
+  <script src="js/nuee.js?v=20261128b"></script>
+  <script src="js/reglages.js?v=20261128b"></script>
+  <script src="js/main.js?v=20261128b"></script>
 </body>
 </html>

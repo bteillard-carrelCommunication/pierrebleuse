@@ -92,6 +92,91 @@ function communication_lire(int $id): ?array
 }
 
 /**
+ * Les actions d'une même publication, prévue sur plusieurs réseaux en une fois (colonne `lot`) : elle-même
+ * comprise, dans l'ordre des réseaux. Une action seule rend la liste d'elle seule.
+ */
+function communication_lot(array $a): array
+{
+    if (empty($a['lot'])) return [$a];
+    $l = bd_lignes('SELECT * FROM communications WHERE lot = ?', [(int) $a['lot']]);
+    $ordre = array_flip(array_keys(CANAUX));
+    usort($l, fn($x, $y) => [$ordre[$x['canal']] ?? 99, (int) $x['id']] <=> [$ordre[$y['canal']] ?? 99, (int) $y['id']]);
+    return count($l) > 1 ? $l : [$a];
+}
+
+/** Les réseaux sur lesquels une publication n'est pas encore prévue : clé => nom. */
+function communication_reseaux_libres(array $a): array
+{
+    $pris = array_column(communication_lot($a), 'canal');
+    return array_diff_key(canaux_de('social'), array_flip($pris));
+}
+
+/**
+ * Prévoit une publication sur plusieurs réseaux en une fois : une action par réseau, reliées entre elles, avec le
+ * même intitulé, le même texte de départ, la même date et les mêmes concerts. Chacune se corrige ensuite à part.
+ * $f : les champs de communication_enregistrer() (sans `canal`). Rend [identifiants, dans l'ordre des réseaux ; erreurs].
+ */
+function communications_creer(array $f, array $canaux): array
+{
+    $canaux = array_values(array_intersect(array_keys(canaux_de('social')), array_filter($canaux, 'is_string')));
+    if (!$canaux) return [[], ['Choisissez au moins un réseau.']];
+    $ids = [];
+    foreach ($canaux as $canal) {
+        [$id, $erreurs] = communication_enregistrer(null, ['canal' => $canal] + $f);
+        if ($erreurs) return [$ids, $erreurs];           // les mêmes pour tous les réseaux : la première action les dit, rien n'est créé
+        $ids[] = (int) $id;
+    }
+    if (count($ids) > 1) {
+        bd_requete('UPDATE communications SET lot = ? WHERE id IN (' . implode(',', $ids) . ')', [$ids[0]]);
+        journaliser('creation', 'communication', $ids[0], 'Publication prévue sur ' . count($ids) . ' réseaux en une fois : ' . implode(', ', array_map(fn($c) => CANAUX[$c][0], $canaux)), null, ['lot' => $ids[0], 'actions' => $ids]);
+    }
+    return [$ids, []];
+}
+
+/**
+ * Ajoute un réseau à une publication : une action de plus, reliée à la première, avec son intitulé, son texte, sa date
+ * prévue, ses concerts et ses visuels. Rend l'identifiant de la nouvelle action, ou null si le réseau y est déjà.
+ */
+function communication_ajouter_reseau(int $id, string $canal): ?int
+{
+    $a = communication_lire($id);
+    if (!$a || canal_famille($a['canal']) !== 'social' || !isset(communication_reseaux_libres($a)[$canal])) return null;
+    $heure = $a['prevue_le'] ? substr($a['prevue_le'], 11, 5) : '';
+    [$nouveau, $erreurs] = communication_enregistrer(null, ['canal' => $canal, 'titre' => $a['titre'], 'texte' => $a['texte'], 'statut' => 'a_preparer', 'notes' => $a['notes'],
+        'date_prevue' => $a['prevue_le'] ? substr($a['prevue_le'], 0, 10) : '', 'heure_prevue' => $heure === '00:00' ? '' : $heure, 'concerts' => $a['concerts'],
+        'modele_id' => $a['modele_id'] ?? null, 'periode' => $a['periode'] ?? null]);
+    if ($erreurs) return null;
+    bd_requete('UPDATE communications SET lot = ? WHERE id IN (?, ?)', [(int) ($a['lot'] ?: $id), $id, (int) $nouveau]);
+    foreach (bd_colonne("SELECT media_id FROM medias_usages WHERE objet = 'communications' AND objet_id = ? AND role = 'visuel' ORDER BY ordre, id", [(string) $id]) as $media) visuel_joindre((int) $nouveau, (int) $media);
+    return (int) $nouveau;
+}
+
+/**
+ * Reporte la date prévue et les concerts d'une action sur les autres réseaux de la même publication. Une action déjà
+ * publiée n'est plus touchée. Rend le nombre d'actions mises à jour.
+ */
+function communication_reporter(int $id): int
+{
+    $a = communication_lire($id);
+    if (!$a) return 0;
+    $n = 0;
+    foreach (communication_lot($a) as $x) {
+        if ((int) $x['id'] === $id || $x['statut'] === 'publiee') continue;
+        $libelle = (CANAUX[$x['canal']][0] ?? '') . ' · ' . communication_libelle($x);
+        if ($a['prevue_le'] && $x['prevue_le'] !== $a['prevue_le']) objet_enregistrer('communications', (int) $x['id'], ['prevue_le' => $a['prevue_le']], 'communication', $libelle . ' : date reportée depuis ' . (CANAUX[$a['canal']][0] ?? 'un autre réseau'));
+        $avant = array_map('intval', bd_colonne('SELECT concert_id FROM communications_concerts WHERE communication_id = ? ORDER BY concert_id', [$x['id']]));
+        if ($avant !== $a['concerts']) {
+            bd_supprimer('communications_concerts', ['communication_id' => $x['id']]);
+            foreach ($a['concerts'] as $c) bd_inserer('communications_concerts', ['communication_id' => $x['id'], 'concert_id' => $c]);
+            journaliser('modification', 'communication', (int) $x['id'], $libelle . ' : concerts associés', ['concerts' => $avant], ['concerts' => $a['concerts']]);
+        }
+        $n++;
+    }
+    if ($n) $GLOBALS['donnees_modifiees'] = true;
+    return $n;
+}
+
+/**
  * Actions, les plus proches d'abord. Filtres : famille (social, lettre), canal, statut, du, au
  * (sur la date qui situe l'action), concert, limite. Chaque ligne porte `concerts` : [id => titre].
  */
@@ -148,6 +233,12 @@ function communication_enregistrer(?int $id, array $f): array
         'lien' => $t('lien', 500),
         'notes' => $t('notes', 5000),
     ];
+    // le modèle dont vient l'action, le mois qu'elle présente, ce qu'on a saisi dans les zones d'une lettre : seulement s'ils sont envoyés (une mise à jour ne les efface pas)
+    if (bd_colonne_existe('communications', 'modele_id')) {
+        foreach (['modele_id', 'modele_lettre_id'] as $k) if (array_key_exists($k, $f)) $d[$k] = ctype_digit((string) $f[$k]) && (int) $f[$k] > 0 ? (int) $f[$k] : null;
+        if (array_key_exists('periode', $f)) $d['periode'] = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $f['periode']) ? (string) $f['periode'] : null;
+        if (array_key_exists('zones', $f)) $d['zones'] = is_array($f['zones']) ? json_encode($f['zones'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : (is_string($f['zones']) && $f['zones'] !== '' ? $f['zones'] : null);
+    }
     $lettre = canal_famille($d['canal']) === 'lettre';
     if ($d['canal'] === '') $erreurs[] = 'Choisissez le canal.';
     if ($d['titre'] === '' && $d['texte'] === '') $erreurs[] = $lettre ? 'Donnez l\'objet de la lettre, ou son texte.' : 'Donnez un intitulé, ou le texte de la publication.';
@@ -187,7 +278,11 @@ function communication_supprimer(int $id): void
     $a = communication_lire($id);
     if (!$a) return;
     bd_supprimer('communications_concerts', ['communication_id' => $id]);
+    // ses visuels ne lui sont plus joints ; les fichiers restent dans la médiathèque
+    bd_requete("DELETE FROM medias_usages WHERE objet = 'communications' AND objet_id = ?", [(string) $id]);
     objet_supprimer('communications', $id, 'communication', (CANAUX[$a['canal']][0] ?? '') . ' · ' . communication_libelle($a));
+    // restée seule sur son dernier réseau, une publication redevient une action comme les autres
+    if (!empty($a['lot']) && (int) bd_valeur('SELECT COUNT(*) FROM communications WHERE lot = ?', [(int) $a['lot']]) === 1) bd_requete('UPDATE communications SET lot = NULL WHERE lot = ?', [(int) $a['lot']]);
     $GLOBALS['donnees_modifiees'] = true;
 }
 

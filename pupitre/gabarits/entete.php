@@ -97,7 +97,7 @@ $icones_message = ['ok' => 'ok', 'alerte' => 'alerte', 'erreur' => 'erreur'];
     <?php endforeach; ?>
     </ul>
   </nav>
-  <p class="lateral__pied">Pupitre <?= e(VERSION_PUPITRE) ?></p>
+  <p class="lateral__pied">Pupitre <?= e(VERSION_PUPITRE) ?><?php if (peut('bord')): ?> · <a href="<?= e(url('aide')) ?>"<?= $page_courante === 'aide' ? ' aria-current="page"' : '' ?>>Mode d'emploi</a><?php endif; ?></p>
 </aside>
 <?php endif; ?>
 <div class="principal">
@@ -168,6 +168,7 @@ $icones_message = ['ok' => 'ok', 'alerte' => 'alerte', 'erreur' => 'erreur'];
         <div class="flottant" id="compte-menu" hidden>
           <?php if (peut('artiste.vue')): ?><a class="flottant__lien" href="<?= e(url('artiste')) ?>"><?= icone('artiste') ?>Vue de l'artiste</a><?php endif; ?>
           <?php if (site_adresse() !== ''): ?><a class="flottant__lien" href="<?= e(site_adresse()) ?>" target="_blank" rel="noopener"><?= icone('externe') ?>Voir le site</a><?php endif; ?>
+          <?php if (peut('bord')): ?><a class="flottant__lien" href="<?= e(url('aide')) ?>"><?= icone('aide') ?>Mode d'emploi</a><?php endif; ?>
           <div class="flottant__trait"></div>
           <form method="post" action="<?= e($base) ?>/deconnexion.php" class="tete__compte"><?= champ_csrf() ?><button type="submit" class="flottant__lien"><?= icone('deconnexion') ?>Se déconnecter</button></form>
         </div>

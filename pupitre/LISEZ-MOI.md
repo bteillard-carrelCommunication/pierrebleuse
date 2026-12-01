@@ -12,7 +12,10 @@ tableau de bord, un centre de notifications et les écrans du pilotage de la com
 L'intervention du 28/11/2026 (version 1.1) a fait de l'anglais la langue de rédaction, donné à
 Pupitre sa charte graphique, et ajouté les aperçus à valider, les zones de dépôt des concerts, les
 résultats des publications (Metricool), la veille et le courrier : la section « Évolutions du
-28/11/2026 » les décrit. Ce document décrit l'état qui en résulte.
+28/11/2026 » les décrit. Celle du 29/11/2026 sépare Concerts et Albums, fait chercher à l'IA les
+infos d'un concert ou d'un album, prépare les publications à partir de modèles (avec leur visuel
+généré), charge les mises en page des lettres et contrôle seule la parution des publications sur
+Metricool. Ce document décrit l'état qui en résulte.
 
 Quatre règles tiennent tout le reste :
 
@@ -74,6 +77,7 @@ Quatre règles tiennent tout le reste :
 | `ANTHROPIC_MODELE` | modèle. Vide : `claude-opus-5-5` |
 | `ANTHROPIC_MODELE_RECHERCHE` | modèle des recherches sur le web (complément de l'annuaire, veille). Vide : le même. Ces recherches lisent beaucoup de pages : un modèle plus léger en réduit le coût |
 | `METRICOOL_JETON`, `METRICOOL_UTILISATEUR` | jeton d'API et identifiant du compte Metricool (Metricool › Paramètres du compte › API). La marque se choisit dans les réglages de Pupitre |
+| `CRON_CLE` | clé de l'adresse `pupitre/cron.php?cle=…`, qui fait un tour des tâches de fond depuis le web (serveur sans cron : service externe d'appel d'adresses, ou lancement à la main). Vide : l'adresse est fermée |
 | `IMAP_HOTE`, `IMAP_PORT`, `IMAP_UTILISATEUR`, `IMAP_MOT_DE_PASSE`, `IMAP_DOSSIER` | boîte de l'expéditeur, lue pour suivre les retours des mails. Boîte OVH : `ssl0.ovh.net`, `993`, l'adresse complète, `INBOX` |
 | `MAILJET_CLE`, `MAILJET_SECRET`, `MAIL_EXPEDITEUR`, `MAIL_EXPEDITEUR_NOM` | envoi des mails par Mailjet. Sans clé, les messages sont écrits dans `stockage/journaux/mails.log` |
 | `PHP_CLI`, `PYTHON3`, `FFMPEG` | chemins complets des outils. Vides : cherchés sur le poste |
@@ -131,7 +135,7 @@ php pupitre/sql/mise-a-jour.php       écrit mise-a-jour-base/pupitre-mise-a-jou
 ```
 
 Tant qu'une migration attend, Pupitre n'ouvre que l'écran « Base de données », où le pilote la
-passe d'un bouton. Les dix migrations en place :
+passe d'un bouton. Les dix-sept migrations en place :
 
 | Migration | Ce qu'elle apporte | Données reprises |
 |---|---|---|
@@ -147,13 +151,20 @@ passe d'un bouton. Les dix migrations en place :
 | 010 | pilotage de la communication (actions, concerts associés), niveaux des alertes | aucune ; la place gardée `publications_reseaux`, vide, est retirée |
 | 011 | l'anglais devient la langue de rédaction ; le français, une traduction | chaque texte : sa traduction anglaise validée devient le texte de référence, le français est gardé comme traduction validée ; les traductions anglaises seulement proposées attendent sur l'écran « Langues » |
 | 012 | aperçus à valider, zones de dépôt, publications des réseaux, veille, courrier, mise en page du tableau de bord | aucune ; les trois rubriques d'album retirées étaient vides (gardées dans un réglage si elles ne l'étaient pas) |
+| 013 | règles de préparation de la communication (`communications.regle`, `proposition`, table `regles_occurrences`) | aucune : colonnes et table ajoutées, vides |
+| 014 | publication prévue sur plusieurs réseaux en une fois (`communications.lot`) | aucune : colonne ajoutée, vide |
+| 015 | contrôle de la parution d'une publication (`communications.controle`, `controle_code`, `controle_message`, `controle_le`) | aucune : colonnes ajoutées, vides |
+| 016 | propositions de l'IA pour les fiches de concerts et d'albums (table `propositions_ia`) | aucune : table vide |
+| 017 | modèles de publication et de lettre (tables `modeles_publication`, `modeles_lettre` ; `communications.modele_id`, `periode`, `visuels_le`, `modele_lettre_id`, `zones`) | trois modèles de publication sans image de fond, une lettre de départ |
 
 ## Tâches de fond et cron
 
 Une table de tâches (`taches`), exécutée par `cron/taches.php` : lecture d'un extrait de l'agence,
 lecture d'un article de presse, propositions de traduction, analyse d'une bande-son, relevé des
-publications (Metricool), recherche des comptes d'une fiche par l'IA, collecte de la veille, relevé
-de la boîte aux lettres. À chaque passage, le même script retire les aperçus expirés, envoie les
+publications (Metricool), recherche des comptes d'une fiche par l'IA, recherche des infos d'un concert
+ou d'un album (`objet_infos`), rédaction du texte d'une publication (`publication_redaction`),
+collecte de la veille, relevé de la boîte aux lettres. À chaque passage, le même script contrôle la
+parution des publications programmées (Metricool relié : voir « Évolutions du 29/11/2026 »), retire les aperçus expirés, envoie les
 invitations de la veille des concerts (à partir de neuf heures) et, toutes les demi-heures, relève la
 boîte aux lettres si elle est reliée. Une fois par nuit, il recalcule les alertes, lance la collecte
 de la veille et le relevé des publications, et efface les lectures d'articles de plus de deux
@@ -168,6 +179,14 @@ php pupitre/cron/taches.php --nuit     force le recalcul des alertes
 Sur le poste local, pas besoin de cron : déposer un extrait ou demander une analyse démarre le
 script en arrière-plan, et le bouton « Lancer maintenant » le relance.
 
+**Serveur sans cron.** `pupitre/cron.php?cle=…` fait le même tour que `cron/taches.php` (`cron_tour()`,
+dans `inclus/taches.php`) quand on l'appelle par le web avec la clé `CRON_CLE` du `.env` ; `&nuit=1` force
+les travaux de nuit. Un service externe d'appel d'adresses (cron-job.org, EasyCron…) réglé toutes les cinq
+minutes suffit ; ouvrir l'adresse dans un navigateur lance un tour à la main. La réponse est du texte, une
+ligne par chose faite, que le journal du service garde. Une clé fausse répond 403 après une seconde
+d'attente ; sans `CRON_CLE`, l'adresse répond 404. La clé passe en paramètre d'adresse, en champ POST ou en
+en-tête `Authorization: Bearer`.
+
 ## Structure
 
 ```
@@ -175,6 +194,7 @@ pupitre/
   index.php              point d'entrée de toutes les pages : index.php?page=…
   connexion.php, deconnexion.php
   media.php              sert un fichier de la médiathèque à une personne connectée
+  lettre-apercu.php      l'aperçu d'une lettre, isolé (sans script) : modèle de lettre ou lettre composée
   pages/                 un dossier par module : blocs, agenda, import, contenus (blocs visuels,
                          playlist, orchestres et carte, listes), discographie, parcours, presse,
                          langues, communication, annuaire, mediatheque, site, reglages, journal,
@@ -185,8 +205,11 @@ pupitre/
                          notifications ; langues (multilingue), blocs, visuels, animations
                          (registre), medias ; agenda, orchestres, discographie, parcours, presse,
                          annuaire, contenus, communication ; publication, taches, alertes,
-                         sauvegarde, migrations ;
-                         ia (l'appel), ia_services (lecture d'article, traduction, géolocalisation), import
+                         sauvegarde, migrations ; regles (règles de préparation), modeles (modèles de
+                         publication), modeles_lettre (modèles de lettre et leurs zones), metricool
+                         (relevé des résultats, contrôle de la parution) ;
+                         ia (l'appel), ia_services (lecture d'article, traduction, géolocalisation),
+                         ia_recherche (comptes officiels), ia_objets (infos d'un concert ou d'un album), import
   inclus/site/           l'adaptateur du site : export.php (fichiers de data/), repli.php (HTML statique)
   inclus/consignes/      les consignes données à l'IA, une par service
   gabarits/              le cadre de page (entete.php, pied.php) et les composants (composants.php)
@@ -197,7 +220,7 @@ pupitre/
   sql/installation/      création de la base, structure de référence, marche à suivre
   tests/                 contrôles et essais (voir « Vérifier »)
   stockage/              imports, médias déposés, sauvegardes (base, publications), analyses, journaux
-  ressources/            css/pupitre.css (le design system), js/pupitre.js, polices/ (Poppins)
+  ressources/            css/pupitre.css (le design system), js/pupitre.js, polices/ (Poppins ; Inria Serif et Inter pour les visuels générés)
 ```
 
 `inclus/`, `sql/`, `stockage/`, `cron/`, `tests/`, `gabarits/` et `pages/` sont interdits au web
@@ -285,14 +308,23 @@ Les « pages qui l'allument » disent aussi où l'on est : `concert` allume « C
 `['@' => 'Données']` pose un intertitre dans une section. Ajouter un pictogramme : copier
 l'intérieur du `<svg>` de Lucide dans `ICONES`, sous un nom français.
 
+Huit entrées de premier niveau, dans cet ordre (réglé le 28/11/2026, Albums séparé de Concerts le 29/11/2026) :
+
 | Section du menu | Ce qu'elle réunit |
 |---|---|
 | Tableau de bord | l'accueil, le centre de notifications, la recherche |
-| Site internet | textes du site, blocs visuels ; données (concerts, presse, discographie, distinctions, playlist, téléchargements, contacts) ; mise en ligne (langues, apparence, publication) |
+| Pilotage de la communication | tableau de bord éditorial, Social Media, Newsletter, règles de préparation, modèles de publication, modèles de lettre, résultats des publications, veille, courrier, images des concerts |
+| Concerts | les concerts, leurs dates et leurs statuts, l'import de l'extrait de l'agence (entrée sans sous-menu) |
+| Albums | la discographie : liste et fiche d'un album, sa date de sortie (entrée sans sous-menu) |
 | Carrière | parcours, orchestres du monde, carte interactive, annuaire |
-| Pilotage de la communication | tableau de bord éditorial, Social Media, Newsletter |
+| Site internet | textes du site, blocs visuels ; données (presse, distinctions, playlist, téléchargements, contacts) ; mise en ligne (traductions, langues, apparence, aperçus et validations, publication) |
 | Médiathèque | les fichiers, communs au site et à la communication |
 | Administration | comptes, réglages, base de données, journal, bibliothèque d'interface |
+
+Le **mode d'emploi** (`pages/aide/aide.php`, page `aide`) est la documentation fonctionnelle, à la
+charte de Pupitre : quelle partie pour faire quoi, les gestes pas à pas, le réglage des règles. Il
+s'ouvre depuis le pied du menu et le menu du compte, et s'imprime (ou s'enregistre en PDF) par son
+bouton. À tenir à jour quand un écran change.
 
 La section de la page affichée est ouverte ; celles que l'on ouvre à la main le restent d'une page
 à l'autre, et le menu se réduit à ses pictogrammes (deux témoins de préférence, sans donnée
@@ -325,10 +357,11 @@ articles, les albums, l'annuaire et les actions de communication, selon les droi
 
 ## Pilotage de la communication
 
-Cette partie centralise les actions de communication. Elle est **préparée** : son modèle, ses
-écrans et ses composants sont en place, et tout s'y saisit à la main. Aucune plateforme n'est
-connectée : Pupitre ne publie rien sur les réseaux, n'envoie aucune lettre, et ne connaît d'une
-publication que ce que l'on y note. Les connexions feront l'objet d'une seconde phase.
+Cette partie centralise les actions de communication : tout s'y saisit à la main, ou se prépare
+d'un geste à partir d'un concert (voir « Évolutions du 29/11/2026 »). Pupitre ne publie rien sur les
+réseaux et n'envoie aucune lettre ; quand Metricool est relié, il le **lit** : résultats des
+publications et contrôle de leur parution. Sans lui, une publication ne se connaît que par ce que
+l'on y note.
 
 Une **action** (table `communications`) est une publication sur un réseau ou une lettre : un canal
 (Instagram, Facebook, YouTube, LinkedIn, autre réseau, lettre), un intitulé, un texte, un statut
@@ -355,6 +388,98 @@ Deux alertes en découlent : les concerts annoncés dans les 30 jours sans aucun
 Pour la seconde phase, la table attend déjà une action venue d'une plateforme : `origine` (`main`
 aujourd'hui) et `reference_externe` (son identifiant là-bas). La table `lettre_inscrits`, place
 gardée depuis la version 1, attend les inscriptions.
+
+### Règles de préparation (migration 013)
+
+Écran « Règles de préparation » (`pages/communication/regles.php`, moteur `inclus/regles.php`). Une
+règle **prépare** : elle crée, à sa date, une action « à préparer » déjà rattachée à ses concerts
+(`origine = 'regle'`, colonne `regle` = clé de l'occurrence). Elle ne publie rien, n'envoie rien, et
+ne revient jamais sur une action préparée : son texte, sa date, ses concerts se corrigent à la main
+comme ceux d'une autre. Chaque occurrence n'est préparée qu'une fois (table `regles_occurrences`) :
+une action supprimée n'est pas recréée.
+
+| Règle | Ce qu'elle prépare | Clé de l'occurrence |
+|---|---|---|
+| Lettre du mois | à partir du 20 (réglable), la lettre du mois suivant, avec les concerts annoncés du mois ; date d'envoi prévue le 28 (réglable) ; une alerte « Lettre à préparer » la signale | `lettre-mois:AAAA-MM` |
+| Édition trimestrielle | les mois choisis (janvier, avril, juillet, octobre par défaut), la lettre porte en plus les grandes dates des douze mois : les concerts « à la une » | `lettre-trimestre:AAAA-MM` |
+| Annonce d'un concert | pour chaque concert annoncé, une publication par réseau choisi, datée N jours avant la première date (14 par défaut) ; une publication déjà prévue à la main pour le même concert sur le même réseau vaut l'annonce | `annonce:c<concert>:<canal>` |
+
+Les règles ne sont **en service** qu'après un premier enregistrement de leurs réglages par le pilote
+(réglage `regles_communication`) : d'ici là, l'écran montre ce qu'elles prépareraient, sans rien
+créer (`regles_appliquer(null, true)`). Elles tournent ensuite à chaque passage du cron et, sans
+cron, à l'ouverture du tableau de bord (`travaux_reguliers()`).
+
+**Texte d'une publication proposé par l'IA** (`publication_rediger()`, consignes
+`inclus/consignes/publication-reseau.md`). Le texte est rédigé en anglais d'après les fiches des
+concerts associés (dates, lieu, programme, artistes, billetterie) et les comptes vérifiés de
+l'annuaire. Il est rangé dans `communications.proposition` : posé dans le champ quand la publication
+n'a pas encore de texte, repris à la demande sinon, ou écarté. Il est demandé d'office pour une
+annonce préparée par la règle (option réglable) et pour une publication créée depuis « Prévoir »
+sans texte ; le bouton « Rédiger avec l'IA » le redemande.
+
+**Visuels d'une publication.** Ils se joignent par un fichier sur la fiche de la publication
+(`medias_usages`, objet `communications`, rôle `visuel`, jamais publiés sur le site). La fiche
+rappelle les formats attendus sur le réseau (`FORMATS_VISUEL`) et reconnaît celui du fichier.
+
+**Lettre préparée.** Sa fiche porte la liste des concerts du mois (et, pour l'édition
+trimestrielle, les grandes dates), en anglais, avec le lien de chaque concert vers le site, prête à
+copier. La liste suit les concerts cochés sur la fiche : c'est là que l'on choisit les dates dont
+on parle. La composition du mail, sa validation et son envoi par Mailjet ne sont pas faits : ils
+attendent les gabarits des deux lettres.
+
+### Publication sur plusieurs réseaux en une fois (migration 014)
+
+« Nouvelle publication » (et « Prévoir », depuis un concert) propose les réseaux en cases à cocher.
+Pupitre crée **une action par réseau coché** (`communications_creer()`), avec le même intitulé, le
+même texte de départ, la même date et les mêmes concerts, et les relie par `communications.lot`
+(l'identifiant de la première). Chaque réseau garde sa fiche, son texte, son statut et ses visuels :
+c'est ce que demandent le suivi par réseau et le rapprochement avec Metricool.
+
+- **Onglets.** La fiche d'une action montre les réseaux de sa publication (`communication_lot()`),
+  permet d'en ajouter un (`communication_ajouter_reseau()` : il reprend intitulé, texte, date, concerts
+  et visuels) et de demander à l'IA le texte de chaque réseau. Le réseau d'une action reliée ne se
+  change plus : on en ajoute, on en supprime. Restée sur un seul réseau, elle redevient une action
+  seule. La case « Reporter… » reporte la date prévue et les concerts sur les autres réseaux
+  (`communication_reporter()`).
+- **Texte de départ.** Le texte écrit une fois vaut pour tous les réseaux. L'IA l'adapte à chacun, en
+  anglais (`publication_rediger()` : texte de départ, puis fiches des concerts ; sans concert, elle
+  s'en tient au texte de départ). Chaque texte arrive en proposition sur la fiche de son réseau.
+- **Visuels importés.** Un ou plusieurs fichiers à la fois, à la création ou depuis la fiche. Chacun
+  va aux réseaux dont il tient un format attendu, à 3 % près (`visuels_repartir()`, `FORMATS_VISUEL`) ;
+  s'il n'en tient aucun, il va à tous, signalé « hors des formats attendus ».
+- **Visuels générés d'après le gabarit.** Sur la fiche, « Générer les visuels d'après le gabarit »
+  dessine l'annonce à chaque format attendu (`formats_attendus()`), dans le navigateur (canvas,
+  `data-gabarit` dans `pupitre.js`) : couleur de fond du site, photographie de la médiathèque au
+  choix (assombrie vers le bas), logo blanc du site (`gabarit_logo()` : `assets/img/logo-*-blanc.png`),
+  date, titre, mention et lieu tirés de la fiche du concert (`gabarit_textes()`) et corrigeables, dans
+  les polices du site (Inria Serif, Inter : fichiers dans `ressources/polices/`, licence OFL, chargés
+  seulement à l'ouverture du gabarit). « Générer et joindre » envoie les JPEG comme des fichiers
+  importés. Le dessin du gabarit est dans une seule fonction (`dessinerVisuel()`, qui lit la disposition du modèle) : c'est là qu'on le
+  retouche.
+- Les annonces qu'une règle prépare pour un même concert forment de même une seule publication.
+
+**Blocs visuels : « Compléter les champs avec l'IA »** (`visuel_completer()`, consignes
+`inclus/consignes/visuel.md`). L'IA regarde l'image de l'élément (pour une vidéo, son image
+d'attente) et propose le texte alternatif, en anglais, et les deux points de cadrage. La proposition
+attend dans `stockage/ia/visuel-<id>.json` : on reprend ce que l'on coche, ou on écarte.
+
+### Import d'une revue de presse (fichier JSON)
+
+`docs/pupitre/MODELE-IMPORT-REVUE-DE-PRESSE.md` est la consigne à donner à une autre IA : elle rend un
+JSON (format `pupitre-revue-de-presse/1`). `php pupitre/sql/importer-presse.php fichier.json` en dit
+d'abord le contenu (à blanc) ; avec `--ecrire`, il l'importe après sauvegarde de la base
+(`--sans-exemples` retire d'abord les faux articles de maquette). Moteur : `inclus/presse_import.php`.
+
+- Le **média** est retrouvé dans l'annuaire (fiche créée si nouveau, site et pays complétés).
+- Les **albums** sont retrouvés par leur titre ; les **concerts**, par une de leurs dates puis la ville,
+  la salle ou l'orchestre. Dans le doute, aucun lien. Les concerts passés n'étant plus dans l'agenda,
+  beaucoup d'articles restent sans concert : leurs indices sont dans le compte rendu de l'import.
+- Un article **déjà en collection** (même adresse, ou même média et même titre) est complété : seuls
+  ses champs vides le sont, ses citations manquantes s'ajoutent. Rejouer un fichier ne double rien.
+- Les articles entrent **non publiés**. Leurs citations sont « à vérifier » (une alerte les signale
+  sur un article publié) ; chapeaux, résumés et traductions sont des propositions à valider sur
+  « Traductions ». Un titre d'article ni en anglais ni en français garde son original dans
+  « Informations complémentaires » (`Original title (German): …`).
 
 ## Blocs et collections
 
@@ -590,6 +715,179 @@ différents en font de lui-même une tournée (`concert_nature()`), et le site d
 chaque date. Les fiches « opéra » et « disque » d'avant, ou venues de l'extrait de l'agence, gardent
 leur nature.
 
+## Évolutions du 29/11/2026
+
+**Concerts et Albums, deux entrées du menu.** Le menu compte huit entrées de premier niveau (voir
+« Ajouter une entrée au menu »). « Albums » est l'ancienne « Discographie » (liste et fiche d'un
+album : pages `disques` et `disque`). Les dates de sortie d'un album que l'agence note dans son
+agenda (un « concert » de nature `disque`, qui porte le titre de l'album) quittent la liste des
+concerts (`agenda_representations()`, filtre `type_sauf`) : elles se lisent dans la colonne
+« Sortie, label » de la liste des albums et dans la carte « Sortie » de la fiche
+(`disque_sortie()`). La fiche d'une telle date reste atteignable (lien « dans l'agenda ») et le
+menu la range sous « Albums » (`navigation_repere()` : repère `concert:disque`).
+
+**Chercher les infos avec l'IA** (`inclus/ia_objets.php`, consigne `inclus/consignes/chercher-infos.md`,
+migration 016, table `propositions_ia`). Sur la fiche d'un concert ou d'un album, la carte « Infos
+trouvées par l'IA » porte le bouton « Chercher les infos avec l'IA » ; à la création, la case
+« Chercher avec l'IA les infos qui manquent, après la création » est cochée d'office. La recherche
+est une tâche de fond (`objet_infos`) : l'IA lit le web (outil de recherche de l'API,
+`ia_chercher()`) et ne propose que ce qui manque à la fiche (`infos_manques()`), lu sur une page
+qu'elle cite, avec une confiance haute ou moyenne. Pour un concert : orchestre, salle, ville, pays,
+billetterie, page de l'organisateur, description, mentions, puis l'heure de chaque date, le
+programme et les participants ; pour un album : label (annuaire), année, date de sortie, orchestre,
+descriptif, compositeurs, œuvres, interprètes, liens d'écoute et de commande (`INFOS_CHAMPS`).
+Chaque information arrive **proposée**, avec sa source : on coche ce que l'on reprend (« Reprendre
+ce qui est coché ») ou on l'écarte. Rien n'entre dans la fiche d'elle-même, rien de déjà saisi n'est
+touché, et une proposition décidée n'est jamais reproposée. Sans clé d'API, le bouton est inactif
+et la fiche se remplit à la main.
+
+**« Prévoir une action » d'un concert est préécrit** (`communications_prevoir()`, `inclus/modeles.php`).
+Un seul geste, depuis la fiche du concert : une publication par réseau (ceux du modèle, sinon ceux
+des règles), reliées entre elles, rattachées au concert, avec le **modèle de publication** qui
+convient à sa date : « Annonce de concert » pour un concert à venir (publication datée de 14 jours
+avant la première date, réglable dans les règles, jamais avant demain), « Retour sur un concert »
+pour un concert passé (deux jours après la dernière date, jamais avant demain). Le texte de chaque
+réseau est demandé à l'IA (tâche de fond `publication_redaction`, consigne du modèle + fiche du
+concert + extraits de presse vérifiés) et arrive en proposition sur la fiche du réseau ; sans IA,
+c'est le texte de repli du modèle (`{{titre}}`, `{{date}}`, `{{lieu}}`…). Le lien « Publication
+libre » ouvre le formulaire vide, comme avant.
+
+**Modèles de publication** (`pages/communication/modeles.php`, `inclus/modeles.php`, migration 017,
+table `modeles_publication`). Trois modèles sont livrés : « Annonce de concert », « Les concerts du
+mois », « Retour sur un concert ». Chacun porte :
+
+| Réglage | Rôle |
+|---|---|
+| Disposition | ce que présente le visuel : `annonce` (un concert à venir : date, titre, orchestre, lieu), `mois` (la liste des concerts annoncés d'un mois), `retour` (un concert passé : titre, date, lieu, un extrait de presse si l'on en a un) |
+| Consigne pour l'IA | ce que l'on demande en plus des consignes communes aux publications |
+| Texte de repli | utilisé sans IA, avec `{{titre}}`, `{{date}}`, `{{lieu}}`, `{{programme}}`, `{{billetterie}}`, `{{mois}}`, `{{liste}}`, `{{citation}}` |
+| **Image de fond** | l'image fournie pour ce modèle (médiathèque : on la dépose depuis l'écran du modèle) ; son cadrage (x, y), le voile qui l'assombrit sous le texte, la couleur du texte |
+| Ligne au-dessus du titre, logo, réseaux par défaut | « Looking back at », « Concerts »… ; le logo blanc du site, en haut ; les réseaux préparés d'un geste |
+
+L'écran montre un aperçu vivant du visuel (le même dessin que celui des publications). **Les modèles
+livrés n'ont pas d'image de fond** : le visuel se dessine alors sur la couleur de fond du site ; c'est
+à l'utilisateur de déposer l'image de chacun.
+
+Une publication garde le modèle dont elle vient (`communications.modele_id`). Quand elle en a un et
+qu'elle n'a encore aucun visuel, **ses visuels se génèrent tout seuls à l'ouverture de sa fiche, une
+fois** (`communications.visuels_le`) : le navigateur dessine l'image à chaque format attendu sur
+ses réseaux (portrait 1080 × 1350, carré, story 1080 × 1920, paysage 1200 × 630), la poste et la joint
+aux réseaux qui en tiennent le format. Le dessin (`dessinerVisuel()` dans `pupitre.js`) prend le
+fond du modèle, la couleur et les polices du site (Inria Serif, Inter), le logo blanc, puis les textes
+de la fiche du concert, corrigeables avant « Générer et joindre ». « Générer les visuels d'après le
+gabarit » les redessine à la demande.
+
+« **Les concerts du mois** » se prévoit d'un bouton de la liste Social Media : une publication par
+réseau (`communications.periode` = `AAAA-MM`) avec tous les concerts annoncés du **mois prochain**,
+dans l'ordre des dates ; elle est rattachée à chacun d'eux. Pour un autre mois, « Nouvelle
+publication » accepte `&modele=mois&mois=AAAA-MM` dans son adresse.
+
+**Modèles de lettre** (`pages/communication/modeles_lettre.php`, `inclus/modeles_lettre.php`,
+migration 017, table `modeles_lettre`). On charge **sa propre mise en page HTML** (un fichier, ou du
+code collé), avec ses **zones actives** : l'endroit où Pupitre range le contenu dynamique. Une
+lettre de départ est livrée pour essayer ; elle se remplace par la mise en page de l'utilisateur.
+Les marques s'écrivent dans le HTML ordinaire :
+
+| Marque | Effet |
+|---|---|
+| `{{objet}}` `{{mois}}` `{{annee}}` `{{artiste}}` `{{lien_site}}` | des valeurs simples |
+| `{{zone:concerts}}` | une zone : Pupitre y pose son rendu par défaut |
+| `<!-- zone:concerts --> … {{item.titre}} … <!-- /zone -->` | une zone dont on écrit le rendu d'**un** élément, répété pour chacun |
+| `<!-- si:concerts --> … <!-- /si -->` | un passage qui n'existe que si la zone a du contenu (un titre de rubrique) |
+| `<!-- si-item:billetterie --> … <!-- /si-item -->` | dans un élément, un passage qui n'existe que si ce champ a une valeur |
+
+Zones que Pupitre sait remplir (`ZONES_CONNUES`) : `concerts` (ceux du mois, cochés sur la fiche de
+la lettre), `grandes_dates` (les concerts « à la une » des douze mois à venir), `a_venir` (les
+prochains, après le mois), `presse` (derniers articles publiés, avec leur extrait vérifié),
+`publications` (les publications des réseaux du mois dernier), et `edito` (le texte du champ
+« Édito »). Champs d'un élément : `ZONES_CHAMPS` (date, titre, orchestre, salle, ville, lieu,
+programme, solistes, lien, billetterie…). **Toute autre zone est une zone libre** : un texte que
+l'on saisit sur la lettre. Les marques d'un autre outil (Mailjet : `{{var:…}}`, `[[UNSUB_LINK_EN]]`)
+ne sont pas touchées ; scripts et gestionnaires d'événements sont retirés à l'enregistrement
+(`lettre_nettoyer()`).
+
+L'écran du modèle liste les zones reconnues et ce qui mérite attention (aucune zone marquée, images
+sans adresse complète, absence de lien de désinscription) et montre un aperçu isolé
+(`lettre-apercu.php`, dans une page à part, sans script).
+Sur la fiche d'une lettre (`communications.modele_lettre_id`, `zones`), on choisit sa mise en page,
+on décoche les éléments à écarter de chaque liste, on saisit les zones libres, puis on relit la
+lettre rendue, à copier ou à télécharger. **L'envoi par Mailjet et la validation avant envoi
+restent à faire** : la lettre se compose ici, elle se colle dans l'outil d'envoi.
+
+**Contrôle automatique de la parution** (`inclus/metricool.php`, migration 015, colonnes
+`communications.controle`, `controle_code`, `controle_message`, `controle_le`). Quand Metricool est
+relié, Pupitre vérifie tout seul que **la bonne publication a paru sur le bon réseau**, pour
+chaque action « programmée » d'un réseau que Metricool suit. Au cron (toutes les cinq minutes) et,
+sur le web, par un script lancé en arrière-plan : jamais une page n'attend Metricool.
+
+1. À l'heure prévue + 10 minutes (`DELAI_PREMIER_CONTROLE`), puis toutes les 10 minutes tant que la
+   publication est « en attente » et toutes les 30 minutes quand elle est KO (`CADENCE_CONTROLE_*`),
+   pendant 48 heures (`DUREE_CONTROLE`), il cherche la publication dans le calendrier des posts
+   programmés de Metricool (statut par réseau : `PUBLISHED`, `PENDING`, `ERROR`, `DRAFT`…), puis,
+   à défaut, parmi les publications déjà parues sur les comptes. Un post est « le bon » quand son
+   réseau, son heure (à 6 h près) et son texte (ressemblance d'au moins 75 sur 100 ; 50 : « texte
+   modifié ») correspondent ; une fois repéré, il est suivi par sa référence (`reference_externe`,
+   `mc:<identifiant>`).
+2. **Retrouvée** : l'action passe à « publiée », et Pupitre remplit lui-même la **date de
+   publication**, l'adresse et la référence. Le champ reste modifiable à la main (Metricool non
+   relié, ou YouTube, dont les publications parues ne se lisent pas).
+3. **KO**, avec la phrase qui dit pourquoi : erreur signalée par Metricool (avec le motif), bloquée
+   dans Metricool (plus de 2 h en attente), restée en brouillon, jamais confirmée sur le téléphone
+   (publiée sans adresse publique : l'application attend la confirmation, 6 h), publication
+   différente de celle prévue (une autre publication à l'heure prévue), non retrouvée sur le réseau
+   (90 min après l'heure prévue).
+4. **Un échec de l'API** (réseau, accès refusé, trop d'appels) n'est **jamais** un KO : l'état reste
+   tel quel, et une seule alerte d'information le dit.
+
+La fiche de la publication montre le verdict (carte « Contrôle de la parution », puce verte, orange
+ou rouge, et la date du dernier contrôle) et le bouton « Contrôler maintenant »
+(`publication_controler($id, true)`, qui passe outre la cadence). Les alertes : **« Publication KO »**
+(prioritaire, par action), « sa parution n'a pas pu être contrôlée, confirmez-la à la main » (un jour
+après l'heure prévue sans verdict), et l'information sur l'échec de l'API (type `parution`). Une
+action programmée dont le contrôle est actif n'a plus l'alerte « publication à préparer » en double.
+Un verdict KO rendu avant une nouvelle heure prévue est périmé (l'action a été reportée).
+`tests/controle.py` l'éprouve sur un faux Metricool (104 vérifications, jamais le vrai) ;
+**la forme exacte des réponses de l'API réelle n'a pas été vue** (pas de compte relié sur ce
+poste) : un premier relevé réel reste à faire.
+
+## Évolutions du 30/11/2026
+
+- **Tâches de fond par adresse web** : `pupitre/cron.php?cle=…` (voir « Tâches de fond et cron ») pour un
+  serveur sans cron ; `cron/taches.php` et cette adresse partagent `cron_tour()`.
+- **Derrière un serveur frontal** (nginx devant Apache, comme sur l'hébergement de préproduction), le cookie
+  de session prend l'attribut `Secure` d'après l'en-tête `X-Forwarded-Proto` ou l'adresse `APP_URL`.
+- **Installation d'un serveur** : `php pupitre/sql/installer-serveur.php` écrit le script de la base sans
+  mot de passe ni donnée de personne (voir `sql/installation/LISEZ-MOI.md`), et
+  `python3 outils/paquet/fabriquer-paquet.py --env qualif|prod` fabrique le paquet de déploiement du site et
+  de Pupitre, avec sa page de contrôle `deploiement.php` (sauvegarde et remplacement de la base depuis le
+  navigateur, empreinte de chaque fichier, droits, protections du web).
+- **Sources suivies de la veille** (`inclus/veille_sources.php`, migration 018, écran « Veille », carte « Sources
+  suivies ») : un flux RSS ou Atom, une page à surveiller, une adresse annoncée ; découverte automatique de ce
+  qu'est une adresse (`veille_source_decouvrir` : le flux qu'une page annonce est préféré) ; relevé par la tâche
+  `veille_sources`, déposée par `travaux_reguliers` quand des sources sont dues (`SOURCES_PAR_TOUR`,
+  `SOURCE_BUDGET` secondes par tour, `SOURCE_LECTURES_MAX` pages liées lues) ; requêtes conditionnelles
+  (`page_recuperer` accepte `agent` et `entetes`, rend `etag`, `modifie`, `type` ; une réponse 304 vaut
+  « inchangé ») ; repli en cas d'échecs (l'intervalle double jusqu'à 24 h ; « pas encore en ligne » n'est pas un
+  échec pour une adresse annoncée) ; mail à la parution si demandé ; alertes « Source suivie » (parution :
+  action ; source en panne depuis trois relevés, échéance passée : information). Les signalements portent les
+  sources `flux` et `page`. Trente sources au plus.
+- **Inscriptions à la lettre** (`inclus/lettre.php`, point d'entrée public `pupitre/inscription.php`, écran
+  « Inscriptions à la lettre », migration 018 : colonnes de `lettre_inscrits`, table `lettre_tentatives`) : le
+  formulaire du site est actif. Double confirmation (jeton de 64 caractères valable 30 jours, mail de
+  confirmation dans un gabarit sobre aux couleurs du site : `envoyer_mail` accepte `html`), liste de contacts
+  Mailjet `MAILJET_LISTE_ID` (`contactslist/{id}/managecontact`, `addnoforce` à la confirmation, `unsub` à la
+  désinscription ; rattrapage chaque nuit et d'un bouton), piège à robots (`site_web`), six demandes par heure et
+  par adresse IP (empreinte salée, purgée la nuit), export CSV, ajout à la main. Les liens des mails renvoient
+  vers le site (`?lettre=<etat>#suivre`). CORS : l'origine du site réglée dans Pupitre et, en développement,
+  localhost. Une adresse déjà confirmée qui se réinscrit reçoit un mot le disant, le site ne révèle rien.
+- **Export du site** : `lienNature` (`billetterie` ou `organisateur`) sur les concerts qui ont un lien, pour
+  nommer le bouton de la fiche ; `data/site.js` porte `lettre.inscription` (l'adresse du point d'entrée).
+  Quinze nouveaux libellés et le texte de `lettre.note` (migration 018) : **publier après la migration**.
+- **Essais** : `ESSAIS_RESEAU_LOCAL=1` (en développement seulement) admet 127.0.0.1 dans `adresse_sure` ;
+  `RACINE_ESSAI=<copie> python3 pupitre/tests/sources-lettre.py [adresse du site servi]` sur une copie de
+  répétition (faux services de `tests/faux-services.py` : flux RSS avec ETag, flux Atom, page surveillée qui
+  gagne un lien, adresse annoncée qui finit par paraître) ; `python3 outils/tests-site.py` pour le site.
+
 ## Rôles
 
 Les droits sont dans un seul fichier, `inclus/droits.php`, et vérifiés côté serveur à chaque page
@@ -650,7 +948,8 @@ traductions »). Quand aucun contenu n'a changé mais qu'une feuille de style ou
 été modifié à la main, « Renouveler la version des fichiers » donne aux pages un nouveau numéro
 `?v=`, pour que les navigateurs rechargent ces fichiers.
 
-La mise en ligne (envoi vers le serveur, git) reste manuelle.
+Sur le poste de travail, la mise en ligne (envoi vers le serveur, git) reste manuelle ; sur le serveur, « Publier »
+écrit dans le dossier servi et le site est à jour aussitôt (`publication_suite()`, message de l'écran « Le site »).
 
 ## Import de l'extrait de l'agence
 
@@ -746,6 +1045,8 @@ relance. Les consignes sont des fichiers, un par service, dans `inclus/consignes
 | Lecture d'un article | « Nouvel article » | métadonnées de la page, média, doublons, contrôle des citations | résumé, citations, type, relations |
 | Traduction | « Langues et traductions », import des concerts | reprise d'une traduction déjà validée pour le même texte ; textes déjà jugés sans traduction propre | les traductions manquantes, à valider |
 | Géolocalisation | « Orchestres » | coordonnées d'une ville déjà connue de Pupitre | les coordonnées d'une ville inconnue, à vérifier sur la carte |
+| Infos d'un concert ou d'un album | fiche du concert ou de l'album, création | ce qui manque à la fiche (`infos_manques()`) | salle, billetterie, programme, label, liens d'écoute… avec leur source, à reprendre ou écarter |
+| Texte d'une publication | fiche d'une publication, « Prévoir » | le texte de repli du modèle | le texte de chaque réseau, en anglais, d'après la fiche du concert |
 
 Règles communes : ce qui vient d'un document ou d'un site est une donnée à analyser, jamais une
 consigne ; une proposition préremplit un formulaire ou attend une validation ; une traduction
@@ -757,7 +1058,8 @@ traduisent à la main.
 
 Chacune a un niveau (voir « Tableau de bord et notifications »). Recalculées après chaque
 modification et chaque nuit : anomalie technique (tâche de fond interrompue, site introuvable) ;
-concerts annoncés sans communication ; action de communication à préparer ou en retard ; embargo
+concerts annoncés sans communication ; action de communication à préparer ou en retard ;
+publication programmée KO sur Metricool, ou dont la parution n'a pas pu être contrôlée ; embargo
 qui se lève dans la semaine ; représentation à venir sans salle, ville
 ou heure ; représentation annoncée sans lien source ; concert à moins de 21 jours dont la fiche
 est incomplète ; embargo arrivé à échéance ; date passée restée « connue » ; doublon probable
@@ -780,7 +1082,8 @@ l'alerte une semaine, « Ignorer » la cache tant que son sujet ne change pas.
 | `php pupitre/sql/migrer.php --etat` | toutes les migrations sont passées | oui |
 | `python3 pupitre/tests/parcours.py` | dans Chrome : chaque écran, parcours complet (citation, album, concert annoncé, publication, vérification sur le site, retour en arrière), droits des trois rôles, vue de l'artiste à 390 px et au clavier | oui, remise en état à la fin |
 | `python3 pupitre/tests/interface.py` | dans Chrome : le cadre (menu, tiroir, notifications, compte, recherche), le pilotage de la communication de bout en bout, les tableaux de 320 à 1440 px (aucune colonne écrasée, fiches empilées à l'étroit), l'accessibilité de trente écrans à 1440 px et à 320 px | oui, remise en état à la fin |
-| `python3 pupitre/tests/nouveautes.py` | dans Chrome, avec de vrais gestes de souris : glisser-déposer (accueil de la presse, mise en page du tableau de bord), fiche album, aperçu du site et procès-verbal de validation, zone de dépôt (dépôt réel d'une photo, refus d'un faux fichier), puis Metricool, veille et courrier sur de faux services locaux (`tests/faux-services.py`), jamais sur les vrais | oui, remise en état à la fin |
+| `python3 pupitre/tests/nouveautes.py` | dans Chrome, avec de vrais gestes de souris : glisser-déposer (accueil de la presse, mise en page du tableau de bord), fiche album, aperçu du site et procès-verbal de validation, zone de dépôt (dépôt réel d'une photo, refus d'un faux fichier), puis Metricool, veille et courrier sur de faux services locaux (`tests/faux-services.py`), jamais sur les vrais ; règles de préparation (mise en service, annonces, lettres, visuels d'une publication, propositions de l'IA sur une fausse API locale) ; publication sur plusieurs réseaux en une fois (création, visuels répartis par format, réseau ajouté, date reportée, visuels générés d'après le gabarit, textes adaptés par l'IA) ; infos d'un concert ou d'un album cherchées par l'IA (`infos`) ; modèles de publication, « Prévoir » d'un geste, visuels générés, modèles de lettre et composition (`modeles`) ; contrôle de la parution à l'écran, sur un faux Metricool et un second serveur web réglé pour lui : carte « Contrôle de la parution », « Contrôler maintenant », verdicts, date de publication remplie toute seule, alerte « Publication KO » (`controle`) | oui, remise en état à la fin |
+| `python3 pupitre/tests/controle.py` | le contrôle de la parution des publications, en ligne de commande, sur un faux Metricool pilotable (`tests/faux-metricool.py`) : publication retrouvée, à confirmer sur le téléphone, en erreur, bloquée, en brouillon, au texte modifié, remplacée, introuvable ; échec de l'API (jamais un KO), cadence, fuseaux, alertes, jeton absent de toute trace. Il se déclare passé si un vrai jeton Metricool est dans `.env` | oui, remise en état à la fin |
 | `python3 outils/temoin.py capturer dossier`, puis `comparer` | le rendu du site, section par section, face à un témoin | non |
 
 `tests/annonce.php` et `tests/import.php` travaillent dans une transaction annulée à la fin.
@@ -843,7 +1146,9 @@ qui lisent du français le demandent par `?lang=fr`. Le témoin d'avant l'interv
     complétée de ce qui existait : blocs visuels, discographie, playlist, téléchargements, contacts
     sous « Site internet » ; annuaire sous « Carrière » ; médiathèque à part, parce qu'elle sert le
     site et la communication ; « Administration » pour le reste. « Import des concerts » n'est plus
-    au menu : il s'ouvre depuis « Concerts ».
+    au menu : il s'ouvre depuis l'agenda. Depuis le 28/11/2026, l'agenda est une entrée de premier
+    niveau (« Agenda concerts ») et l'ordre est : Tableau de bord, Pilotage de la communication,
+    Agenda concerts, Carrière, Site internet, Médiathèque, Administration.
 17. **Orchestres du monde et carte interactive** sont deux vues du même écran
     (`pages/contenus/orchestres.php`) : la collection d'un côté, les lignes de la carte de l'autre.
 18. **Communication saisie à la main.** Plutôt que des écrans vides en attendant les connexions,
@@ -874,6 +1179,10 @@ qui lisent du français le demandent par `?lang=fr`. Le témoin d'avant l'interv
 - Retirer `<meta name="robots" content="noindex">` des pages du site au moment voulu.
 - Sur le serveur : `.env` (base, clé de l'API, Mailjet), le cron des tâches de fond, les réglages
   « racine du site » et « adresse du site », puis une restauration de la base de référence.
+  Le paquet de déploiement prépare tout cela : `python3 outils/paquet/fabriquer-paquet.py` écrit, dans
+  `_deploy/pierre-bleuse/`, le site et Pupitre à déposer, la base d'installation sans mot de passe
+  (`sql/installer-serveur.php`), la médiathèque, la page de contrôle `deploiement.php` (empreinte de chaque fichier,
+  droits, protections du web) et un LISEZ-MOI. Il relève, sans rien modifier, ce qui empêche d'ouvrir le site au public.
 - Sauvegarder la base et `stockage/` avant et après.
 
 ## Ce qui reste à faire
@@ -894,6 +1203,14 @@ qui lisent du français le demandent par `?lang=fr`. Le témoin d'avant l'interv
   L'envoi des fichiers vers Google Drive n'est pas fait (voir « Évolutions du 28/11/2026 »).
 - Publier depuis Pupitre vers Metricool (programmer une publication) n'est pas fait : Pupitre lit,
   il n'envoie pas encore. Le client (`metricool_appeler()`) et la bascule vers la marque de test sont là.
+  Le contrôle de la parution (voir « Évolutions du 29/11/2026 ») a été écrit d'après la documentation
+  de l'API et éprouvé sur un faux Metricool : la forme exacte de `GET /v2/scheduler/posts`, le fuseau
+  de ses dates, le délai de mise à jour des publications parues et les noms de réseau restent à
+  confirmer sur un compte réel, avant de se fier aux alertes « Publication KO ».
+- Lettres : la mise en page et ses zones sont faites ; la validation avant envoi et l'envoi par
+  Mailjet (campagne) ne le sont pas. Les modèles de publication livrés n'ont pas d'image de fond :
+  à déposer sur « Modèles de publication ». La lettre de départ est à remplacer par la mise en page
+  de l'utilisateur.
 - Compléter les fiches : liens source, billetteries, fuseaux de Porto et de Valladolid.
 - Pilotage de la communication, seconde phase : spécifications détaillées, connexion aux réseaux
   sociaux et à l'outil d'envoi de la lettre, inscriptions. Le modèle et les écrans l'attendent.
@@ -901,7 +1218,7 @@ qui lisent du français le demandent par `?lang=fr`. Le témoin d'avant l'interv
   dans Chrome (bureau, et téléphone émulé).
 - Reportée par le cahier des charges (section 77) : la synchronisation sonore avancée entre la
   musique d'ouverture et la première vidéo. Rien n'a été développé sur ce sujet.
-- Hors de cette version : visuels générés, plusieurs artistes, mise en ligne automatique.
+- Hors de cette version : plusieurs artistes, mise en ligne automatique.
 
 ## Poste de développement (relevé du 12/11/2026, inchangé le 27/11/2026)
 

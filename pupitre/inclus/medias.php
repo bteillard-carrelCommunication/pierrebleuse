@@ -91,6 +91,23 @@ function fichier_controler(string $chemin, string $nom_origine, array $attendus 
 }
 
 /**
+ * Les fichiers reçus d'un champ, qu'il en accepte un ou plusieurs (`multiple`, nom en « [] ») : une liste de
+ * tableaux au format de $_FILES, un par fichier réellement choisi.
+ */
+function fichiers_recus(string $champ): array
+{
+    $f = $_FILES[$champ] ?? null;
+    if (!is_array($f) || !isset($f['name'])) return [];
+    if (!is_array($f['name'])) return ((string) $f['name'] === '') ? [] : [$f];
+    $l = [];
+    foreach ($f['name'] as $i => $nom) {
+        if ((string) $nom === '') continue;
+        $l[] = ['name' => $nom, 'type' => $f['type'][$i] ?? '', 'tmp_name' => $f['tmp_name'][$i] ?? '', 'error' => $f['error'][$i] ?? UPLOAD_ERR_NO_FILE, 'size' => $f['size'][$i] ?? 0];
+    }
+    return $l;
+}
+
+/**
  * Range un fichier reçu ($_FILES) dans la médiathèque. Rend l'identifiant du média, ou une
  * chaîne : le message d'erreur.
  */
@@ -240,6 +257,7 @@ const OBJETS_A_MEDIAS = [
     'blocs' => ['Bloc', 'visuels', '', []],
     'disques' => ['Album', 'disque', 'id', []],
     'articles' => ['Article de presse', 'article', 'id', []],
+    'communications' => ['Publication', 'communication', 'id', []],
 ];
 
 /**
@@ -255,6 +273,7 @@ function media_emplois(int $id): array
         $libelle = $u['objet'] === 'blocs' ? (blocs_tous()[$u['objet_id']]['nom'] ?? $u['objet_id']) : '';
         if ($u['objet'] === 'disques') $libelle = (string) bd_valeur('SELECT titre FROM disques WHERE id = ?', [$u['objet_id']]);
         if ($u['objet'] === 'articles') $libelle = (string) bd_valeur('SELECT titre_en FROM articles WHERE id = ?', [$u['objet_id']]);
+        if ($u['objet'] === 'communications') $libelle = (string) bd_valeur('SELECT titre FROM communications WHERE id = ?', [$u['objet_id']]);
         $adresse = $page === '' ? '' : url($page, $fixes + ($param !== '' ? [$param => $u['objet_id']] : [])) . ($u['objet'] === 'blocs' ? '#' . $u['objet_id'] : '');
         $e[] = [$nom . ' « ' . preg_replace('/\*/', '', $libelle) . ' »' . ((int) $u['affiche_id'] === $id && (int) $u['media_id'] !== $id ? ' (image d\'attente)' : '') . ($u['publie'] ? '' : ' · non publié'), $adresse];
     }

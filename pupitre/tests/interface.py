@@ -131,7 +131,7 @@ AUDIT = r'''(function(){
 
 PAGES_AUDIT = [('bord', {}), ('agenda', {}), ('concert', {'id': 'nouveau'}), ('blocs', {}), ('bloc', {'cle': 'bio'}), ('visuels', {}), ('presse', {}), ('article', {'id': 'nouveau'}),
                ('disques', {}), ('musiques', {}), ('traductions', {}), ('traductions', {'section': 'concerts'}), ('site', {}), ('parcours', {}), ('orchestres', {}), ('carte', {'nouvelle': '1'}), ('annuaire', {}),
-               ('medias', {}), ('editorial', {}), ('social', {}), ('newsletter', {}), ('communication', {'id': 'nouvelle'}), ('notifications', {}), ('recherche', {'q': 'paris'}),
+               ('medias', {}), ('editorial', {}), ('social', {}), ('newsletter', {}), ('communication', {'id': 'nouvelle'}), ('modeles', {}), ('modeles_lettre', {}), ('notifications', {}), ('recherche', {'q': 'paris'}),
                ('comptes', {}), ('reglages', {}), ('base', {}), ('journal', {}), ('interface', {}), ('apparence', {}), ('imports', {})]
 
 
@@ -145,7 +145,17 @@ def cadre():
             active: (document.querySelector('.menu [aria-current="page"]') || {}).textContent, fil: document.querySelector(".fil-ariane").innerText.replace(/\\n/g, " > "),
             burger: getComputedStyle(document.querySelector("[data-ouvrir-menu]")).display, largeur: document.querySelector(".lateral").getBoundingClientRect().width})'''))
         print('   ', e)
-        verifier(e['ouvertes'] == ['site'] and e['active'].strip() == 'Concerts' and 'Concerts' in e['fil'] and 'Données' in e['fil'], 'menu : la section « Site internet » est ouverte, « Concerts » est active, le fil d\'Ariane dit où l\'on est')
+        verifier(e['ouvertes'] == [] and e['active'].strip() == 'Concerts' and 'Concerts' in e['fil'], 'menu : « Concerts » est au premier niveau, actif sur l\'agenda ; le fil d\'Ariane dit où l\'on est')
+        ordre = c.js('Array.prototype.map.call(document.querySelectorAll(".menu__liste > li > .menu__lien .menu__libelle, .menu__liste > li > details > summary .menu__libelle"), function(x){return x.textContent.trim()})')
+        verifier(ordre == ['Tableau de bord', 'Pilotage de la communication', 'Concerts', 'Albums', 'Carrière', 'Site internet', 'Médiathèque', 'Administration'], 'menu : huit entrées, dans l\'ordre voulu, concerts et albums à part (%s)' % ' · '.join(ordre))
+        aller(c, 'disques')
+        e = json.loads(c.js('''JSON.stringify({active: (document.querySelector('.menu [aria-current="page"]') || {}).textContent, ouvertes: Array.prototype.map.call(document.querySelectorAll(".menu__section[open]"), function(d){return d.getAttribute("data-section")}), h1: document.querySelector("h1").textContent})'''))
+        verifier(e['active'].strip() == 'Albums' and e['h1'].strip() == 'Albums' and e['ouvertes'] == [], 'menu : « Albums » est un écran à part, actif sur la liste des albums')
+        aller(c, 'presse')
+        e = json.loads(c.js('''JSON.stringify({ouvertes: Array.prototype.map.call(document.querySelectorAll(".menu__section[open]"), function(d){return d.getAttribute("data-section")}),
+            active: (document.querySelector('.menu [aria-current="page"]') || {}).textContent, fil: document.querySelector(".fil-ariane").innerText.replace(/\\n/g, " > "),
+            burger: getComputedStyle(document.querySelector("[data-ouvrir-menu]")).display})'''))
+        verifier(e['ouvertes'] == ['site'] and e['active'].strip() == 'Presse' and 'Presse' in e['fil'] and 'Données' in e['fil'], 'menu : sur la presse, la section « Site internet » est ouverte, « Presse » est active')
         verifier(e['burger'] == 'none', 'écran large : pas de bouton de menu, le menu est en place')
         # ouvrir une autre section : retenue à la page suivante
         c.js('document.querySelector(\'[data-section="carriere"] > summary\').click()'); c.attendre(0.3)
@@ -227,12 +237,19 @@ def communication():
         verifier('aucune action de communication' in alerte, 'alerte « concert sans communication » : ' + alerte[:90])
         concert = json.loads(php('$c = array_values(array_filter(concerts_a_communiquer(), fn($x) => $x["annonce"]))[1]; echo json_encode(["id" => $c["id"], "titre" => $c["titre"], "date" => $c["prochaine"]], JSON_UNESCAPED_UNICODE);'))
         # --- une publication programmée, rattachée à un concert
-        c.js('document.querySelector(\'#concerts a[href*="concert=%d"]\').click()' % concert['id']); c.attendre(1.2)
-        verifier(c.js('document.querySelector(\'[name="concerts[]"][value="%d"]\').checked' % concert['id']), '« Prévoir », sur la ligne d\'un concert, ouvre une action déjà rattachée à ce concert')
-        remplir(c, {'canal': 'instagram', 'titre': '[essai] Annonce du concert', 'texte': '[essai] Texte de la publication.', 'statut': 'programmee'})
+        # « Prévoir », sur la ligne d'un concert, est un envoi d'un clic qui prépare les publications du concert, déjà rédigées (essayé en détail
+        # dans nouveautes.py, partie « modeles ») : ici, on vérifie le bouton, puis on ouvre la « Publication libre » du concert, rattachée à lui
+        verifier(c.js('!!document.querySelector(\'#concerts form[action*="prevoir"] input[name="concert"][value="%d"]\')' % concert['id']), '« Prévoir », sur la ligne d\'un concert, est un envoi d\'un clic : il prépare les publications de ce concert')
+        aller(c, 'communication', id='nouvelle', concert=concert['id'], modele='libre')          # sans modèle : aucun visuel ne se génère, rien ne reste dans la médiathèque
+        verifier(c.js('document.querySelector(\'[name="concerts[]"][value="%d"]\').checked' % concert['id']), 'la « Publication libre » d\'un concert s\'ouvre déjà rattachée à ce concert')
+        # un seul réseau coché, et sans la case de l'IA : aucun texte n'est demandé, aucun appel ne part
+        c.js('Array.prototype.forEach.call(document.querySelectorAll(\'input[name="canaux[]"]\'), function(e){ e.checked = e.value === "instagram"; });')
+        remplir(c, {'titre': '[essai] Annonce du concert', 'texte': '[essai] Texte de la publication.', 'statut': 'programmee', 'adapter': False})
         envoyer(c, '#fiche .actions--bas button[type="submit"]')
         verifier('date prévue' in message(c), 'programmée sans date : refusée (%s)' % message(c)[:70])
-        verifier(c.js('document.querySelector(\'[name="titre"]\').value') == '[essai] Annonce du concert' and c.js('document.querySelector(\'[name="concerts[]"][value="%d"]\').checked' % concert['id']), 'après l\'erreur, la saisie est gardée')
+        verifier(c.js('document.querySelector(\'[name="titre"]\').value') == '[essai] Annonce du concert' and c.js('document.querySelector(\'[name="concerts[]"][value="%d"]\').checked' % concert['id'])
+                 and c.js('Array.prototype.filter.call(document.querySelectorAll(\'input[name="canaux[]"]\'), function(e){return e.checked}).map(function(e){return e.value}).join(",")') == 'instagram' and not c.js('document.querySelector(\'[name="adapter"]\').checked'),
+                 'après l\'erreur, la saisie est gardée (texte, concert, réseau coché)')
         remplir(c, {'date_prevue': dans(3), 'heure_prevue': '18:30'})
         envoyer(c, '#fiche .actions--bas button[type="submit"]')
         page_saine(c, 'enregistrement : ' + message(c)[:40])
@@ -327,7 +344,7 @@ TABLEAUX = r'''
 })()
 '''
 PAGES_TABLEAUX = [('agenda', {}), ('editorial', {}), ('social', {}), ('newsletter', {}), ('presse', {}), ('disques', {}), ('orchestres', {}), ('carte', {}),
-                  ('annuaire', {}), ('langues', {}), ('traductions', {'section': 'presse'}), ('apercus', {}), ('depots', {}), ('resultats', {}), ('veille', {}), ('courrier', {}), ('courrier', {'vue': 'envois'}), ('comptes', {}), ('journal', {}), ('base', {}), ('imports', {}), ('bord', {}), ('concert', {'id': 'nouveau'})]
+                  ('annuaire', {}), ('langues', {}), ('traductions', {'section': 'presse'}), ('apercus', {}), ('depots', {}), ('resultats', {}), ('regles', {}), ('modeles', {}), ('modeles_lettre', {}), ('aide', {}), ('veille', {}), ('courrier', {}), ('courrier', {'vue': 'envois'}), ('comptes', {}), ('journal', {}), ('base', {}), ('imports', {}), ('bord', {}), ('concert', {'id': 'nouveau'})]
 
 
 def tableaux():

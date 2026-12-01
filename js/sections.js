@@ -852,6 +852,60 @@
     });
   }
 
+  /* ---------- Lettre d'information : inscription ---------------------------- */
+  /* Le formulaire envoie l'adresse à Pupitre (pupitre/inscription.php, ou l'adresse que Pupitre
+     écrit dans data/site.js), qui répond en JSON ; Pupitre envoie un e-mail de confirmation, et
+     l'adresse n'est inscrite qu'une fois ce lien cliqué. Sans script, le formulaire s'envoie tout
+     seul et Pupitre répond par une page. Le champ « site_web » est un piège à robots : il doit
+     rester vide. La langue du visiteur part avec l'adresse : les mails et la lettre la suivront. */
+  function installerLettre() {
+    var f = document.querySelector('form[data-lettre]');
+    if (!f) return;
+    var etat = f.querySelector('[data-lettre-etat]');
+    var bouton = f.querySelector('button[type="submit"]');
+    var langue = f.querySelector('input[name="langue"]');
+    if (langue) langue.value = C.langue;
+    /* l'adresse absolue écrite par Pupitre (data/site.js) ne sert que si elle est de la même origine que la
+       page, ou sur un poste de développement (localhost) : un fichier de données déposé sur un autre serveur
+       ne doit jamais envoyer les inscriptions ailleurs qu'au Pupitre qui sert ce site */
+    var adresse = f.getAttribute('action');
+    var absolue = C.site && C.site.lettre && C.site.lettre.inscription;
+    if (absolue && /^https?:\/\//i.test(absolue)) {
+      try {
+        var o = new URL(absolue, window.location.href);
+        if (o.origin === window.location.origin || /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) { adresse = absolue; f.setAttribute('action', adresse); }
+      } catch (e) { /* adresse illisible : on garde l'attribut */ }
+    }
+    function dire(cle, erreur) {
+      if (!etat) return;
+      etat.textContent = C.brut(C.t(cle));
+      etat.hidden = false;
+      etat.classList.toggle('est-erreur', !!erreur);
+    }
+    /* retour d'un lien de mail (confirmation, désinscription) ou d'un envoi sans script : Pupitre renvoie
+       vers ?lettre=<etat>#suivre, et l'état se lit ici */
+    var p = C.parametres();
+    var retour = p ? p.get('lettre') : null;
+    var retours = { merci: 'lettre.merci', confirmee: 'lettre.confirmee', deja_confirmee: 'lettre.deja_confirmee', desinscrite: 'lettre.desinscrite', lien_invalide: 'lettre.lien_invalide', invalide: 'lettre.invalide', echec: 'lettre.echec' };
+    if (retour && retours[retour]) dire(retours[retour], retour === 'lien_invalide' || retour === 'invalide' || retour === 'echec');
+    f.addEventListener('submit', function (e) {
+      if (!window.fetch || !window.FormData) return;            /* envoi classique : Pupitre répond par une page */
+      e.preventDefault();
+      var email = f.querySelector('input[name="email"]');
+      if (!email || !email.value || (email.checkValidity && !email.checkValidity())) { dire('lettre.invalide', true); if (email) email.focus(); return; }
+      if (bouton) bouton.disabled = true;
+      dire('lettre.envoi');
+      fetch(adresse, { method: 'POST', body: new FormData(f), headers: { 'Accept': 'application/json' }, credentials: 'omit' })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j || {} }; }); })
+        .then(function (x) {
+          if (x.ok && x.j.ok) { dire('lettre.merci'); f.reset(); if (langue) langue.value = C.langue; }
+          else dire(x.j.code === 'invalide' ? 'lettre.invalide' : 'lettre.echec', true);
+        })
+        .catch(function () { dire('lettre.echec', true); })
+        .then(function () { if (bouton) bouton.disabled = false; });
+    });
+  }
+
   /* ---------- Tout rendre -------------------------------------------------- */
 
   function tenter(nom, fn) {
@@ -868,8 +922,15 @@
       tenter('téléchargements', rendreTelechargements);
       tenter('contacts', rendreContacts);
       tenter('réseaux', rendreReseaux);
+      tenter('lettre', installerLettre);
     },
     ecrireDate: ecrireDate,
-    videos: blocsVideo
+    videos: blocsVideo,
+    /* le panneau accordéon (albums, articles), prêté à l'agenda pour la fiche d'un concert */
+    panneau: {
+      basculer: basculerPanneau,
+      fermer: fermerPanneau,
+      ouvert: function () { return panneau; }
+    }
   };
 })();

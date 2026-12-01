@@ -19,14 +19,14 @@ window.VISUELS = {
     "elements": [
       {
         "type": "video",
-        "src": "assets/media/captation.mp4",
-        "affiche": "assets/media/captation-affiche.jpg",
+        "src": "assets/pupitre/20261128-4558880d-itwcroisee-makelableuse-web.mp4",
+        "affiche": "assets/pupitre/20261128-0657f041-itwcroisee-makelableuse-couverture.png",
         "son": true,
-        "piste": "data/captation.json",
         "alt": {
           "en": "Pierre Bleuse in concert, excerpts from a filmed performance",
           "fr": "Pierre Bleuse en concert, extraits d'une captation"
-        }
+        },
+        "credit": "Philharmonie de Paris"
       }
     ]
   },

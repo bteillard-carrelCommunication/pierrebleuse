@@ -8,13 +8,16 @@ Sert, sur 127.0.0.1 :
                    leurs publications Instagram et Facebook avec leurs mesures ; l'en-tête X-Mc-Auth doit valoir
                    « jeton-essai », le paramètre userId « 42 » ;
   /actualites/…    un faux flux d'actualités (RSS), tel que le rend une recherche d'actualités ;
-  /pages/…         de fausses pages web citées par le flux.
+  /pages/…         de fausses pages web citées par le flux ;
+  /flux/rss.xml    un flux RSS avec ETag (la relecture conditionnelle reçoit 304), /flux/atom.xml un flux Atom,
+  /pages/rubrique.html une page surveillée (un lien nouveau citant l'artiste à partir du second passage),
+  /pages/attendu.html une adresse annoncée (404 trois fois, puis l'article) : les sources suivies de la veille.
 Et, si un second port est donné, une fausse boîte aux lettres IMAP (sans chiffrement) : une réponse, un message
 d'absence et un rejet ; identifiant « essai », mot de passe « secret ».
 
 Les essais (tests/nouveautes.py) le lancent eux-mêmes et l'arrêtent. Rien ici n'est une donnée réelle.
 """
-import datetime, json, socketserver, sys, threading
+import datetime, json, re, socketserver, sys, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -84,6 +87,80 @@ class Web(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(corps)
 
+    def recherche(self, texte):
+        src = 'https://exemple.test/evenement?utm_source=essai&id=42'
+        if "Fiche d'un album" in texte:
+            r = {'champs': {
+                'maison': {'valeur': 'Label d\'essai', 'source': src, 'confiance': 'haute'},
+                'annee': {'valeur': '2026', 'source': src, 'confiance': 'haute'},
+                'descriptif': {'valeur': 'A recording of works by Ravel.', 'source': src, 'confiance': 'moyenne'},
+                'oeuvres': {'valeur': ['Maurice Ravel : La Valse', 'Maurice Ravel : Boléro'], 'source': src, 'confiance': 'haute'},
+                'ensemble': {'valeur': 'Ne doit pas être proposé car déjà renseigné', 'source': src, 'confiance': 'haute'},
+                'compositeurs': {'valeur': ['Maurice Ravel'], 'source': '', 'confiance': 'haute'},
+                'interpretes': {'valeur': ['Quelqu\'un'], 'source': src, 'confiance': 'faible'}},
+                'liens': [{'nature': 'ecoute', 'nom': 'Spotify', 'url': 'https://open.spotify.com/album/essai?utm_medium=x', 'source': src, 'confiance': 'haute'},
+                          {'nature': 'commande', 'nom': 'Boutique', 'url': 'https://boutique.exemple.test/essai', 'source': src, 'confiance': 'moyenne'}],
+                'remarques': 'Réponse du faux service.'}
+        else:
+            date = re.search(r'"date": "(\d{4}-\d{2}-\d{2})"', texte)
+            r = {'champs': {
+                'salle': {'valeur': 'Salle d\'essai', 'source': src, 'confiance': 'haute'},
+                'ville': {'valeur': 'Villeessai', 'source': src, 'confiance': 'haute'},
+                'pays': {'valeur': 'France', 'source': src, 'confiance': 'moyenne'},
+                'lien_billetterie': {'valeur': 'https://billetterie.exemple.test/e/42?utm_campaign=essai', 'source': src, 'confiance': 'haute'},
+                'description': {'valeur': 'An evening of works by Debussy and Ravel.', 'source': src, 'confiance': 'moyenne'},
+                'ensemble': {'valeur': 'Ne doit pas être proposé car déjà renseigné', 'source': src, 'confiance': 'haute'},
+                'mentions': {'valeur': 'Sans source : à écarter', 'source': '', 'confiance': 'haute'},
+                'page_organisateur': {'valeur': 'https://organisateur.exemple.test/', 'source': src, 'confiance': 'faible'}},
+                'heures': [{'date': date.group(1) if date else '2030-01-01', 'heure': '20h30', 'source': src, 'confiance': 'haute'}],
+                'programme': [{'compositeur': 'Claude Debussy', 'oeuvre': 'La Mer', 'source': src, 'confiance': 'haute'}, {'compositeur': 'Maurice Ravel', 'oeuvre': 'Daphnis et Chloé, suite n° 2', 'source': src, 'confiance': 'haute'}],
+                'participants': [{'nom': 'Pierre Bleuse', 'role': 'conductor', 'source': src, 'confiance': 'haute'}, {'nom': 'Soliste d\'essai', 'role': 'piano', 'source': src, 'confiance': 'haute'}],
+                'remarques': 'Réponse du faux service.'}
+        texte_reponse = 'Voici ce que j\'ai lu.\n```json\n' + json.dumps(r, ensure_ascii=False) + '\n```'
+        return {'id': 'msg_essai', 'type': 'message', 'role': 'assistant', 'model': 'faux', 'stop_reason': 'end_turn',
+                'usage': {'input_tokens': 900, 'output_tokens': 300, 'server_tool_use': {'web_search_requests': 2}},
+                'content': [{'type': 'text', 'text': texte_reponse, 'citations': [{'url': 'https://exemple.test/evenement', 'title': 'Page d\'essai'}]}]}
+
+    def do_POST(self):
+        # une fausse API de l'IA : la réponse arrive en flux, comme la vraie, et suit le schéma demandé
+        u = urlparse(self.path)
+        corps = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)) or b'{}')
+        if u.path != '/anthropic/v1/messages':
+            return self.rendre(404, {'type': 'error', 'error': {'type': 'not_found_error'}})
+        if self.headers.get('x-api-key') != 'cle-essai':
+            return self.rendre(401, {'type': 'error', 'error': {'type': 'authentication_error', 'message': 'invalid x-api-key'}})
+        blocs = corps.get('messages', [{}])[0].get('content', [])
+        if isinstance(blocs, str):
+            blocs = [{'type': 'text', 'text': blocs}]
+        texte = ' '.join(b.get('text', '') for b in blocs if b.get('type') == 'text')
+        if corps.get('tools'):
+            # la recherche sur le web (ia_chercher) : réponse complète, non diffusée, qui finit par un bloc JSON ; les cas piégés y sont : ils doivent être écartés
+            return self.rendre(200, self.recherche(texte))
+        champs = corps.get('output_config', {}).get('format', {}).get('schema', {}).get('properties', {})
+        if 'alt' in champs:
+            if not any(b.get('type') == 'image' and b.get('source', {}).get('type') == 'base64' and b['source'].get('data') for b in blocs):
+                return self.rendre(400, {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'image attendue'}})
+            reponse = {'alt': 'A conductor on the podium, arms raised, seen from the orchestra', 'position': [42, 30], 'mobile': [55, 28], 'remarque': 'Réponse du faux service.'}
+        else:
+            titre = re.search(r'"titre": "([^"]+)"', texte)
+            reseau = re.search(r'Réseau : (.+)', texte)
+            depart = re.search(r'<<<\n(.*?)\n>>>', texte, re.S)
+            if depart:      # un texte de départ : le faux service l'« adapte » en nommant le réseau
+                reponse = {'texte': '%s (adapted for %s) #essai' % (depart.group(1).strip()[:200], reseau.group(1).strip() if reseau else '?'), 'remarques': 'Réponse du faux service.'}
+            else:
+                modele = re.search(r'## Modèle de publication : (.+)', corps.get('system', ''))          # le modèle de la publication a bien atteint la consigne
+                presse = ' [presse]' if ('Ce que la presse a dit de ce concert' in texte and 'A superb evening' in texte) else ''           # les extraits vérifiés d'un retour sur concert sont fournis
+                reponse = {'texte': 'On stage soon: %s. #essai%s%s' % (titre.group(1) if titre else 'a concert', ' [modèle : %s]' % modele.group(1).strip() if modele else '', presse), 'remarques': 'Réponse du faux service.'}
+        evenements = [
+            ('message_start', {'type': 'message_start', 'message': {'model': corps.get('model', 'faux'), 'usage': {'input_tokens': 120}}}),
+            ('content_block_start', {'type': 'content_block_start', 'index': 0, 'content_block': {'type': 'text', 'text': ''}}),
+            ('content_block_delta', {'type': 'content_block_delta', 'index': 0, 'delta': {'type': 'text_delta', 'text': json.dumps(reponse)}}),
+            ('content_block_stop', {'type': 'content_block_stop', 'index': 0}),
+            ('message_delta', {'type': 'message_delta', 'delta': {'stop_reason': 'end_turn'}, 'usage': {'output_tokens': 40}}),
+            ('message_stop', {'type': 'message_stop'}),
+        ]
+        self.rendre(200, ''.join('event: %s\ndata: %s\n\n' % (n, json.dumps(d)) for n, d in evenements), 'text/event-stream')
+
     def do_GET(self):
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -104,9 +181,59 @@ class Web(BaseHTTPRequestHandler):
         if u.path.startswith('/actualites/'):
             fmt = '%a, %d %b %Y %H:%M:%S GMT'
             return self.rendre(200, RSS % {'port': self.server.server_address[1], 'd1': jour(2).strftime(fmt), 'd2': jour(5).strftime(fmt)}, 'application/rss+xml')
+        # ---- sources suivies de la veille (inclus/veille_sources.php) ----
+        port = self.server.server_address[1]
+        fmt = '%a, %d %b %Y %H:%M:%S GMT'
+        if u.path == '/flux/rss.xml':
+            # un flux RSS avec un ETag : la seconde lecture conditionnelle reçoit 304
+            if self.headers.get('If-None-Match') == '"essai-rss-1"':
+                self.send_response(304); self.end_headers(); return
+            corps = (RSS % {'port': port, 'd1': jour(2).strftime(fmt), 'd2': jour(5).strftime(fmt)}).encode()
+            self.send_response(200); self.send_header('Content-Type', 'application/rss+xml; charset=utf-8'); self.send_header('ETag', '"essai-rss-1"'); self.send_header('Content-Length', str(len(corps))); self.end_headers(); self.wfile.write(corps); return
+        if u.path == '/flux/atom.xml':
+            return self.rendre(200, ATOM % {'port': port, 'd1': jour(1).strftime('%Y-%m-%dT%H:%M:%SZ'), 'd2': jour(9).strftime('%Y-%m-%dT%H:%M:%SZ')}, 'application/atom+xml')
+        if u.path == '/pages/rubrique.html':
+            # une page surveillée : au second passage, un lien nouveau qui cite l'artiste
+            COMPTEURS['rubrique'] = COMPTEURS.get('rubrique', 0) + 1
+            return self.rendre(200, RUBRIQUE % {'nouveau': NOUVEAU_LIEN if COMPTEURS['rubrique'] >= 2 else ''}, 'text/html')
+        if u.path == '/pages/attendu.html':
+            # une adresse annoncée : absente trois fois (la découverte, puis deux relevés), puis l'article paraît
+            COMPTEURS['attendu'] = COMPTEURS.get('attendu', 0) + 1
+            if COMPTEURS['attendu'] <= 3:
+                return self.rendre(404, '<!doctype html><title>Page introuvable</title><p>404', 'text/html')
+            return self.rendre(200, PAGES_SOURCES['attendu.html'], 'text/html')
+        if u.path.startswith('/pages/') and u.path[7:] in PAGES_SOURCES:
+            return self.rendre(200, PAGES_SOURCES[u.path[7:]], 'text/html')
         if u.path.startswith('/pages/') and u.path[7:] in PAGES:
             return self.rendre(200, PAGES[u.path[7:]], 'text/html')
         self.rendre(404, 'introuvable', 'text/plain')
+
+
+# ---------- sources suivies de la veille : un flux Atom, une page surveillée, une adresse annoncée ----------
+COMPTEURS = {}
+ATOM = '''<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Salle d'essai</title><id>tag:essai,2026:salle</id><updated>%(d1)s</updated>
+<entry><title>Pierre Bleuse dirige la Symphonie fantastique</title><link rel="alternate" href="http://127.0.0.1:%(port)d/pages/atom-1.html"/><id>tag:essai,2026:atom-1</id><updated>%(d1)s</updated><summary>Un concert d'essai, salle comble.</summary><author><name>Rédaction</name></author></entry>
+<entry><title>Saison 2027 : la programmation</title><link href="http://127.0.0.1:%(port)d/pages/atom-2.html"/><id>tag:essai,2026:atom-2</id><updated>%(d2)s</updated><summary>Rien sur l'artiste ici.</summary></entry>
+</feed>'''
+RUBRIQUE = '''<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Musique · Journal d'essai</title></head><body>
+<h1>Musique</h1><ul><li><a href="/pages/critique-madrid.html">Critique : une soirée à Madrid</a></li><li><a href="/pages/autre.html">Un autre article, sans rapport</a></li><li><a href="#haut">Haut de page</a></li><li><a href="mailto:redaction@essai.test">Écrire</a></li>%(nouveau)s</ul></body></html>'''
+NOUVEAU_LIEN = '<li><a href="nouveau-bleuse.html">Entretien : Pierre Bleuse à Göteborg</a></li>'
+
+
+def article_essai(titre, texte):
+    return ('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>%s · Journal d\'essai</title><meta property="og:site_name" content="Journal d\'essai">'
+            '<meta property="article:published_time" content="%s"><meta name="description" content="%s"></head><body><article><h1>%s</h1>%s</article></body></html>'
+            % (titre, jour(0).strftime('%Y-%m-%d'), texte[:120], titre, ''.join('<p>%s</p>' % texte for _ in range(6))))
+
+
+PAGES_SOURCES = {
+    'nouveau-bleuse.html': article_essai('Entretien : Pierre Bleuse à Göteborg', 'Le chef Pierre Bleuse fait ses débuts à Göteborg avec la Cinquième de Mahler : rencontre avant la première répétition, dans une salle encore vide.'),
+    'autre.html': article_essai('Un autre article, sans rapport', 'Une chronique qui ne parle pas de l\'artiste suivi par la veille, mais de tout autre chose, longuement, pour faire une vraie page.'),
+    'atom-1.html': article_essai('Pierre Bleuse dirige la Symphonie fantastique', 'Compte rendu d\'essai du concert, avec un orchestre d\'essai et un public d\'essai, dans une salle d\'essai.'),
+    'atom-2.html': article_essai('Saison 2027 : la programmation', 'La saison prochaine en détail, sans l\'artiste.'),
+    'attendu.html': article_essai('Pierre Bleuse, portrait d\'un chef', 'L\'article attendu, enfin paru : un long portrait du chef Pierre Bleuse, de l\'Ensemble intercontemporain à Odense, qui compte largement plus de quatre cents caractères pour passer pour une vraie page et non pour une page vide.'),
+}
 
 
 # ---------- une fausse boîte IMAP : juste ce que Pupitre lui demande ----------

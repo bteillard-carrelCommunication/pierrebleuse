@@ -18,10 +18,10 @@ if (est_post()) {
                 . ($r['pages_version'] ? ' (' . pluriel($r['pages_version'], 'page n\'a reçu', 'pages n\'ont reçu') . ' que le nouveau numéro de version)' : '')
                 . ($r['medias'] ? ', ' . pluriel($r['medias'], 'média copié', 'médias copiés') : '')
                 . ($r['representations'] ? ', ' . pluriel($r['representations'], 'représentation passée à « publiée »', 'représentations passées à « publiée »') : '')
-                . '. Version des scripts : ' . $r['version'] . '. La mise en ligne (envoi vers le serveur) reste à faire à la main.');
+                . '. Version des scripts : ' . $r['version'] . '. ' . publication_suite());
         } elseif (recu('action') === 'version') {
             $r = publier(true);
-            message('ok', 'Version des scripts et des feuilles de style renouvelée : ' . $r['version'] . '. Les navigateurs rechargeront ces fichiers. La mise en ligne reste à faire à la main.');
+            message('ok', 'Version des scripts et des feuilles de style renouvelée : ' . $r['version'] . '. Les navigateurs rechargeront ces fichiers. ' . publication_suite());
         } elseif (recu('action') === 'revenir') {
             $r = publication_revenir();
             message('ok', 'Le site est revenu à son état d\'avant la publication du ' . $r['publication_defaite'] . ' : ' . pluriel($r['fichiers'], 'fichier remis', 'fichiers remis') . ' en place'
@@ -142,7 +142,7 @@ $libelles = ['modifie' => ['modifié', 'puce--alerte'], 'nouveau' => ['nouveau',
     <?php else: ?>
       <p class="aide">La publication revient au pilote.</p>
     <?php endif; ?>
-    <p class="aide">Publier écrit les fichiers du site sur ce poste. La mise en ligne reste manuelle.</p>
+    <p class="aide"><?= en_dev() ? 'Publier écrit les fichiers du site sur ce poste. La mise en ligne reste manuelle.' : 'Publier écrit les fichiers du site dans le dossier servi par ce serveur : le site est à jour aussitôt.' ?></p>
   </div>
   <div class="carte">
     <h2>Historique</h2>

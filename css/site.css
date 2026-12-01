@@ -133,14 +133,14 @@ html.js-timeout [data-revele] { opacity: 1 !important; transform: none !importan
    (toujours visibles)
    ========================================================================== */
 .barre {
-  position: fixed; inset: 0 0 auto 0; z-index: var(--z-nav);
+  position: fixed; top: 0; right: 0; bottom: auto; left: 0; inset: 0 0 auto 0; z-index: var(--z-nav);
   display: flex; justify-content: space-between; align-items: flex-start;
   padding: 1.4rem var(--bord) calc(1.1rem + var(--barre) * 1rem);   /* marge basse plus grande une fois la barre apparue */
   pointer-events: none;
 }
 .barre > * { pointer-events: auto; }
 .barre::before {                               /* voile de la barre : il apparaît avec elle */
-  content: ''; position: absolute; inset: 0 0 -44px; z-index: -1;
+  content: ''; position: absolute; top: 0; right: 0; bottom: -44px; left: 0; inset: 0 0 -44px; z-index: -1;
   background: linear-gradient(to bottom, rgb(var(--bg-rvb)) 46%, rgb(var(--bg-rvb) / .9) 66%, rgb(var(--bg-rvb) / 0));
   opacity: var(--barre); pointer-events: none;
 }
@@ -159,11 +159,13 @@ html.js-timeout [data-revele] { opacity: 1 !important; transform: none !importan
   font-size: .72rem; letter-spacing: .18em; text-transform: uppercase;
 }
 .barre__menu a { color: rgba(241, 236, 228, .68); text-decoration: none; transition: color .3s; }
-.barre__menu a:hover, .barre__menu a:focus-visible { color: #fff; }
+.barre__menu a:hover { color: #fff; }
+.barre__menu a:focus-visible { color: #fff; }
 
 .rs { list-style: none; display: flex; align-items: center; gap: .95rem; }
 .rs a { display: grid; place-items: center; width: 1.15rem; height: 1.15rem; color: rgba(241, 236, 228, .74); transition: color .3s; }
-.rs a[href]:hover, .rs a[href]:focus-visible { color: #fff; }
+.rs a[href]:hover { color: #fff; }
+.rs a[href]:focus-visible { color: #fff; }
 .rs svg { width: 100%; height: 100%; fill: currentColor; }
 .rs .inerte { color: rgba(241, 236, 228, .3); }
 .rs li + li { position: relative; }
@@ -230,7 +232,7 @@ html.js-timeout [data-revele] { opacity: 1 !important; transform: none !importan
   .barre__burger { grid-row: 2; grid-column: 2; }
   .barre__menu { grid-row: 3; grid-column: 1 / -1; height: 0; }
   .menu-pret .barre__menu ul { top: calc(100% - .2rem); right: 16px; }
-  .barre::before { inset: 0 0 -24px; }
+  .barre::before { top: 0; right: 0; bottom: -24px; left: 0; inset: 0 0 -24px; }
   .volet { right: -3.2rem; min-width: 15rem; }
 }
 
@@ -264,10 +266,10 @@ html.js-timeout [data-revele] { opacity: 1 !important; transform: none !importan
 [data-etat="lecture"] .ecoute__icone::before { margin-left: -3px; }
 [data-etat="lecture"] .ecoute__icone::after { margin-left: 3px; }
 [data-ecouter]:hover .ecoute__icone,
-[data-ecouter]:focus-visible .ecoute__icone,
 [data-playlist]:hover .ecoute__icone,
+[data-video-lecture]:hover .ecoute__icone { border-color: #fff; box-shadow: 0 0 18px rgba(197, 205, 214, .35); }
+[data-ecouter]:focus-visible .ecoute__icone,
 [data-playlist]:focus-visible .ecoute__icone,
-[data-video-lecture]:hover .ecoute__icone,
 [data-video-lecture]:focus-visible .ecoute__icone { border-color: #fff; box-shadow: 0 0 18px rgba(197, 205, 214, .35); }
 [data-etat="lecture"] .ecoute__icone,
 [data-playlist][aria-expanded="true"] .ecoute__icone { border-color: var(--froid); }
@@ -293,7 +295,8 @@ html.js-timeout [data-revele] { opacity: 1 !important; transform: none !importan
 }
 .titre__nom { display: block; font-size: .8rem; font-weight: 400; line-height: 1.35; }
 .titre__mention { display: block; margin-top: .12rem; font-size: .66rem; line-height: 1.4; letter-spacing: .02em; color: var(--muted); }
-.titre:hover, .titre:focus-visible, .titre.est-courant { color: #fff; }
+.titre:hover, .titre.est-courant { color: #fff; }
+.titre:focus-visible { color: #fff; }
 .titre.est-courant::before { opacity: 1; }
 .titre.est-courant .titre__nom { font-weight: 500; }
 
@@ -314,7 +317,7 @@ html.js-timeout [data-revele] { opacity: 1 !important; transform: none !importan
 .js.barre-pleine .ouverture__bloc { visibility: hidden; }
 /* halo sombre sous le bloc, au-dessus de la nuée : ses cœurs blancs n'y passent pas */
 .ouverture__bloc::before {
-  content: ''; position: absolute; inset: -4.4rem -3rem; z-index: -1;
+  content: ''; position: absolute; top: -4.4rem; right: -3rem; bottom: -4.4rem; left: -3rem; inset: -4.4rem -3rem; z-index: -1;
   background: radial-gradient(closest-side, rgb(var(--bg-rvb) / .66), rgb(var(--bg-rvb) / .55) 72%, rgb(var(--bg-rvb) / 0));
   pointer-events: none;
 }
@@ -350,7 +353,7 @@ main a.hint[href], main a.hint[href]:hover { text-decoration: none; }
   transition: border-color .3s;
 }
 .hint::before {                                    /* halo sombre, comme sous les textes : le bouton se lit sur la nuée et sur les images */
-  content: ''; position: absolute; inset: -1.1rem -1.6rem -.7rem; z-index: -1;
+  content: ''; position: absolute; top: -1.1rem; right: -1.6rem; bottom: -.7rem; left: -1.6rem; inset: -1.1rem -1.6rem -.7rem; z-index: -1;
   background: radial-gradient(closest-side, rgb(var(--bg-rvb) / .6), rgb(var(--bg-rvb) / .42) 60%, rgb(var(--bg-rvb) / 0));
   pointer-events: none;
 }
@@ -361,9 +364,12 @@ main a.hint[href], main a.hint[href]:hover { text-decoration: none; }
   transition: color .3s;
 }
 .hint svg { width: 1.25rem; height: 1.25rem; animation: hint-descend 2.6s cubic-bezier(.45, 0, .2, 1) infinite; }
-.hint:hover, .hint:focus-visible { color: #fff; }
-.hint:hover .hint__rond, .hint:focus-visible .hint__rond { border-color: #fff; }
-.hint:hover .hint__mot, .hint:focus-visible .hint__mot { color: #fff; }
+.hint:hover { color: #fff; }
+.hint:focus-visible { color: #fff; }
+.hint:hover .hint__rond { border-color: #fff; }
+.hint:focus-visible .hint__rond { border-color: #fff; }
+.hint:hover .hint__mot { color: #fff; }
+.hint:focus-visible .hint__mot { color: #fff; }
 .hint--fin { opacity: 0; visibility: hidden; transition: opacity .5s ease, visibility 0s linear .5s; }
 @keyframes hint-descend {
   0%, 100% { transform: translateY(-2px); opacity: .5; }
@@ -432,13 +438,13 @@ h3.mention { margin: 0 0 1.4rem; }
   overflow-wrap: break-word;
 }
 .bio__texte::before {
-  content: ''; position: absolute; inset: -1.8rem -2rem; z-index: -1;
+  content: ''; position: absolute; top: -1.8rem; right: -2rem; bottom: -1.8rem; left: -2rem; inset: -1.8rem -2rem; z-index: -1;
   border-radius: 2.6rem;
   background: rgb(var(--bg-rvb) / .5);
   box-shadow: 0 0 3.4rem 2.8rem rgb(var(--bg-rvb) / .5);   /* le halo prolonge le fond à la même opacité : aucun bord net */
   pointer-events: none;
 }
-@media (max-width: 720px) { .bio__texte::before { inset: -1.4rem -6px; box-shadow: 0 0 2.4rem 1.4rem rgb(var(--bg-rvb) / .5); } }
+@media (max-width: 720px) { .bio__texte::before { top: -1.4rem; right: -6px; bottom: -1.4rem; left: -6px; inset: -1.4rem -6px; box-shadow: 0 0 2.4rem 1.4rem rgb(var(--bg-rvb) / .5); } }
 
 /* ------- fiches : le format de l'agenda, repris par les disques et la presse. Toutes alignées en
    haut ; marges entre les fiches augmentées de 20 % (rangées : 6 rem au lieu de 5 ; colonnes : un
@@ -475,7 +481,8 @@ h3.mention { margin: 0 0 1.4rem; }
 .fiche__titre a { text-decoration-thickness: 1px; }
 /* le titre d'une fiche de l'agenda mène à la fiche interne du concert : même dessin qu'un titre, souligné au survol */
 main .fiche__titre a.fiche__vers[href] { color: inherit; text-decoration: none; }
-main .fiche__titre a.fiche__vers[href]:hover, main .fiche__titre a.fiche__vers[href]:focus-visible { text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: rgba(197, 205, 214, .6); }
+main .fiche__titre a.fiche__vers[href]:hover { text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: rgba(197, 205, 214, .6); }
+main .fiche__titre a.fiche__vers[href]:focus-visible { text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: rgba(197, 205, 214, .6); }
 .fiche__serie { margin-top: 1.1rem; font-size: .82rem; line-height: 1.45; color: var(--froid); }
 .fiche__lieu, .fiche__ensemble { font-size: .8rem; line-height: 1.45; color: var(--muted); }
 .fiche__ensemble { margin-top: .35rem; color: rgba(241, 236, 228, .8); }
@@ -516,7 +523,8 @@ button.lien[aria-expanded="true"] { border-bottom-color: #fff; }
   color: #fff; cursor: pointer; transition: border-color .3s;
 }
 .panneau__fermer svg { width: 1.2rem; height: 1.2rem; }
-.panneau__fermer:hover, .panneau__fermer:focus-visible { border-color: #fff; }
+.panneau__fermer:hover { border-color: #fff; }
+.panneau__fermer:focus-visible { border-color: #fff; }
 .panneau .fiche__label:first-child { margin-top: 0; }
 @media (max-width: 720px) {
   .panneau { margin: 1.4rem -6px 0; }
@@ -565,7 +573,8 @@ main a.plateforme[href] {
   border: 1px solid rgba(241, 236, 228, .3); border-radius: 999px; text-decoration: none;
   font-size: .76rem; letter-spacing: .04em; color: #fff; transition: border-color .3s, background-color .3s;
 }
-main a.plateforme[href]:hover, main a.plateforme[href]:focus-visible { border-color: #fff; background: rgba(197, 205, 214, .12); }
+main a.plateforme[href]:hover { border-color: #fff; background: rgba(197, 205, 214, .12); }
+main a.plateforme[href]:focus-visible { border-color: #fff; background: rgba(197, 205, 214, .12); }
 .plateforme svg { width: 1.15rem; height: 1.15rem; flex: none; }
 /* petit diaporama : à sa place dans le panneau, de dimensions réduites */
 .diapo { flex: none; width: min(13rem, 34vw); }
@@ -573,7 +582,8 @@ main a.plateforme[href]:hover, main a.plateforme[href]:focus-visible { border-co
 .diapo__commandes { display: flex; align-items: center; justify-content: center; gap: .5rem; margin-top: .5rem; }
 .diapo__bouton { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border: 1px solid rgba(241, 236, 228, .3); border-radius: 50%; background: none; color: rgba(241, 236, 228, .85); cursor: pointer; transition: border-color .3s, color .3s; }
 .diapo__bouton svg { width: 1rem; height: 1rem; }
-.diapo__bouton:hover, .diapo__bouton:focus-visible { border-color: #fff; color: #fff; }
+.diapo__bouton:hover { border-color: #fff; color: #fff; }
+.diapo__bouton:focus-visible { border-color: #fff; color: #fff; }
 .diapo__position { min-width: 2.6rem; text-align: center; font-size: .6rem; letter-spacing: .2em; color: rgba(241, 236, 228, .8); font-variant-numeric: tabular-nums; }
 .diapo__credit { margin-top: .4rem; font-size: .62rem; line-height: 1.4; color: var(--muted); }
 .article-detail .diapo { width: min(16rem, 60vw); margin-bottom: 1.2rem; }
@@ -609,7 +619,8 @@ main a.plateforme[href]:hover, main a.plateforme[href]:focus-visible { border-co
   text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .24em; text-decoration-color: rgba(197, 205, 214, .35);
   transition: text-decoration-color .3s;
 }
-.tableau__ouvrir:hover, .tableau__ouvrir:focus-visible, .tableau__ouvrir[aria-expanded="true"] { text-decoration-color: #fff; }
+.tableau__ouvrir:hover, .tableau__ouvrir[aria-expanded="true"] { text-decoration-color: #fff; }
+.tableau__ouvrir:focus-visible { text-decoration-color: #fff; }
 .tableau__presse { display: block; margin: .55rem 0 0 auto; background: none; border-width: 0 0 1px; cursor: pointer; }
 .tableau__action .lien + .lien { margin-top: .55rem; }
 .tableau .tableau__fiche > td { padding: 0 0 2.2rem; border-top: 0; background: rgba(197, 205, 214, .05); }
@@ -685,9 +696,12 @@ main a.concert-fiche__article[href]:hover .concert-fiche__citation, main a.conce
 .carte__point { fill: var(--froid); transition: fill .3s; }
 .carte__halo { fill: rgba(197, 205, 214, .16); stroke: rgba(255, 255, 255, .0); transition: fill .3s, stroke .3s; transform-box: fill-box; transform-origin: center; transition: transform .35s cubic-bezier(.2, .7, .2, 1), fill .3s; transform: scale(.45); }
 .carte__etiquette { font-family: var(--sans); font-weight: 500; fill: #fff; paint-order: stroke; stroke: rgba(0, 0, 0, .85); stroke-linejoin: round; opacity: 0; transition: opacity .3s; pointer-events: none; }
-.carte__ville.est-actif .carte__point, .carte__ville:focus-visible .carte__point { fill: #fff; }
-.carte__ville.est-actif .carte__halo, .carte__ville:focus-visible .carte__halo { fill: rgba(255, 255, 255, .3); transform: scale(1); }
-.carte__ville.est-actif .carte__etiquette, .carte__ville:focus-visible .carte__etiquette { opacity: 1; }
+.carte__ville.est-actif .carte__point { fill: #fff; }
+.carte__ville:focus-visible .carte__point { fill: #fff; }
+.carte__ville.est-actif .carte__halo { fill: rgba(255, 255, 255, .3); transform: scale(1); }
+.carte__ville:focus-visible .carte__halo { fill: rgba(255, 255, 255, .3); transform: scale(1); }
+.carte__ville.est-actif .carte__etiquette { opacity: 1; }
+.carte__ville:focus-visible .carte__etiquette { opacity: 1; }
 /* liste des orchestres, sous la carte : trois colonnes égales (Amériques, Europe et Afrique, Asie,
    Russie et Océanie), séparées par la gouttière de la matrice ; une seule sous 721 px */
 .parcours__liste { margin-top: 7vh; }
@@ -709,8 +723,10 @@ main a.concert-fiche__article[href]:hover .concert-fiche__citation, main a.conce
   background: #fff; box-shadow: 0 0 8px 2px rgba(197, 205, 214, .45);
   opacity: 0; transition: opacity .3s;
 }
-.orchestres li.est-actif, .orchestres li:focus-visible { color: #fff; padding-left: 1rem; outline: none; }
-.orchestres li.est-actif::before, .orchestres li:focus-visible::before { opacity: 1; }
+.orchestres li.est-actif { color: #fff; padding-left: 1rem; outline: none; }
+.orchestres li:focus-visible { color: #fff; padding-left: 1rem; outline: none; }
+.orchestres li.est-actif::before { opacity: 1; }
+.orchestres li:focus-visible::before { opacity: 1; }
 .orchestres__ville { margin-left: .6em; font-size: .7rem; letter-spacing: .04em; color: var(--muted); white-space: nowrap; }
 @media (max-width: 720px) {
   .parcours .bloc-droite + .bloc-droite { margin-top: 0; }
@@ -791,7 +807,7 @@ main a.concert-fiche__article[href]:hover .concert-fiche__citation, main a.conce
    ========================================================================== */
 .visuel { height: 100vh; height: 100svh; overflow: hidden; }
 .visuel__media {
-  position: absolute; inset: 0; width: 100%; height: 100%;
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; inset: 0; width: 100%; height: 100%;
   object-fit: cover; opacity: var(--fond, 1);
   pointer-events: none; -webkit-touch-callout: none; user-select: none;
 }
@@ -802,7 +818,7 @@ main a.concert-fiche__article[href]:hover .concert-fiche__citation, main a.conce
    En attendant, l'image est dans la pénombre (pas d'éclair au chargement) ; elle revient en pleine
    lumière si le traitement échoue, si le contexte est perdu ou si le script ne démarre pas. */
 .visuel__lumiere {
-  position: absolute; inset: 0; width: 100%; height: 100%;
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; inset: 0; width: 100%; height: 100%;
   opacity: 0; transition: opacity .8s ease; pointer-events: none;
 }
 .lumiere-prete .visuel__lumiere { opacity: var(--fond, 1); }
@@ -810,8 +826,8 @@ main a.concert-fiche__article[href]:hover .concert-fiche__citation, main a.conce
 .js .visuel--lumiere:not(.lumiere-echec):not(.lumiere-perdue) img.visuel__media { filter: brightness(.14); }
 html.js-timeout .visuel--lumiere:not(.lumiere-prete) img.visuel__media { filter: none; }
 @media (prefers-reduced-motion: reduce) { .visuel__lumiere, .lumiere-prete img.visuel__media { transition: none; } }
-.visuel__yt { position: absolute; inset: 0; display: grid; place-items: center; background: var(--bg); }
-.visuel__yt iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.visuel__yt { position: absolute; top: 0; right: 0; bottom: 0; left: 0; inset: 0; display: grid; place-items: center; background: var(--bg); }
+.visuel__yt iframe { position: absolute; top: 0; right: 0; bottom: 0; left: 0; inset: 0; width: 100%; height: 100%; border: 0; }
 .visuel__consentement { position: relative; max-width: 31rem; padding: 1rem 1.4rem; text-align: center; }
 .visuel__consentement p { font-size: .84rem; line-height: 1.5; font-weight: 400; color: rgba(241, 236, 228, .9); }
 .visuel__consentement .bouton { margin-top: 1.1rem; }
@@ -832,7 +848,8 @@ html.js-timeout .visuel--lumiere:not(.lumiere-prete) img.visuel__media { filter:
 .visuel__bouton .ecoute__icone { width: 2.2rem; height: 2.2rem; background: rgb(var(--bg-rvb) / .35); }
 .visuel__bouton--fleche { width: 1.9rem; height: 1.9rem; border: 1px solid rgba(241, 236, 228, .3); background: rgb(var(--bg-rvb) / .35); transition: border-color .3s, color .3s; }
 .visuel__bouton--fleche svg { width: 1.05rem; height: 1.05rem; }
-.visuel__bouton--fleche:hover, .visuel__bouton--fleche:focus-visible { border-color: #fff; color: #fff; }
+.visuel__bouton--fleche:hover { border-color: #fff; color: #fff; }
+.visuel__bouton--fleche:focus-visible { border-color: #fff; color: #fff; }
 .visuel__bouton[data-video-lecture] + .visuel__bouton--fleche { margin-left: .5rem; }
 .visuel__position { min-width: 2.6rem; text-align: center; font-size: .6rem; letter-spacing: .2em; color: rgba(241, 236, 228, .8); font-variant-numeric: tabular-nums; }
 .visuel__legende { margin-bottom: .8rem; }
@@ -845,12 +862,21 @@ html.js-timeout .visuel--lumiere:not(.lumiere-prete) img.visuel__media { filter:
 }
 /* visuel porteur d'un bloc (« Restons en contact ») : le bloc à gauche de la matrice (colonnes 1 à 4),
    sur un fond sombre légèrement transparent, pour que le visage reste dégagé à tous les formats,
-   écrans très larges compris. Sur téléphone, le bloc passe sous le visage, sur un dégradé. */
+   écrans très larges compris. Pas de bordure, pas de bord : le fond est une nappe floutée, plus
+   large que le bloc, qui s'éteint doucement vers l'image. Sur téléphone, le bloc passe sous le
+   visage, sur un dégradé. */
 .visuel__contenu { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); }
 .suivre__bloc {
   position: relative; grid-column: 1 / span 4; max-width: 27rem;
   padding: 2.5rem 2.3rem 2.2rem;
-  background: rgb(var(--bg-rvb) / .7); border: 1px solid rgba(197, 205, 214, .14);
+  border: 0; background: none;
+}
+.suivre__bloc::before {
+  content: ''; position: absolute; top: -2.2rem; right: -2.6rem; bottom: -2.2rem; left: -2.6rem; inset: -2.2rem -2.6rem; z-index: -1;
+  border-radius: 4rem;
+  background: rgb(var(--bg-rvb) / .74);
+  filter: blur(2.6rem);          /* le flou fait le dégradé : aucune ligne, ni au bord ni dans les angles */
+  pointer-events: none;
 }
 @media (max-width: 1179px) { .suivre__bloc { grid-column: 1 / span 5; padding: 2rem 1.8rem 1.8rem; } }
 .suivre__titre { font-family: var(--serif); font-style: italic; font-weight: 300; font-size: clamp(1.8rem, 2.4vw, 2.4rem); line-height: 1.1; color: #fff; margin-bottom: 1.6rem; }
@@ -873,13 +899,15 @@ html.js-timeout .visuel--lumiere:not(.lumiere-prete) img.visuel__media { filter:
   border: 1px solid rgba(241, 236, 228, .45); border-radius: 50%; background: rgb(var(--bg-rvb) / .3);
   color: #fff; transition: border-color .3s, background-color .3s;
 }
-.reseaux a[href]:hover, .reseaux a[href]:focus-visible { border-color: #fff; background: rgba(197, 205, 214, .12); }
+.reseaux a[href]:hover { border-color: #fff; background: rgba(197, 205, 214, .12); }
+.reseaux a[href]:focus-visible { border-color: #fff; background: rgba(197, 205, 214, .12); }
 .reseaux svg { width: 1.05rem; height: 1.05rem; fill: currentColor; }
 .reseaux .inerte { color: rgba(241, 236, 228, .45); border-color: rgba(241, 236, 228, .22); }
 .lettre__note { margin-top: .85rem; font-size: .6rem; letter-spacing: .2em; text-transform: uppercase; color: rgba(241, 236, 228, .7); }
 @media (max-width: 720px) {
   .visuel__contenu { top: auto; bottom: 0; transform: none; padding: 5rem 0 2.6rem; background: linear-gradient(to top, rgb(var(--bg-rvb) / .82) 45%, rgb(var(--bg-rvb) / 0)); }
   .suivre__bloc { grid-column: 1 / -1; max-width: none; padding: 0; background: none; border: 0; }
+  .suivre__bloc::before { content: none; }
 }
 
 /* ==========================================================================
@@ -896,7 +924,8 @@ html.js-timeout .visuel--lumiere:not(.lumiere-prete) img.visuel__media { filter:
 .pied__credit [data-t="pied.credit"] { white-space: pre-line; }     /* texte libre de Pupitre : ses retours à la ligne sont gardés */
 .pied__outils { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .3rem 1.4rem; margin-top: .7rem; }
 .pied__outil { background: none; border: 0; cursor: pointer; color: var(--muted); text-decoration: underline; text-decoration-color: rgba(143, 138, 130, .5); text-underline-offset: .24em; }
-.pied__outil:hover, .pied__outil:focus-visible, .pied__outil[aria-pressed="true"], .pied__outil[aria-expanded="true"] { color: #fff; }
+.pied__outil:hover, .pied__outil[aria-pressed="true"], .pied__outil[aria-expanded="true"] { color: #fff; }
+.pied__outil:focus-visible { color: #fff; }
 @media (max-width: 720px) { .pied { display: block; padding: 2.4rem var(--bord) 4.6rem; } .pied__credit { text-align: left; margin-top: .9rem; } .pied__outils { justify-content: flex-start; } }
 
 /* ==========================================================================
@@ -928,7 +957,8 @@ html.js-timeout .visuel--lumiere:not(.lumiere-prete) img.visuel__media { filter:
 }
 .filtres select option { color: #111; background: #fff; }
 .filtres input::placeholder { color: rgba(241, 236, 228, .62); opacity: 1; }
-.filtres input:hover, .filtres select:hover, .filtres input:focus-visible, .filtres select:focus-visible { border-color: #fff; }
+.filtres input:hover, .filtres select:hover { border-color: #fff; }
+.filtres input:focus-visible, .filtres select:focus-visible { border-color: #fff; }
 .filtres__effacer { display: inline-flex; align-items: center; justify-content: center; justify-self: start; height: var(--h-bouton); padding: 0 1.35rem; white-space: nowrap; }
 .filtres__compte { margin: 1.3rem 0 0; font-size: .7rem; letter-spacing: .16em; text-transform: uppercase; color: var(--froid); }
 .page [data-resultats] > .rang__titre:first-child { margin-top: 5vh; }
@@ -972,10 +1002,58 @@ html.js-timeout .visuel--lumiere:not(.lumiere-prete) img.visuel__media { filter:
 }
 .retour-haut svg { width: 1.25rem; height: 1.25rem; }
 .haut-visible .retour-haut { opacity: 1; visibility: visible; transition: opacity .4s ease, border-color .3s; }
-.retour-haut:hover, .retour-haut:focus-visible { border-color: #fff; }
+.retour-haut:hover { border-color: #fff; }
+.retour-haut:focus-visible { border-color: #fff; }
 .panneau-ouvert .retour-haut { right: calc(var(--panneau-l) + var(--bord)); }
 @media (max-width: 720px) {
   .retour-haut { bottom: 1rem; }
   .panneau-ouvert .retour-haut { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .retour-haut, .haut-visible .retour-haut { transition: none; } }
+
+/* ==========================================================================
+   30/11/2026 · invitation à la musique, vidéo de la nuée (mode allégé), lettre d'information,
+   tableau de l'accueil déplié, replis pour les navigateurs d'avant 2021
+   ========================================================================== */
+/* Invitation à la musique : une ligne discrète au-dessus du bouton Scroll, tant que la lecture
+   automatique attend un geste (js/main.js, data-invite) ; elle s'efface au premier défilement. */
+.invite {
+  position: fixed; left: 50%; bottom: 5.9rem; z-index: 9;
+  max-width: min(80vw, 30rem); margin: 0; padding: .35rem .9rem; transform: translateX(-50%);
+  font-family: var(--sans); font-size: .58rem; font-weight: 300; letter-spacing: .3em; text-transform: uppercase; line-height: 1.6; text-align: center;
+  color: rgba(241, 236, 228, .82); text-shadow: 0 0 6px rgb(var(--bg-rvb)), 0 1px 10px rgb(var(--bg-rvb) / .9);
+  pointer-events: none; animation: invite-arrive 1.2s ease .8s both;
+}
+@keyframes invite-arrive { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.panneau-ouvert .invite, .barre-visible .invite { display: none; }
+.reduit .invite { animation: none; }
+
+/* Vidéo de la nuée : à la place de la nuée quand elle manque (html.sans-nuee : WebGL2 absent ou refusé,
+   ?nuee=0). La section d'ouverture est déjà « position: relative » (.nuee-premier-plan) ; la vidéo reste
+   sous le bloc .dessus (citation, lecteur). */
+.ouverture__nuee { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; object-position: 60% 40%; display: none; }
+.sans-nuee .ouverture__nuee:not([hidden]) { display: block; }
+
+/* Lettre d'information : le piège à robots hors de l'écran, l'état de l'envoi sous le formulaire */
+.lettre__piege { position: absolute; left: -9999px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+.lettre__etat { margin-top: .85rem; font-family: var(--sans); font-size: .8rem; line-height: 1.5; color: #fff; }
+.lettre__etat.est-erreur { color: #f2c0a8; }
+
+/* Tableau « Les concerts » de l'accueil : le mois n'est écrit que sur la première ligne du mois ; la
+   fiche d'un concert se déplie sous sa ligne, comme sur concerts.html. */
+.tableau .tableau__mois--suite { border-top-color: transparent; }
+.tableau--saison .tableau__fiche > td { padding-bottom: 2.6rem; }
+.concert-fiche__page { margin-top: .8rem; }
+
+/* Navigateurs d'avant 2021 (Safari 13 et 14.0, iOS 13 et 14.0) : ni « gap » en flexbox, ni
+   « aspect-ratio ». « inset » est arrivé avec eux : son absence en est le témoin. */
+@supports not (inset: 0) {
+  .rs > * + *, .reseaux > * + *, .plateformes > * + *, .mini > * + *, .lecteur > * + *, .diapo__commandes > * + *, .lettre__rang > * + * { margin-left: .6rem; }
+  .pied__outils > * + * { margin-left: 1.4rem; }
+  .album__tete > * + * { margin-left: 2rem; }
+  .filtres > * + * { margin-left: .8rem; }
+}
+@supports not (aspect-ratio: 1) {
+  .diapo__image { height: 13rem; }
+  .article-detail .diapo__image { height: 10.6rem; }
+}

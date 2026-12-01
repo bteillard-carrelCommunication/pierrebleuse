@@ -38,6 +38,11 @@
      data-bord             tableau de bord : « mise en page » ([data-bord-edition]) rend ses blocs déplaçables ;
                            la disposition est enregistrée pour le compte (ajax/preferences.php)
      data-copier           copie dans le presse-papiers le texte désigné (une adresse à partager)
+     data-gabarit          gabarit de visuel d'une publication : dessine le visuel à chaque format coché, selon le modèle
+                           (annonce, retour, mois), à l'identité du site, et joint les images générées comme des fichiers
+                           importés ; data-auto : tout se fait à l'ouverture de la page, une fois
+     data-modele-apercu    aperçu du visuel d'un modèle de publication, au fil des réglages du formulaire
+     data-copier-adresse   copie dans le presse-papiers ce que sert l'adresse donnée (le code HTML d'une lettre)
    ========================================================================== */
 (function () {
   'use strict';
@@ -693,5 +698,268 @@
     var fait = function () { var t = b.getAttribute('data-copie') || 'Copié'; var avant = b.textContent; b.textContent = t; window.setTimeout(function () { b.textContent = avant; }, 1600); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texte).then(fait, function () { if (source.select) source.select(); });
     else if (source.select) { source.select(); try { document.execCommand('copy'); fait(); } catch (x) { /* la sélection reste : Ctrl+C */ } }
+  });
+
+  /* ---------- Visuel d'une publication : le dessin ----------
+     Un seul dessin sert partout : le gabarit d'une publication ([data-gabarit]) et l'aperçu d'un modèle ([data-modele-apercu]). Il se fait dans
+     un canvas à la taille réelle du format. Selon la disposition du modèle : « annonce » (date, titre, orchestre, lieu d'un concert à venir),
+     « retour » (la ligne au-dessus, le titre, la date et le lieu d'un concert passé, un extrait de presse), « mois » (la liste des concerts d'un mois).
+     Fond : la couleur du site, puis l'image du modèle cadrée par deux curseurs, assombrie par un voile ; le texte se pose sur la marge du bas.
+     cfg : fond (couleur), photo, logo (Image ou null), signature, dispo, cadrage [x, y] en %, voile (0 à 1), couleur du texte, afficherLogo, kicker, date,
+     titre, mention, lieu, citation, lignes [[date, titre, lieu], …]. */
+  var SERIF = '"Inria Serif", Georgia, serif', SANS = 'Inter, system-ui, sans-serif';
+
+  function rvbDe(hex) {
+    var h = String(hex || '#000000').replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    return [parseInt(h.substr(0, 2), 16) || 0, parseInt(h.substr(2, 2), 16) || 0, parseInt(h.substr(4, 2), 16) || 0];
+  }
+  function imageDe(adresse, suite) {
+    if (!adresse) { suite(null); return; }
+    var i = new Image();
+    i.onload = function () { suite(i); };
+    i.onerror = function () { suite(null); };
+    i.src = adresse;
+  }
+  /* coupe un texte en lignes qui tiennent dans la largeur donnée, avec la police en cours du contexte */
+  function lignesDe(x, texte, largeur) {
+    var l = [], cours = '';
+    String(texte).split(/\s+/).forEach(function (m) {
+      var essai = cours ? cours + ' ' + m : m;
+      if (cours && x.measureText(essai).width > largeur) { l.push(cours); cours = m; } else cours = essai;
+    });
+    if (cours) l.push(cours);
+    return l;
+  }
+  function dessinerVisuel(c, L, H, cfg) {
+    c.width = L; c.height = H;
+    var x = c.getContext('2d'), f = rvbDe(cfg.fond), t = rvbDe(cfg.couleur);
+    var fonce = function (a) { return 'rgba(' + f[0] + ',' + f[1] + ',' + f[2] + ',' + Math.min(1, a) + ')'; };
+    var texte = function (a) { return 'rgba(' + t[0] + ',' + t[1] + ',' + t[2] + ',' + a + ')'; };
+    x.fillStyle = cfg.fond; x.fillRect(0, 0, L, H);
+    if (cfg.photo) {
+      // l'image couvre le format, cadrée par les deux curseurs ; un voile de la couleur du site la fond vers le bas, où vient le texte
+      var e = Math.max(L / cfg.photo.naturalWidth, H / cfg.photo.naturalHeight), l = cfg.photo.naturalWidth * e, h = cfg.photo.naturalHeight * e;
+      x.drawImage(cfg.photo, (L - l) * (cfg.cadrage[0] || 0) / 100, (H - h) * (cfg.cadrage[1] || 0) / 100, l, h);
+      var k = cfg.voile / 0.8;
+      if (k > 0) {
+        var g = x.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, fonce(0.62 * k)); g.addColorStop(0.28, fonce(0.12 * k)); g.addColorStop(0.55, fonce(0.5 * k)); g.addColorStop(0.8, fonce(0.9 * k)); g.addColorStop(1, fonce(0.97 * k));
+        x.fillStyle = g; x.fillRect(0, 0, L, H);
+      }
+    }
+    var paysage = L / H > 1.3, story = H / L > 1.6;
+    var base = paysage ? H * 1.3 : L;                                   // l'échelle des textes : la largeur, ou la hauteur d'un format couché
+    var m = Math.round(base * 0.078);                                   // la marge
+    var haut = story ? Math.round(H * 0.13) : m, bas = story ? Math.round(H * 0.17) : m;      // une story garde libres le haut et le bas, où le réseau pose ses boutons
+    var large = paysage ? Math.round(L * 0.58) : L - 2 * m;
+    // le logo, en haut à gauche ; sans logo, le nom en toutes lettres
+    var hauteurLogo = 0;
+    if (cfg.afficherLogo) {
+      if (cfg.logo) { var ll = Math.round(base * (paysage ? 0.22 : 0.3)); hauteurLogo = ll * cfg.logo.naturalHeight / cfg.logo.naturalWidth; x.drawImage(cfg.logo, m, haut, ll, hauteurLogo); }
+      else if (cfg.signature) { hauteurLogo = base * 0.052; x.fillStyle = texte(1); x.textBaseline = 'top'; x.font = '400 ' + Math.round(hauteurLogo) + 'px ' + SERIF; x.fillText(cfg.signature, m, haut); }
+    }
+    // le bloc de texte, posé sur la marge du bas. Il se compose à l'échelle k : jamais plus haut que la place libre sous le logo.
+    var composer = function (k) {
+      var blocs = [], total = 0;
+      var ajouter = function (contenu, police, taille, couleur, interligne, espace, capitales, max) {
+        if (!contenu) return;
+        if (capitales) contenu = String(contenu).toUpperCase();
+        taille *= k;
+        var ls;
+        for (;;) {                                                      // un texte trop long se réduit jusqu'à tenir dans son nombre de lignes
+          x.font = police.replace('%', Math.round(taille));
+          if ('letterSpacing' in x) x.letterSpacing = (capitales ? Math.round(taille * 0.16) : 0) + 'px';
+          ls = lignesDe(x, contenu, large);
+          if (ls.length <= max || taille < base * 0.024) break;
+          taille *= 0.93;
+        }
+        if (ls.length > max) ls = ls.slice(0, max);
+        blocs.push({lignes: ls, police: police.replace('%', Math.round(taille)), taille: taille, pas: taille * interligne, couleur: couleur, apres: espace * k, lettres: capitales ? Math.round(taille * 0.16) : 0});
+      };
+      ajouter(cfg.kicker, '600 %px ' + SANS, base * 0.03, texte(0.85), 1.35, base * 0.022, true, 1);
+      if (cfg.dispo === 'mois') {
+        ajouter(cfg.titre, 'italic 300 %px ' + SERIF, base * 0.105, texte(1), 1.05, base * 0.04, false, 1);
+        var lignes = cfg.lignes || [], voulu = paysage ? 4 : (story ? 9 : 7), montres = lignes.slice(0, lignes.length > voulu ? voulu - 1 : voulu);
+        montres.forEach(function (ln) {
+          ajouter(ln[0], '600 %px ' + SANS, base * 0.026, texte(0.85), 1.3, base * 0.004, true, 1);
+          ajouter([ln[1], ln[2]].filter(Boolean).join(' · '), '400 %px ' + SERIF, base * 0.04, texte(1), 1.2, base * 0.022, false, 2);
+        });
+        if (lignes.length > montres.length) ajouter('+ ' + (lignes.length - montres.length) + ' more', '400 %px ' + SANS, base * 0.03, texte(0.8), 1.3, 0, false, 1);
+      } else if (cfg.dispo === 'retour') {
+        ajouter(cfg.titre, 'italic 300 %px ' + SERIF, base * 0.094, texte(1), 1.08, base * 0.03, false, paysage ? 3 : 4);
+        ajouter(cfg.date, '600 %px ' + SANS, base * 0.03, texte(0.92), 1.35, base * 0.012, true, 2);
+        ajouter(cfg.lieu, '400 %px ' + SANS, base * 0.034, texte(1), 1.35, cfg.citation ? base * 0.04 : 0, false, 2);
+        ajouter(cfg.citation, 'italic 400 %px ' + SERIF, base * 0.04, texte(0.9), 1.3, 0, false, paysage ? 2 : 4);
+      } else {
+        ajouter(cfg.date, '600 %px ' + SANS, base * 0.033, texte(0.92), 1.35, base * 0.03, true, 3);
+        ajouter(cfg.titre, 'italic 300 %px ' + SERIF, base * 0.094, texte(1), 1.08, base * 0.036, false, paysage ? 3 : 4);
+        ajouter(cfg.mention, '400 %px ' + SANS, base * 0.036, texte(0.8), 1.35, base * 0.012, false, 2);
+        ajouter(cfg.lieu, '400 %px ' + SANS, base * 0.036, texte(1), 1.35, 0, false, 2);
+      }
+      blocs.forEach(function (b, i) { total += b.lignes.length * b.pas + (i < blocs.length - 1 ? b.apres : 0); });
+      return {blocs: blocs, total: total};
+    };
+    var libre = H - bas - (haut + hauteurLogo + base * 0.12), k = 1, mise = composer(1);
+    while (mise.total > libre && k > 0.35) { k *= 0.93; mise = composer(k); }
+    var y = H - bas - mise.total;
+    if (mise.blocs.length) {                                            // un filet, au-dessus du bloc
+      x.fillStyle = texte(0.7);
+      x.fillRect(m, Math.round(y - base * 0.04), Math.round(base * 0.09), Math.max(2, Math.round(base * 0.0022)));
+    }
+    x.textBaseline = 'top';
+    mise.blocs.forEach(function (b) {
+      x.font = b.police; x.fillStyle = b.couleur;
+      if ('letterSpacing' in x) x.letterSpacing = b.lettres + 'px';
+      b.lignes.forEach(function (ln) { x.fillText(ln, m, y + (b.pas - b.taille) / 2); y += b.pas; });
+      y += b.apres;
+    });
+    if ('letterSpacing' in x) x.letterSpacing = '0px';
+  }
+  /* les polices du site, chargées à la demande (elles ne servent qu'à ce dessin) */
+  function policesDuSite(suite) {
+    var fin = function () { suite(); };
+    if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('italic 300 40px "Inria Serif"'), document.fonts.load('400 20px "Inria Serif"'), document.fonts.load('400 20px Inter'), document.fonts.load('600 20px Inter')]).then(fin, fin);
+    else fin();
+  }
+
+  /* ---------- Gabarit de visuel d'une publication ----------
+     Le formulaire [data-gabarit] dessine le visuel de la publication à chaque format coché (g_format, avec data-largeur et data-hauteur). Ses
+     attributs : data-disposition, data-fond (couleur du site), data-logo (adresse du logo), data-logo-affiche (« 0 » : sans logo), data-signature,
+     data-voile, data-couleur (réglages du modèle) ; ses champs : g_kicker, g_date, g_titre, g_mention, g_lieu, g_citation, g_lignes (« date | titre | lieu »
+     par ligne), g_image (adresse de l'image de fond), g_x et g_y (cadrage). [data-gabarit-generer] range les images dans le champ de fichiers du formulaire
+     ([data-gabarit-fichiers]) et l'envoie : elles sont jointes comme des fichiers importés. Avec data-auto, tout se fait à l'ouverture de la page, une fois :
+     le visuel du modèle est généré sans qu'on ait à y penser. Rien n'est chargé ni dessiné tant que le volet reste fermé (sauf en auto). */
+  Array.prototype.forEach.call(document.querySelectorAll('[data-gabarit]'), function (forme) {
+    var zone = forme.querySelector('[data-gabarit-apercus]'), etat = forme.querySelector('[data-gabarit-etat]');
+    var bouton = forme.querySelector('[data-gabarit-generer]'), fichiers = forme.querySelector('[data-gabarit-fichiers]');
+    var credit = forme.querySelector('[data-gabarit-credit]'), volet = plusProche(forme, 'details');
+    var logo = null, photo = null, adressePhoto = null, pret = false, attente = null, auto = forme.hasAttribute('data-auto');
+
+    function champ(n) { return forme.querySelector('[name="' + n + '"]'); }
+    function valeur(n) { var e = champ(n); return e ? String(e.value).trim() : ''; }
+    function nombre(v, defaut) { var n = parseFloat(v); return isNaN(n) ? defaut : n; }
+    function dire(t) { if (etat) etat.textContent = t; }
+    function configurer() {
+      var lignes = [], brut = champ('g_lignes');
+      if (brut) brut.value.split(/\n/).forEach(function (l) { var p = l.split('|').map(function (s) { return s.trim(); }); if (p.join('')) lignes.push(p); });
+      return {fond: forme.getAttribute('data-fond') || '#0b1a30', photo: photo, logo: logo, signature: forme.getAttribute('data-signature') || '', dispo: forme.getAttribute('data-disposition') || 'annonce',
+        cadrage: [nombre(valeur('g_x'), 50), nombre(valeur('g_y'), 30)], voile: nombre(forme.getAttribute('data-voile'), 80) / 100, couleur: forme.getAttribute('data-couleur') || '#ffffff',
+        afficherLogo: forme.getAttribute('data-logo-affiche') !== '0', kicker: valeur('g_kicker'), date: valeur('g_date'), titre: valeur('g_titre'), mention: valeur('g_mention'),
+        lieu: valeur('g_lieu'), citation: valeur('g_citation'), lignes: lignes};
+    }
+    function tout() {
+      if (!pret) return;
+      var gardes = {}, cfg = configurer();
+      Array.prototype.forEach.call(forme.querySelectorAll('[name="g_format"]:checked'), function (coche) {
+        var cle = coche.value, L = parseInt(coche.getAttribute('data-largeur'), 10), H = parseInt(coche.getAttribute('data-hauteur'), 10);
+        var fig = zone.querySelector('[data-format="' + cle + '"]');
+        if (!fig) {
+          fig = document.createElement('figure'); fig.className = 'gabarit__apercu'; fig.setAttribute('data-format', cle);
+          fig.appendChild(document.createElement('canvas'));
+          var legende = document.createElement('figcaption'); legende.textContent = L + ' × ' + H; fig.appendChild(legende);
+          zone.appendChild(fig);
+        }
+        gardes[cle] = true;
+        dessinerVisuel(fig.querySelector('canvas'), L, H, cfg);
+      });
+      Array.prototype.forEach.call(zone.querySelectorAll('[data-format]'), function (fig) { if (!gardes[fig.getAttribute('data-format')]) zone.removeChild(fig); });
+      zone.setAttribute('data-dessine', String(Object.keys(gardes).length));
+    }
+    /* charge l'image de fond choisie si elle a changé, puis redessine ; son crédit suit le visuel */
+    function charger() {
+      var voulue = valeur('g_image');
+      if (voulue === adressePhoto) { tout(); return; }
+      adressePhoto = voulue;
+      var choix = champ('g_image'), option = choix ? choix.options[choix.selectedIndex] : null;
+      if (credit) credit.value = (option && option.getAttribute('data-credit')) || '';
+      imageDe(voulue, function (i) { photo = i; dire(voulue && !i ? 'Cette image ne se charge pas : choisissez-en une autre.' : ''); tout(); suite(); });
+    }
+    function suite() {
+      if (!auto || !pret) return;
+      auto = false;
+      dire('Génération des visuels d\'après le modèle…');
+      window.setTimeout(generer, 200);
+    }
+    function planifier() { window.clearTimeout(attente); attente = window.setTimeout(charger, 150); }
+    function ouvrir() {
+      if (pret) return;
+      dire('Préparation du gabarit…');
+      policesDuSite(function () { imageDe(forme.getAttribute('data-logo'), function (i) { logo = i; pret = true; dire(''); charger(); }); });
+    }
+    function generer() {
+      var toiles = zone.querySelectorAll('canvas');
+      if (!pret || !toiles.length) { dire('Cochez au moins un format.'); return; }
+      if (typeof DataTransfer !== 'function' || !fichiers) { dire('Ce navigateur ne sait pas joindre les visuels générés : enregistrez-les depuis leur aperçu (clic droit), puis importez-les.'); return; }
+      if (bouton) bouton.disabled = true;
+      dire('Génération des visuels…');
+      var lot = new DataTransfer(), reste = toiles.length, nom = forme.getAttribute('data-nom') || 'visuel';
+      var finir = function () {
+        if (--reste > 0) return;
+        if (!lot.files.length) { if (bouton) bouton.disabled = false; dire('Les visuels n\'ont pas pu être générés.'); return; }
+        fichiers.files = lot.files;
+        forme.submit();                                                   // un envoi ordinaire : la page revient avec les visuels joints
+      };
+      Array.prototype.forEach.call(toiles, function (c) {
+        try { c.toBlob(function (b) { if (b) lot.items.add(new File([b], nom + '-' + c.width + 'x' + c.height + '.jpg', {type: 'image/jpeg'})); finir(); }, 'image/jpeg', 0.92); }
+        catch (x) { finir(); }
+      });
+    }
+    if (volet) { volet.addEventListener('toggle', function () { if (volet.open) ouvrir(); }); if (volet.open || auto) { volet.open = true; ouvrir(); } } else ouvrir();
+    forme.addEventListener('input', planifier);
+    forme.addEventListener('change', planifier);
+    forme.addEventListener('submit', function (e) { if (!e.submitter && !fichiers.files.length) e.preventDefault(); });          // Entrée dans un champ ne joint rien : seul le bouton envoie
+    if (bouton) bouton.addEventListener('click', generer);
+  });
+
+  /* ---------- Aperçu d'un modèle de publication ----------
+     [data-modele-apercu="#formulaire"] : un canvas qui montre le visuel du modèle en cours de réglage, au format portrait d'un réseau, avec un texte d'exemple. Il lit
+     les champs du formulaire désigné (disposition, kicker, voile, couleur_texte, logo, cadrage_x, cadrage_y, fond_fichier, fond_media_id : chaque option porte
+     l'adresse de son image dans data-adresse). Attributs : data-fond (couleur du site), data-logo, data-signature, data-fond-actuel (image enregistrée). */
+  Array.prototype.forEach.call(document.querySelectorAll('[data-modele-apercu]'), function (boite) {
+    var forme = document.querySelector(boite.getAttribute('data-modele-apercu')) || plusProche(boite, 'form'), canvas = boite.querySelector('canvas'), logo = null, photo = null, adresse = null, objet = null;
+    if (!forme || !canvas) return;
+    var EXEMPLES = {
+      annonce: {date: 'THURSDAY 3 DECEMBER 2026', titre: 'In Between trance', mention: 'Ensemble intercontemporain', lieu: 'Cité de la musique, Paris'},
+      retour: {date: '28 & 29 NOVEMBER 2026', titre: 'Orquesta y Coro Nacionales de España', lieu: 'Auditorio Nacional de Música, Madrid', citation: '“A well-crafted concert.” — The Guardian'},
+      mois: {titre: 'December 2026', lignes: [['3 Dec', 'In Between trance', 'Paris'], ['18 Dec', 'Christmas Concert', 'Valladolid'], ['28 Dec', 'New Year Gala', 'Madrid']]}
+    };
+    function champ(n) { return forme.querySelector('[name="' + n + '"]'); }
+    function val(n, d) { var e = champ(n); return e ? e.value : d; }
+    function dessiner() {
+      if (!logo && logo !== false) return;
+      var dispo = val('disposition', 'annonce'), ex = EXEMPLES[dispo] || EXEMPLES.annonce, logoCoche = champ('logo');
+      var cfg = {fond: boite.getAttribute('data-fond') || '#0b1a30', photo: photo, logo: logo || null, signature: boite.getAttribute('data-signature') || '', dispo: dispo,
+        cadrage: [parseFloat(val('cadrage_x', 50)), parseFloat(val('cadrage_y', 30))], voile: parseFloat(val('voile', 80)) / 100, couleur: val('couleur_texte', '#ffffff') || '#ffffff',
+        afficherLogo: logoCoche ? logoCoche.checked : true, kicker: val('kicker', ''), date: ex.date || '', titre: ex.titre || '', mention: ex.mention || '', lieu: ex.lieu || '', citation: ex.citation || '', lignes: ex.lignes || []};
+      dessinerVisuel(canvas, 1080, 1350, cfg);
+    }
+    function adresseFond() {
+      var f = champ('fond_fichier');
+      if (f && f.files && f.files[0]) { if (objet) URL.revokeObjectURL(objet); objet = URL.createObjectURL(f.files[0]); return objet; }
+      var s = champ('fond_media_id');
+      if (s && s.value) { var o = s.options[s.selectedIndex]; return o ? (o.getAttribute('data-adresse') || '') : ''; }
+      return '';
+    }
+    function charger() {
+      var voulue = adresseFond();
+      if (voulue === adresse) { dessiner(); return; }
+      adresse = voulue;
+      imageDe(voulue, function (i) { photo = i; dessiner(); });
+    }
+    policesDuSite(function () { imageDe(boite.getAttribute('data-logo'), function (i) { logo = i || false; charger(); }); });
+    forme.addEventListener('input', function () { charger(); });
+    forme.addEventListener('change', function () { charger(); });
+  });
+
+  /* ---------- Copier ce qu'une adresse sert (le code HTML d'une lettre) ---------- */
+  document.addEventListener('click', function (e) {
+    var b = plusProche(e.target, '[data-copier-adresse]');
+    if (!b) return;
+    var avant = b.textContent, dire = function (t) { b.textContent = t; window.setTimeout(function () { b.textContent = avant; }, 1600); };
+    window.fetch(b.getAttribute('data-copier-adresse'), {credentials: 'same-origin'}).then(function (r) { return r.text(); }).then(function (texte) {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texte).then(function () { dire(b.getAttribute('data-copie') || 'Copié'); }, function () { dire('Copie impossible'); });
+      else dire('Copie impossible');
+    }, function () { dire('Copie impossible'); });
   });
 })();

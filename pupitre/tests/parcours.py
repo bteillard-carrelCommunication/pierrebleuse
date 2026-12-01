@@ -131,7 +131,7 @@ def main():
             verifier(c.js('(function(){var l=document.querySelector(".lateral .marque__logo"); return !!l && l.alt === "Pupitre" && l.naturalWidth > 0;})()')
                      and c.js('(document.querySelector(".marque__sous-titre")||{}).textContent') == 'Pierre Bleuse',
                      'logotype de Pupitre (image chargée, texte de remplacement « Pupitre »), sous-titre lu dans les réglages')
-            ecrans = [('bord', {}), ('apercus', {}), ('depots', {}), ('resultats', {}), ('veille', {}), ('courrier', {}), ('courrier', {'vue': 'envois'}), ('agenda', {}), ('agenda', {'periode': 'tout', 'statut': 'publiee'}), ('concert', {'id': 'nouveau'}), ('annuaire', {}),
+            ecrans = [('bord', {}), ('apercus', {}), ('depots', {}), ('resultats', {}), ('regles', {}), ('aide', {}), ('veille', {}), ('courrier', {}), ('courrier', {'vue': 'envois'}), ('agenda', {}), ('agenda', {'periode': 'tout', 'statut': 'publiee'}), ('concert', {'id': 'nouveau'}), ('annuaire', {}),
                       ('annuaire', {'categorie': 'salle'}), ('fiche', {'id': 'nouvelle'}), ('imports', {}),
                       ('blocs', {}), ('bloc', {'cle': 'general'}), ('bloc', {'cle': 'ouverture'}), ('bloc', {'cle': 'bio'}), ('bloc', {'cle': 'agenda'}), ('bloc', {'cle': 'disques'}),
                       ('bloc', {'cle': 'parcours-fonctions'}), ('bloc', {'cle': 'parcours-collaborations'}), ('bloc', {'cle': 'parcours-monde'}), ('bloc', {'cle': 'presse'}),
@@ -141,7 +141,7 @@ def main():
                       ('contenu', {'type': 'telechargements'}), ('contenu', {'type': 'contacts'}), ('medias', {}), ('media', {'id': 1}), ('site', {}),
                       ('apparence', {}), ('langues', {}), ('traductions', {}), ('traductions', {'section': 'concerts'}), ('langues', {'onglet': 'libelles'}), ('base', {}),
                       ('journal', {}), ('comptes', {}), ('reglages', {}), ('artiste', {}), ('carte', {}), ('carte', {'nouvelle': '1'}),
-                      ('editorial', {}), ('social', {}), ('newsletter', {}), ('communication', {'id': 'nouvelle'}), ('communication', {'id': 'nouvelle', 'famille': 'lettre'}),
+                      ('editorial', {}), ('social', {}), ('newsletter', {}), ('communication', {'id': 'nouvelle'}), ('communication', {'id': 'nouvelle', 'famille': 'lettre'}), ('modeles', {}), ('modeles_lettre', {}), ('modeles_lettre', {'id': 'nouveau'}),
                       ('notifications', {}), ('recherche', {'q': 'paris'}), ('interface', {}), ('avenir', {'quoi': 'publications'})]
             for page, params in ecrans:
                 aller(c, page, **params)

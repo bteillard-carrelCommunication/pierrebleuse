@@ -1,12 +1,12 @@
 <?php
 /**
- * Discographie : la collection des albums. Ordre d'affichage, publication. La fiche d'un album est
- * sur son écran (pages/discographie/disque.php).
+ * Albums : la collection, à part des concerts. Ordre d'affichage (celui de la discographie du site), publication,
+ * sortie. La fiche d'un album est sur son écran (pages/discographie/disque.php).
  */
 
 defined('PUPITRE') or exit;
 
-$titre = 'Discographie';
+$titre = 'Albums';
 
 if (est_post() && ($d = bd_ligne('SELECT * FROM disques WHERE id = ?', [recu_entier('id') ?? 0]))) {
     $action = recu('action');
@@ -27,7 +27,7 @@ if (est_post() && ($d = bd_ligne('SELECT * FROM disques WHERE id = ?', [recu_ent
 $disques = bd_lignes('SELECT d.*, a.nom AS maison FROM disques d LEFT JOIN annuaire a ON a.id = d.maison_id ORDER BY d.ordre, d.id');
 ?>
 <div class="titre">
-  <h1>Discographie</h1><span class="titre__suite">data/disques.js · <?= e(pluriel(count($disques), 'album', 'albums')) ?></span>
+  <h1>Albums</h1><span class="titre__suite">data/disques.js · <?= e(pluriel(count($disques), 'album', 'albums')) ?></span>
   <div class="titre__actions"><a class="bouton bouton--plein" href="<?= e(url('disque', ['id' => 'nouveau'])) ?>">Nouvel album</a></div>
 </div>
 <p class="intro">L'ordre de la liste est celui du site. Chaque album a sa vignette, sobre, et un panneau « En savoir plus » qui montre tout ce qui est renseigné : présentation, notes de l'artiste, distinctions, critiques, visuels, liens d'écoute et de commande.</p>
@@ -35,14 +35,16 @@ $disques = bd_lignes('SELECT d.*, a.nom AS maison FROM disques d LEFT JOIN annua
 <?php if (!$disques): ?><div class="carte vide"><p>Aucun album.</p></div><?php else: ?>
 <div class="carte">
   <div class="tableau-defile"><table class="tableau">
-    <thead><tr><th>Album</th><th>Année, label</th><th>Renseigné</th><th>État</th><th></th></tr></thead>
+    <thead><tr><th>Album</th><th>Sortie, label</th><th>Renseigné</th><th>État</th><th></th></tr></thead>
     <tbody>
     <?php foreach ($disques as $i => $d): $id = (int) $d['id'];
         $n = ['distinctions' => (int) bd_valeur('SELECT COUNT(*) FROM distinctions WHERE disque_id = ?', [$id]), 'critiques' => (int) bd_valeur('SELECT COUNT(*) FROM articles_disques WHERE disque_id = ?', [$id]),
               'visuels' => (int) bd_valeur("SELECT COUNT(*) FROM medias_usages WHERE objet = 'disques' AND objet_id = ?", [(string) $id]), 'liens' => (int) bd_valeur('SELECT COUNT(*) FROM disques_liens WHERE disque_id = ?', [$id])]; ?>
       <tr id="d-<?= $id ?>"<?= $d['publie'] ? '' : ' class="passee"' ?>>
         <th scope="row"><a href="<?= e(url('disque', ['id' => $id])) ?>"><?= e(preg_replace('/\*/', '', $d['titre'])) ?></a></th>
-        <td><?= e(implode(' · ', array_filter([(string) $d['annee'], (string) $d['maison']], 'strlen'))) ?></td>
+        <?php $sortie = disque_sortie($d); ?>
+        <td><?php if ($sortie && $sortie['date']): ?><strong><?= e(date_fr($sortie['date'])) ?></strong> <a class="discret" href="<?= e(url('concert', ['id' => $sortie['id']])) ?>">dans l'agenda</a><br><?php elseif (trim((string) $d['date_sortie']) !== ''): ?><strong><?= e($d['date_sortie']) ?></strong><br><?php endif; ?>
+          <span class="discret"><?= e(implode(' · ', array_filter([$sortie || $d['date_sortie'] !== '' ? '' : (string) $d['annee'], (string) $d['maison']], 'strlen'))) ?></span></td>
         <td class="discret"><?= e(implode(', ', array_filter([
             trim((string) $d['presentation_en']) !== '' ? 'présentation' : '', trim((string) $d['mot_en']) !== '' ? 'mot de l\'artiste' : '',
             $n['distinctions'] ? pluriel($n['distinctions'], 'distinction', 'distinctions') : '', $n['critiques'] ? pluriel($n['critiques'], 'critique', 'critiques') : '',

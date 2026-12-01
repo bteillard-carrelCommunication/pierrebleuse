@@ -1,5 +1,5 @@
--- Pupitre : structure complète de la base, écrite par sql/structure.php le 28/11/2026.
--- 57 tables, après les migrations 001-langues-traductions à 012-apercus-depots-veille-courrier.
+-- Pupitre : structure complète de la base, écrite par sql/structure.php le 29/11/2026.
+-- 61 tables, après les migrations 001-langues-traductions à 017-modeles-de-publication-et-de-lettre.
 -- Structure seule : aucune donnée n'est exportée. Fichier de référence : une installation se fait en
 -- restaurant une sauvegarde complète (php pupitre/sql/restaurer.php), qui porte aussi les langues,
 -- les blocs et les libellés posés par les migrations.
@@ -224,14 +224,28 @@ CREATE TABLE IF NOT EXISTS `communications` (
   `lien` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'adresse de la publication en ligne',
   `notes` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'notes internes',
   `origine` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'main' COMMENT 'main ; plus tard, la plateforme connectée',
+  `regle` varchar(80) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'occurrence de la règle qui a préparé cette action ; vide : action créée à la main',
+  `lot` int unsigned DEFAULT NULL COMMENT 'publication prévue sur plusieurs réseaux en une fois : identifiant de sa première action ; vide : action seule',
+  `modele_id` int unsigned DEFAULT NULL COMMENT 'modèle de publication dont vient cette action',
+  `periode` char(7) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'AAAA-MM : le mois que présente une publication « Les concerts du mois »',
+  `visuels_le` datetime DEFAULT NULL COMMENT 'quand les visuels du modèle ont été générés : une seule fois',
+  `modele_lettre_id` int unsigned DEFAULT NULL COMMENT 'modèle de lettre dont vient cette lettre',
+  `zones` mediumtext COLLATE utf8mb4_unicode_ci COMMENT 'ce qui a été saisi ou choisi dans les zones de la lettre (JSON)',
   `reference_externe` varchar(190) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'identifiant sur la plateforme, pour une synchronisation future',
   `marque` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'marque de la plateforme à laquelle l''action a été envoyée',
+  `controle` enum('','attente','ok','ko') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'contrôle de parution : vide (pas encore contrôlée), attente, ok (retrouvée), ko (alerte)',
+  `controle_code` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'le détail du verdict : retrouvee, erreur, manquante, differente…',
+  `controle_message` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'ce que le contrôle a constaté, en français',
+  `controle_le` datetime DEFAULT NULL COMMENT 'dernier contrôle de la parution',
   `cree_par` int unsigned DEFAULT NULL,
   `cree_le` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `modifie_le` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `proposition` text COLLATE utf8mb4_unicode_ci COMMENT 'texte proposé par l''IA, tant qu''il n''a pas été repris ou écarté',
+  `proposition_le` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `statut` (`statut`,`prevue_le`),
-  KEY `canal` (`canal`)
+  KEY `canal` (`canal`),
+  KEY `lot` (`lot`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `communications_concerts` (
@@ -594,6 +608,44 @@ CREATE TABLE IF NOT EXISTS `migrations` (
   PRIMARY KEY (`nom`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `modeles_lettre` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `cle` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nom` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nature` enum('mois','trimestre','autre') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'mois' COMMENT 'la lettre du mois, l''édition trimestrielle, ou une autre',
+  `html` mediumtext COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'la mise en page, avec ses zones actives',
+  `fichier` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'nom du fichier chargé',
+  `actif` tinyint(1) NOT NULL DEFAULT '1',
+  `ordre` int NOT NULL DEFAULT '0',
+  `cree_le` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `modifie_le` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `cle` (`cle`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `modeles_publication` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `cle` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nom` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `disposition` enum('annonce','mois','retour') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'annonce' COMMENT 'ce que le modèle présente : un concert à venir, les concerts d''un mois, un concert passé',
+  `consigne` text COLLATE utf8mb4_unicode_ci COMMENT 'ce qu''on demande à l''IA pour le texte, en plus des consignes communes',
+  `texte_modele` text COLLATE utf8mb4_unicode_ci COMMENT 'texte de repli, avec {{titre}}, {{date}}…, quand l''IA n''est pas là',
+  `fond_media_id` int unsigned DEFAULT NULL COMMENT 'médiathèque : l''image de fond du visuel',
+  `cadrage_x` tinyint unsigned NOT NULL DEFAULT '50',
+  `cadrage_y` tinyint unsigned NOT NULL DEFAULT '30',
+  `voile` tinyint unsigned NOT NULL DEFAULT '80' COMMENT 'pourcentage d''assombrissement de l''image sous le texte ; 0 pour un fond déjà dessiné',
+  `couleur_texte` varchar(7) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '#ffffff',
+  `logo` tinyint(1) NOT NULL DEFAULT '1' COMMENT 'le logo du site en haut du visuel',
+  `kicker` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'la ligne au-dessus du titre sur le visuel',
+  `canaux` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'réseaux par défaut, séparés par des virgules ; vide : ceux des règles',
+  `actif` tinyint(1) NOT NULL DEFAULT '1',
+  `ordre` int NOT NULL DEFAULT '0',
+  `cree_le` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `modifie_le` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `cle` (`cle`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `musiques` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `cle` varchar(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
@@ -715,6 +767,22 @@ CREATE TABLE IF NOT EXISTS `programme` (
   KEY `concert_id` (`concert_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `propositions_ia` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `objet` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'concert ou disque',
+  `objet_id` int unsigned NOT NULL,
+  `champ` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'un champ de la fiche, ou programme, participants, heure, liens',
+  `cle` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'ce qui précise la ligne : la date d''une heure, l''adresse d''un lien',
+  `valeur` mediumtext COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'le texte proposé ; une liste est en JSON',
+  `source` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'la page où l''IA l''a lue',
+  `confiance` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `etat` enum('propose','reprise','ecartee') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'propose',
+  `cree_le` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `decide_le` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `objet` (`objet`,`objet_id`,`etat`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `publications` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `nature` enum('publication','retour') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'publication',
@@ -733,6 +801,13 @@ CREATE TABLE IF NOT EXISTS `reglages` (
   `cle` varchar(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `valeur` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `modifie_le` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`cle`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `regles_occurrences` (
+  `cle` varchar(80) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'lettre-mois:AAAA-MM, lettre-trimestre:AAAA-MM, annonce:c<concert>:<canal>',
+  `communication_id` int unsigned DEFAULT NULL COMMENT 'l''action préparée ; elle peut avoir été supprimée depuis',
+  `cree_le` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`cle`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

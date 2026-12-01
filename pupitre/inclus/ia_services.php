@@ -220,6 +220,11 @@ function adresse_sure(string $url)
     $p = parse_url($url);
     $schema = strtolower((string) ($p['scheme'] ?? ''));
     $hote = strtolower((string) ($p['host'] ?? ''));
+    // essais en développement seulement (APP_ENV=dev et ESSAIS_RESEAU_LOCAL=1 dans .env) : les faux services locaux
+    // de tests/faux-services.py sont admis, et rien d'autre du réseau interne
+    if (en_dev() && env('ESSAIS_RESEAU_LOCAL') === '1' && in_array($schema, ['http', 'https'], true) && in_array(trim($hote, '[]'), ['127.0.0.1', 'localhost'], true)) {
+        return ['127.0.0.1', (int) ($p['port'] ?? 80), '127.0.0.1'];
+    }
     if (!in_array($schema, ['http', 'https'], true) || $hote === '') return 'L\'adresse doit commencer par https:// ou http://.';
     if (isset($p['user']) || isset($p['pass'])) return 'Une adresse avec identifiants n\'est pas acceptée.';
     $port = (int) ($p['port'] ?? ($schema === 'https' ? 443 : 80));
@@ -243,15 +248,26 @@ function adresse_sure(string $url)
  * ne peut pas changer entre le contrôle et la lecture). Taille et durée bornées.
  * Rend ['ok' => bool, 'erreur' => …, 'html' => …, 'url' => adresse finale, 'http' => code].
  */
-function page_recuperer(string $url, int $taille_max = 3145728): array
+function page_recuperer(string $url, int $taille_max = 3145728, array $o = []): array
 {
-    $rien = ['ok' => false, 'erreur' => '', 'html' => '', 'url' => $url, 'http' => 0];
+    // $o : 'agent' (le nom déclaré au serveur), 'entetes' (en-têtes de requête en plus ou à la place de ceux par défaut :
+    // Accept, If-None-Match, If-Modified-Since…). Une réponse 304 rend ['ok' => true, 'inchangee' => true]. Le résultat
+    // porte aussi 'etag', 'modifie' (Last-Modified) et 'type' (Content-Type), pour les requêtes conditionnelles de la veille.
+    $rien = ['ok' => false, 'erreur' => '', 'html' => '', 'url' => $url, 'http' => 0, 'etag' => '', 'modifie' => '', 'type' => ''];
+    $entetes_demande = ['Accept: text/html,application/xhtml+xml;q=0.9,*/*;q=0.5', 'Accept-Language: fr,en;q=0.8,de;q=0.6'];
+    foreach ((array) ($o['entetes'] ?? []) as $h) {
+        if (!is_string($h) || !str_contains($h, ':')) continue;
+        $nom = strtolower(trim((string) strstr($h, ':', true)));
+        $entetes_demande = array_values(array_filter($entetes_demande, fn($x) => strtolower(trim((string) strstr($x, ':', true))) !== $nom));
+        $entetes_demande[] = $h;
+    }
     for ($saut = 0; $saut < 6; $saut++) {
         $sure = adresse_sure($url);
         if (is_string($sure)) return ['erreur' => $sure] + $rien;
         [$hote, $port, $ip] = $sure;
         $corps = '';
         $trop = false;
+        $entetes_reponse = [];
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_RESOLVE => [$hote . ':' . $port . ':' . (str_contains($ip, ':') ? '[' . $ip . ']' : $ip)],
@@ -261,12 +277,16 @@ function page_recuperer(string $url, int $taille_max = 3145728): array
             CURLOPT_CONNECTTIMEOUT => 8,
             CURLOPT_TIMEOUT => 20,
             CURLOPT_ENCODING => '',
-            CURLOPT_USERAGENT => 'Pupitre/1.0 (revue de presse)',          // un nom honnête : Pupitre ne se fait pas passer pour un navigateur
-            CURLOPT_HTTPHEADER => ['Accept: text/html,application/xhtml+xml;q=0.9,*/*;q=0.5', 'Accept-Language: fr,en;q=0.8,de;q=0.6'],
+            CURLOPT_USERAGENT => (string) ($o['agent'] ?? 'Pupitre/1.0 (revue de presse)'),          // un nom honnête : Pupitre ne se fait pas passer pour un navigateur
+            CURLOPT_HTTPHEADER => $entetes_demande,
             CURLOPT_WRITEFUNCTION => function ($ch, string $morceau) use (&$corps, &$trop, $taille_max) {
                 $corps .= $morceau;
                 if (strlen($corps) > $taille_max) { $trop = true; return 0; }
                 return strlen($morceau);
+            },
+            CURLOPT_HEADERFUNCTION => function ($ch, string $ligne) use (&$entetes_reponse) {
+                if (str_contains($ligne, ':')) { [$k, $v] = explode(':', $ligne, 2); $entetes_reponse[strtolower(trim($k))] = trim($v); }
+                return strlen($ligne);
             },
         ]);
         curl_exec($ch);
@@ -279,9 +299,10 @@ function page_recuperer(string $url, int $taille_max = 3145728): array
         if ($http >= 300 && $http < 400 && $vers !== '') { $url = $vers; continue; }
         if ($erreur !== 0) return ['erreur' => 'Le site n\'a pas répondu.', 'http' => $http] + $rien;
         if (in_array($http, [401, 402, 403, 451], true)) return ['erreur' => 'Le site refuse la lecture de cette page (accès réservé ou protégé). Pupitre ne contourne aucun mur de paiement : collez le texte de l\'article si vous y avez accès.', 'http' => $http, 'url' => $url] + $rien;
+        if ($http === 304) return ['ok' => true, 'inchangee' => true, 'http' => 304, 'url' => $url] + $rien;           // requête conditionnelle : rien de neuf
         if ($http !== 200) return ['erreur' => 'Le site a répondu par une erreur (' . $http . ').', 'http' => $http, 'url' => $url] + $rien;
         if ($type !== '' && !str_contains($type, 'html') && !str_contains($type, 'xml') && !str_contains($type, 'text/plain')) return ['erreur' => 'Cette adresse ne mène pas à une page web (' . mb_substr($type, 0, 40) . ').', 'http' => $http, 'url' => $url] + $rien;
-        return ['ok' => true, 'erreur' => '', 'html' => $corps, 'url' => $url, 'http' => $http];
+        return ['ok' => true, 'erreur' => '', 'html' => $corps, 'url' => $url, 'http' => $http, 'etag' => (string) ($entetes_reponse['etag'] ?? ''), 'modifie' => (string) ($entetes_reponse['last-modified'] ?? ''), 'type' => $type];
     }
     return ['erreur' => 'Trop de redirections.'] + $rien;
 }

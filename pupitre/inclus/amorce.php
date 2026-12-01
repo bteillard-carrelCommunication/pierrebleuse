@@ -25,6 +25,7 @@ require_once __DIR__ . '/blocs.php';
 require_once __DIR__ . '/animations.php';
 require_once __DIR__ . '/visuels.php';
 require_once __DIR__ . '/presse.php';
+require_once __DIR__ . '/presse_import.php';
 require_once __DIR__ . '/discographie.php';
 require_once __DIR__ . '/parcours.php';
 require_once __DIR__ . '/site/export.php';
@@ -37,6 +38,12 @@ require_once __DIR__ . '/ia.php';
 require_once __DIR__ . '/ia_services.php';
 require_once __DIR__ . '/ia_recherche.php';
 require_once __DIR__ . '/veille.php';
+require_once __DIR__ . '/veille_sources.php';
+require_once __DIR__ . '/lettre.php';
+require_once __DIR__ . '/regles.php';
+require_once __DIR__ . '/ia_objets.php';
+require_once __DIR__ . '/modeles.php';
+require_once __DIR__ . '/modeles_lettre.php';
 require_once __DIR__ . '/import.php';
 require_once __DIR__ . '/communication.php';
 require_once __DIR__ . '/metricool.php';
@@ -93,7 +100,7 @@ if (!en_cli()) {
     // images, sons et vidéos : aussi ceux d'une adresse externe (médias « adresse externe » de la médiathèque, aperçus) ; jamais de script d'ailleurs
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
     header('Cache-Control: no-store');
-    session_demarrer();
+    if (!defined('PUPITRE_SANS_SESSION')) session_demarrer();
 }
 
 // le fuseau de l'installation (réglage) date les journaux et le tableau de bord

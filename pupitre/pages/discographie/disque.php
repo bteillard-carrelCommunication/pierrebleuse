@@ -16,11 +16,12 @@ $d = $id ? disque_lire($id) : null;
 if (!$nouveau && !$d) {
     http_response_code(404);
     $titre = 'Album introuvable';
-    echo '<div class="vide"><h1>Album introuvable</h1><p><a class="bouton" href="' . e(url('disques')) . '">Retour à la discographie</a></p></div>';
+    echo '<div class="vide"><h1>Album introuvable</h1><p><a class="bouton" href="' . e(url('disques')) . '">Retour aux albums</a></p></div>';
     return;
 }
 $erreurs = [];
 $nom = $d ? preg_replace('/\*/', '', $d['titre']) : '';
+if ($d) infos_traiter('disque', $id, url('disque', ['id' => $id]));        // la carte « Infos trouvées par l'IA »
 $liste_distinctions = ['table' => 'distinctions', 'fixe' => ['disque_id' => $id], 'ajout' => 'Ajouter une distinction', 'champs' => distinction_champs(false)];
 
 if (est_post() && $d && ($r = visuels_traiter('disques', $id, $nom)) !== null) {
@@ -106,6 +107,12 @@ if (est_post() && recu('action') === 'enregistrer') {
                 message('ok', ($c[0] === 'label' ? 'Le label « ' : 'L\'orchestre « ') . $c[1] . ' » n\'était pas dans l\'annuaire : sa fiche est créée, à compléter quand vous voudrez.'
                     . (!empty($c[3]) ? ' Fiches au nom proche : ' . implode(', ', $c[3]) . ' (à rapprocher si c\'est le même).' : ''));
             }
+            // un album qu'on vient de saisir : l'IA cherche ce qui lui manque, si on l'a demandé
+            if ($nouveau && !empty($_POST['ia_chercher']) && ia_configuree() && infos_a_chercher(infos_manques('disque', disque_lire($id)))) {
+                $tache = tache_creer('objet_infos', ['objet' => 'disque', 'id' => $id]);
+                taches_lancer_en_fond();
+                rediriger(url('disque', ['id' => $id, 'tache' => $tache]) . '#infos-ia');
+            }
             rediriger(url('disque', ['id' => $id]));
         }
         $d = disque_lire($id);
@@ -143,7 +150,7 @@ $liste_liens = function (string $nature, string $ajout) use ($ligne_lien, $liens
     return $s . '</div><template data-modele>' . $ligne_lien($nature, [], '__i__') . '</template><p><button type="button" class="bouton bouton--petit" data-ajouter>' . e($ajout) . '</button></p></div>';
 };
 ?>
-<p class="fil"><a href="<?= e(url('disques')) ?>">Discographie</a></p>
+<p class="fil"><a href="<?= e(url('disques')) ?>">Albums</a></p>
 <div class="titre">
   <h1><?= e($titre) ?></h1>
   <?php if ($d): ?><span class="titre__suite"><?= e($d['cle']) ?> <?= $d['publie'] ? '<span class="puce puce--ok">publié</span>' : '<span class="puce puce--alerte">dépublié</span>' ?></span><?php endif; ?>
@@ -174,7 +181,7 @@ $liste_liens = function (string $nature, string $ajout) use ($ligne_lien, $liens
 
     <h2>Textes</h2>
     <?= champ_tr('presentation', 'Présentation', $v('presentation_en'), ['texte' => true, 'aide' => 'Le texte de la rédaction sur l\'album. Un paragraphe par bloc, séparés par une ligne vide.'] + $lg('presentation')) ?>
-    <?= champ_tr('mot', 'Note de Pierre Bleuse', $v('mot_en'), ['texte' => true, 'aide' => 'Le mot de l\'artiste, présenté comme tel sur le site. Seulement ce qu\'il a écrit ou validé.'] + $lg('mot')) ?>
+    <?= champ_tr('mot', 'Note de ' . (reglage('artiste_nom') ?: 'l\'artiste'), $v('mot_en'), ['texte' => true, 'aide' => 'Le mot de l\'artiste, présenté comme tel sur le site. Seulement ce qu\'il a écrit ou validé.'] + $lg('mot')) ?>
 
     <h2>Écouter</h2>
     <p class="aide aide--haut">Une plateforme ne paraît sur le site que si son adresse est renseignée. La plateforme choisit le pictogramme.</p>
@@ -186,9 +193,10 @@ $liste_liens = function (string $nature, string $ajout) use ($ligne_lien, $liens
     <h2>Page de l'album et publication</h2>
     <?= champ('lien', 'Page de l\'album chez l\'éditeur (facultative)', $v('lien'), ['type' => 'url', 'indication' => 'https://…', 'aide' => 'Proposée dans le panneau détaillé.']) ?>
     <?= champ_case('publie', 'Publié : l\'album figure dans la discographie du site', !empty($f['publie'])) ?>
+    <?php if ($nouveau && ia_configuree()): ?><?= champ_case('ia_chercher', 'Chercher avec l\'IA les infos qui manquent, après la création', true, ['aide' => 'Label, année, date de sortie, œuvres, interprètes, descriptif, liens d\'écoute et de commande : l\'IA les cherche sur le web et les propose sur la fiche, avec la page où elle les a lues. Rien n\'est repris sans votre accord.']) ?><?php endif; ?>
     <div class="actions actions--bas">
       <button type="submit" class="bouton bouton--plein"><?= $nouveau ? 'Créer l\'album' : 'Enregistrer l\'album' ?></button>
-      <a class="bouton" href="<?= e(url('disques')) ?>">Retour à la discographie</a>
+      <a class="bouton" href="<?= e(url('disques')) ?>">Retour aux albums</a>
     </div>
   </form>
 
@@ -208,6 +216,15 @@ $liste_liens = function (string $nature, string $ajout) use ($ligne_lien, $liens
 
 <div>
   <?php if ($d): ?>
+  <?= infos_carte('disque', $id) ?>
+  <?php $sortie = disque_sortie($d); if ($sortie): ?>
+  <div class="carte" id="sortie">
+    <h2>Sortie</h2>
+    <p><strong><?= $sortie['date'] ? e(date_fr($sortie['date'])) : 'date à confirmer' ?></strong> <?= $sortie['statut'] ? etiquette_statut($sortie['statut']) : '' ?></p>
+    <p class="aide">La sortie d'un album est une date de l'agenda de l'agence : elle s'ouvre et se règle comme un concert, mais ne figure pas dans la liste des concerts.</p>
+    <p class="actions"><a class="bouton bouton--petit" href="<?= e(url('concert', ['id' => $sortie['id']])) ?>">Ouvrir la sortie</a></p>
+  </div>
+  <?php endif; ?>
   <div class="carte" id="visuels">
     <h2>Visuels</h2>
     <p class="aide aide--haut">Le premier est le visuel principal. Plusieurs images : un petit diaporama dans le panneau de l'album, de dimensions réduites.</p>
