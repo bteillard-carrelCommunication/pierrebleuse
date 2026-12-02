@@ -39,7 +39,8 @@ const DERNIERE_MIGRATION = '__MIGRATION__';
  *  ligne est conservée, la migration se joue dans Pupitre, cette page ne fait que sauvegarder et contrôler. */
 const MODE = '__MODE__';
 const BASE_SQL = 'deploy/installation.sql';
-/** Ce que cette page a le droit d'effacer au dernier clic (chemins relatifs à pupitre/). Liste FERMÉE. */
+/** Ce que cette page a le droit d'effacer au dernier clic (chemins relatifs à pupitre/). Liste FERMÉE, plus les copies de
+ *  deploy/reprise/ que le manifeste nomme. */
 const A_EFFACER = ['deploy/installation.sql', 'deploy/_manifeste.php', 'deploy/.htaccess', 'deploiement.php'];
 /** Fichiers ou dossiers d'un dépôt précédent qui ne font plus partie du site (relatifs à la racine du site). Liste FERMÉE, écrite par le constructeur du paquet. */
 const FANTOMES = __FANTOMES__;
@@ -285,6 +286,26 @@ function adresse_pupitre(?array $env): array
 }
 
 /** Les fantômes encore présents sur le disque : [chemin relatif => nombre de fichiers]. */
+/**
+ * Les fichiers du paquet qui ne sont pas (ou plus) à jour en ligne et dont une copie intacte attend dans
+ * pupitre/deploy/reprise/ : chemin relatif au site => chemin de la copie. Ce sont ceux que le dépôt FTP n'a pas pu
+ * écraser (réécrits par une publication en ligne, ils appartiennent à PHP), et que l'action « reprendre » met en place.
+ */
+function reprise_possible(string $pupitre, string $site): array
+{
+    $m = is_file($pupitre . '/deploy/_manifeste.php') ? require $pupitre . '/deploy/_manifeste.php' : null;
+    $l = [];
+    foreach ((is_array($m) ? ($m['fichiers'] ?? []) : []) as $rel => [$t, $h]) {
+        if (str_starts_with($rel, 'pupitre/deploy/')) continue;
+        $copie = $pupitre . '/deploy/reprise/' . $rel;
+        if (!is_file($copie) || hash_file('sha256', $copie) !== $h) continue;                   // pas de copie, ou copie incomplète : on n'y touche pas
+        $f = $site . '/' . $rel;
+        if (is_file($f) && filesize($f) === $t && hash_file('sha256', $f) === $h) continue;     // déjà à jour
+        $l[$rel] = $copie;
+    }
+    return $l;
+}
+
 function fantomes_presents(string $site): array
 {
     $p = [];
@@ -361,6 +382,11 @@ function verifier(string $pupitre, string $site): array
         $s[] = strlen($cron) >= 16 ? ligne('ok', 'CRON_CLE', 'renseignée (' . strlen($cron) . ' caractères) : l\'adresse pupitre/cron.php?cle=… est ouverte à qui a la clé')
             : ($cron === '' ? ligne('info', 'CRON_CLE', 'vide : l\'adresse pupitre/cron.php est fermée. Sur un serveur sans cron, la renseigner (LISEZ-MOI, étape « Tâches de fond »)')
                 : ligne('ko', 'CRON_CLE', 'trop courte (' . strlen($cron) . ' caractères, 16 au moins) : Pupitre tient l\'adresse fermée'));
+        $liste = trim((string) ($env['MAILJET_LISTE_ID'] ?? ''));
+        $s[] = $liste === '' ? ligne('info', 'MAILJET_LISTE_ID', 'vide : les inscriptions à la lettre confirmées restent dans Pupitre, rien ne part vers une liste Mailjet (rattrapage possible d\'un bouton)')
+            : (ctype_digit($liste) ? ligne('ok', 'MAILJET_LISTE_ID', 'renseignée : les inscriptions confirmées depuis le site entrent dans cette liste Mailjet')
+                : ligne('ko', 'MAILJET_LISTE_ID', 'doit être l\'identifiant numérique de la liste (Mailjet › Contacts › la liste), pas son nom'));
+        if (($env['ESSAIS_RESEAU_LOCAL'] ?? '') !== '') $s[] = ligne('ko', 'ESSAIS_RESEAU_LOCAL', 'renseignée : réservée au poste de développement, à retirer du .env d\'un serveur');
         $s[] = ($env['PHP_CLI'] ?? '') !== '' ? (is_file($env['PHP_CLI']) ? ligne('ok', 'PHP_CLI', 'renseigné, le fichier existe') : ligne('attention', 'PHP_CLI', 'renseigné mais le fichier est introuvable'))
             : ligne('info', 'PHP_CLI', 'vide : Pupitre cherchera lui-même un PHP en ligne de commande');
     }
@@ -388,6 +414,7 @@ function verifier(string $pupitre, string $site): array
                 : 'la base est VIDE : l\'installer avec le bouton « Installer la base » ci-dessous' . ($sql_present ? '' : ' (deploy/installation.sql manque : déposer pupitre/deploy/)'));
             elseif (!in_array('migrations', $tables, true)) $s[] = ligne(MODE === 'mise_a_jour' ? 'ko' : 'attention', 'Tables de Pupitre', $n . ' tables, sans table « migrations » : base d\'une version de Pupitre antérieure au 27/11/2026. '
                 . (MODE === 'mise_a_jour' ? 'Ce paquet de mise à jour ne la remplace pas : il faut le paquet d\'installation' : 'À REMPLACER par « Installer la base » ci-dessous, après l\'avoir sauvegardée'));
+            elseif ($attendu > 0 && $n < $attendu) $s[] = ligne('attention', 'Tables de Pupitre', $n . ' tables, ' . $attendu . ' après les migrations du paquet (voir « Migrations » ci-dessous : les tables manquantes sont celles qu\'elles créent)');
             elseif ($attendu > 0 && $n !== $attendu) $s[] = ligne('attention', 'Tables de Pupitre', $n . ' tables, ' . $attendu . ' attendues (une base partagée avec un autre site en compte davantage : normal dans ce cas)');
             else $s[] = ligne('ok', 'Tables de Pupitre', $n . ' tables');
             if (in_array('migrations', $tables, true)) {
@@ -472,7 +499,11 @@ function verifier(string $pupitre, string $site): array
             : ligne($manque ? 'ko' : 'attention', 'Empreintes', $bons . ' identiques sur ' . $total . ' : ' . count($manque) . ' manquant(s), ' . count($autre) . ' différent(s)');
         if ($caches) $s[] = ligne('ko', 'Fichiers cachés manquants', count($caches) . ' (dont ' . implode(', ', array_slice($caches, 0, 4)) . ') : FileZilla n\'envoie les fichiers cachés (.htaccess, .user.ini) que si « Serveur › Forcer l\'affichage des fichiers cachés » est coché. Sans eux, des dossiers de l\'application ne sont plus protégés');
         if ($manque) $s[] = ligne('ko', 'Fichiers manquants', implode(' · ', array_slice($manque, 0, 25)) . (count($manque) > 25 ? ' · … (' . (count($manque) - 25) . ' de plus)' : '') . ' — redéposer A_DEPOSER/ en entier');
-        if ($autre) $s[] = ligne('attention', 'Fichiers différents', implode(' · ', array_slice($autre, 0, 25)) . (count($autre) > 25 ? ' · … (' . (count($autre) - 25) . ' de plus)' : '') . ' — attendu après une publication faite depuis Pupitre (data/, pages HTML, reglages.css) ; sinon dépôt interrompu ou fichier modifié à la main');
+        $reprise = array_keys(reprise_possible($pupitre, $site));
+        $GLOBALS['fichiers_a_reprendre'] = $reprise;
+        if ($autre) $s[] = ligne('attention', 'Fichiers différents', implode(' · ', array_slice($autre, 0, 25)) . (count($autre) > 25 ? ' · … (' . (count($autre) - 25) . ' de plus)' : '')
+            . ' — soit une publication faite depuis le Pupitre en ligne APRÈS le dépôt (normal : data/, pages HTML, reglages.css), soit des fichiers que FileZilla n\'a pas pu écraser parce que PHP les avait réécrits et en est devenu le propriétaire (le transfert échoue, en rouge dans FileZilla)'
+            . ($reprise ? ' : ' . count($reprise) . ' d\'entre eux ont leur copie dans deploy/reprise/, bouton « Mettre en place » ci-dessous' : ''));
     }
     $fant = fantomes_presents($site);
     if (FANTOMES) {
@@ -679,6 +710,23 @@ if ($action === 'creer_compte') {
     $bilan = ['ok' => str_contains(implode(' ', $lignes), 'AUTHENTIFIÉ'), 'msg' => 'Création du compte (le compte d\'administration n\'est pas gardé) : ' . implode(' · ', $lignes)];
 }
 
+if ($action === 'reprendre') {
+    // Les fichiers que le Pupitre en ligne a réécrits (publication) appartiennent à PHP : le compte FTP ne peut plus les
+    // écraser, PHP si. Le paquet en dépose donc une copie dans pupitre/deploy/reprise/ (un dossier neuf, que FTP crée sans
+    // peine), et cette action les met en place. On n'écrit QUE des fichiers du manifeste, vérifiés par leur empreinte :
+    // aucun chemin, aucun contenu ne vient de la requête.
+    $faits = []; $refus = [];
+    foreach (reprise_possible($pupitre, $site) as $rel => $copie) {
+        $cible = $site . '/' . $rel;
+        $tmp = $cible . '.deploiement.tmp';
+        if (!@copy($copie, $tmp) || !@rename($tmp, $cible)) { @unlink($tmp); $refus[] = $rel . ' (écriture refusée : droits du dossier ' . (dirname($rel) === '.' ? 'racine du site' : dirname($rel) . '/') . ')'; continue; }
+        @chmod($cible, (((int) @fileperms(dirname($cible))) & 0002) ? 0666 : 0644);        // dans un dossier ouvert à tous, le fichier reste remplaçable par FTP
+        $faits[] = $rel;
+    }
+    $bilan = ['ok' => $faits !== [] && $refus === [], 'msg' => ($faits ? count($faits) . ' fichier(s) mis en place : ' . implode(', ', $faits) . '. ' : 'Aucun fichier à mettre en place. ')
+        . ($refus ? 'Refusés : ' . implode(' ; ', $refus) . '.' : '')];
+}
+
 if ($action === 'nettoyer') {
     $faits = 0; $restants = [];
     foreach (FANTOMES as $rel) {
@@ -697,15 +745,24 @@ if ($action === 'nettoyer') {
 
 if ($action === 'effacer') {
     $faits = []; $restants = [];
+    $m = is_file($pupitre . '/deploy/_manifeste.php') ? require $pupitre . '/deploy/_manifeste.php' : null;
+    $copies_reprise = [];
+    foreach (array_keys(is_array($m) ? ($m['fichiers'] ?? []) : []) as $rel) if (str_starts_with($rel, 'pupitre/deploy/reprise/')) $copies_reprise[] = substr($rel, strlen('pupitre/deploy/reprise/'));
     foreach (A_EFFACER as $rel) {
         $f = $pupitre . '/' . $rel;
         if (!is_file($f)) continue;
         if (@unlink($f)) $faits[] = $rel; else $restants[] = $rel;
     }
+    // les copies de deploy/reprise/ : celles que le manifeste nommait (lu avant d'être effacé), puis leurs dossiers, vides
+    foreach ($copies_reprise as $rel) { $f = $pupitre . '/deploy/reprise/' . $rel; if (is_file($f)) { if (@unlink($f)) $faits[] = 'deploy/reprise/' . $rel; else $restants[] = 'deploy/reprise/' . $rel; } }
+    $dossiers = array_unique(array_map(fn($rel) => dirname($rel), $copies_reprise));
+    usort($dossiers, fn($a, $b) => strlen($b) <=> strlen($a));
+    foreach ($dossiers as $d) { for ($x = $d; $x !== '.' && $x !== ''; $x = dirname($x)) @rmdir($pupitre . '/deploy/reprise/' . $x); }
+    @rmdir($pupitre . '/deploy/reprise');
     @rmdir($pupitre . '/deploy');   // ne part que s'il est vide : c'est la garantie voulue
     $bilan = ['ok' => $restants === [], 'msg' => $restants
         ? 'ÉCHEC sur : ' . implode(', ', $restants) . '. Droits insuffisants : supprimer ces fichiers par FTP.'
-        : 'Terminé : ' . implode(', ', $faits) . ' supprimé(s). Recharger cette page doit désormais donner une erreur 404 : c\'est le résultat attendu.'];
+        : 'Terminé : ' . count($faits) . ' fichier(s) supprimé(s) (' . implode(', ', array_slice($faits, 0, 6)) . (count($faits) > 6 ? '…' : '') . '). Recharger cette page doit désormais donner une erreur 404 : c\'est le résultat attendu.'];
 }
 
 $rapport = ($cle_ok && $action !== 'effacer') ? verifier($pupitre, $site) : null;
@@ -787,6 +844,16 @@ $fant_restants = $rapport ? fantomes_presents($site) : [];
         <?php endforeach; ?>
       </table>
     <?php endforeach; ?>
+
+    <?php if (!empty($GLOBALS['fichiers_a_reprendre'])): $a_reprendre = $GLOBALS['fichiers_a_reprendre']; ?>
+      <h2>Fichiers que le dépôt FTP n'a pas remplacés</h2>
+      <form method="post" class="carte">
+        <input type="hidden" name="cle" value="<?= $e($cle) ?>">
+        <p><?= count($a_reprendre) ?> fichier(s) en ligne ne sont pas ceux du paquet : <code><?= implode('</code> · <code>', array_map($e, $a_reprendre)) ?></code>.</p>
+        <p>Cause habituelle : réécrits par le Pupitre en ligne (publication), ils appartiennent à PHP, et le compte FTP n'a pas pu les écraser. Leur copie est arrivée avec le paquet, dans <code>pupitre/deploy/reprise/</code> : ce bouton la met en place, fichier par fichier, après avoir vérifié son empreinte. <strong>À faire avant de publier depuis Pupitre</strong> : une publication réécrirait les anciennes pages.</p>
+        <p><button type="submit" name="action" value="reprendre">Mettre en place ces <?= count($a_reprendre) ?> fichier(s)</button></p>
+      </form>
+    <?php endif; ?>
 
     <h2>La base</h2>
     <form method="post" class="carte">

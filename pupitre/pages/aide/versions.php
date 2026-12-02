@@ -1,0 +1,139 @@
+<?php
+/**
+ * Nouveautés de Pupitre : les notes de version, depuis la première mise en préproduction. Une version, deux
+ * listes : les ÉVOLUTIONS (ce qui est nouveau) et les CORRECTIONS (ce qui ne marchait pas, ou mal). Des phrases
+ * courtes, pour qui se sert de Pupitre et du site. S'ouvre depuis le pied du menu et le menu du compte, comme le
+ * mode d'emploi : il faut être connecté.
+ *
+ * À CHAQUE LIVRAISON : ajouter la version EN TÊTE de NOTES_DE_VERSION (et VERSION_PUPITRE dans inclus/config.php).
+ * Une ligne commence par l'endroit concerné, puis dit le changement en une phrase ; « Site : » pour ce qui se voit
+ * sur le site public. Pas de jargon : on parle des écrans et des gestes, pas du code.
+ */
+
+defined('PUPITRE') or exit;
+
+const NOTES_DE_VERSION = [
+    '1.3' => [
+        'date' => '2026-12-02',
+        'titre' => 'Retours de recette et du client',
+        'evolutions' => [
+            'Menu : « Presse » passe au premier niveau ; « Distinctions » se range sous « Albums ».',
+            'Tableau de bord : valider ou refuser plusieurs actions d\'un coup, par cases à cocher.',
+            'Centre de notifications : filtre par type de notification ; classement par niveau, par type ou par date.',
+            'Listes : un filtre s\'applique dès qu\'on le change, sans recharger la page.',
+            'Veille : retenir ou écarter plusieurs signalements d\'un coup ; « Tout cocher » et « Tout décocher » pour les éditions des actualités.',
+            'Presse : la collection se trie et se filtre en cliquant sur les en-têtes de colonne.',
+            'Blocs visuels : galerie de vidéos. Plusieurs fichiers déposés d\'un coup, ordre réglé en faisant glisser les lignes, un titre, un lien et un crédit par vidéo.',
+            'Site, vidéos : flèches et points pour passer d\'une vidéo à l\'autre ; titre, lien et crédit en bas à droite.',
+            'Site, vidéos : des commandes propres à la vidéo, lecture / pause et son / muet. Le lecteur de la barre du haut ne commande plus que la musique.',
+            'Site, ouverture : les citations de presse tournent (articles « à la une », citation principale, dans sa langue), avec l\'auteur, le journal et l\'année. La phrase de l\'artiste reste possible. Durée réglable dans Réglages.',
+            'Lettre : l\'inscription est directe, sans double confirmation. Un mail confirme l\'inscription ; l\'écran des inscriptions dit s\'il est parti.',
+            'Concerts : la fiche dit à quoi sert la case « À la une » (les « Grandes dates à venir » des lettres).',
+            'Nouveautés : cette page, tenue à chaque version.',
+        ],
+        'corrections' => [
+            'Tableau de bord : le nombre d\'actions à réaliser suit chaque action. Il restait figé quand plus de trente comptes étaient proposés.',
+            'Site : la page ne défile plus toute seule à l\'arrêt du défilement. Le bouton « Scroll » mène de section en section.',
+            'Site : les panneaux « En savoir plus » s\'ouvrent dans la page, sans défilement à l\'intérieur.',
+            'Site, page Presse : les liens « En savoir plus » et « Lire l\'article » ne sont plus collés.',
+            'Site, téléphone : sur une vidéo qui a du son, la musique se tait toujours, puis reprend.',
+            'Site, téléphone : le bouton de musique dit ce qu\'on entend. Il n\'affiche plus « lecture » sans son.',
+            'Site, téléphone : les vidéos s\'affichent en entier, dans toute la largeur.',
+            'Blocs visuels : le cadrage d\'une vidéo s\'enregistre avec une seule valeur. Il était refusé, et le site restait « à jour ».',
+            'Lettre : une inscription pouvait être écartée sans rien dire (champ anti-robots rempli par le navigateur). La limite de demandes comptait tous les visiteurs ensemble.',
+            'Publication : Pupitre ne réécrit plus la page de diagnostic du site.',
+            'Aperçus : un aperçu charge de nouveau tous les scripts du site. Deux manquaient depuis la version 1.2.',
+            'Mise à jour : les pages que Pupitre réécrit se laissent de nouveau remplacer lors d\'un dépôt.',
+        ],
+    ],
+    '1.2' => [
+        'date' => '2026-12-01',
+        'titre' => 'Veille élargie, lettre reliée, site plus robuste',
+        'evolutions' => [
+            'Veille : sources suivies. Un flux RSS ou Atom, une page à surveiller, l\'adresse annoncée d\'un article : Pupitre prévient à la parution.',
+            'Lettre : le formulaire du site est relié à Pupitre et à la liste Mailjet. Nouvel écran « Inscriptions à la lettre ».',
+            'Site, agenda : la fiche d\'un concert se déplie sur place ; ses liens sont nommés (billetterie, site de l\'organisateur).',
+            'Site, musique : elle part au premier geste ; une invitation discrète le dit.',
+            'Site : version allégée, choisie d\'elle-même sur une machine lente, ou par le visiteur. Sans carte graphique récente, une vidéo remplace la nuée.',
+            'Site : polices et bibliothèques servies par le site ; page de diagnostic du navigateur.',
+        ],
+        'corrections' => [
+            'Site : affichage rétabli sur les anciens Safari (barre du haut, voiles, espacements).',
+            'Site : le défilement automatique entre sections était trop insistant (assoupli, puis retiré en 1.3).',
+        ],
+    ],
+    '1.1' => [
+        'date' => '2026-11-30',
+        'titre' => 'Nouvelle interface, pilotage de la communication',
+        'evolutions' => [
+            'Nouvelle interface : menu par sections, tableau de bord à disposer soi-même, recherche, centre de notifications.',
+            'L\'anglais devient la langue de rédaction ; écran « Traductions ».',
+            'Communication : règles de préparation (lettre du mois, annonces de concerts), publication sur plusieurs réseaux en une fois, modèles de publication et de lettre, visuels générés.',
+            'Communication : contrôle des parutions et résultats des publications par Metricool.',
+            'Concerts et albums : informations trouvées par l\'IA, à reprendre ou à écarter ; « Prévoir une action » depuis un concert.',
+            'Presse : import d\'une revue de presse ; composition de l\'accueil en faisant glisser les articles.',
+            'Veille, courrier (retours de mails), images des concerts déposées par les orchestres.',
+            'Site : aperçus avant publication, avec lien temporaire et procès-verbal de validation.',
+            'Mode d\'emploi intégré.',
+            'Tâches de fond par adresse web, pour un serveur sans cron.',
+        ],
+        'corrections' => [
+            'Connexion : session sécurisée derrière le serveur frontal de la préproduction.',
+            'Base de données : compte compatible avec MySQL 8.4.',
+        ],
+    ],
+    '1.0' => [
+        'date' => '2026-11-18',
+        'titre' => 'Première mise en préproduction',
+        'evolutions' => [
+            'Agenda : concerts, représentations, statuts, embargo ; import de l\'extrait de l\'agence.',
+            'Annuaire, parcours, orchestres dirigés, carte du monde.',
+            'Contenus du site : textes, blocs visuels, discographie, presse, playlist, téléchargements, contacts.',
+            'Médiathèque.',
+            'Publication vers le site ; tableau de bord, alertes, vue de l\'artiste.',
+            'Comptes et rôles, journal, sauvegardes.',
+        ],
+        'corrections' => [],
+    ],
+];
+
+$titre = 'Nouveautés';
+$versions = NOTES_DE_VERSION;
+?>
+<div class="titre">
+  <h1>Nouveautés de Pupitre</h1>
+  <span class="titre__suite">version <?= e(VERSION_PUPITRE) ?> · <?= e(pluriel(count($versions), 'version', 'versions')) ?> depuis la première mise en préproduction</span>
+  <div class="titre__actions"><a class="bouton" href="<?= e(url('aide')) ?>"><?= icone('aide') ?>Mode d'emploi</a></div>
+</div>
+<p class="intro">Ce qui a changé dans Pupitre et sur le site, version par version : les évolutions (ce qui est nouveau) et les corrections (ce qui ne marchait pas, ou mal). La plus récente d'abord.</p>
+
+<nav class="onglets" aria-label="Aller à une version">
+  <?php foreach ($versions as $numero => $v): ?>
+    <a href="#v-<?= e(str_replace('.', '-', $numero)) ?>">Version <?= e($numero) ?></a>
+  <?php endforeach; ?>
+</nav>
+
+<?php foreach ($versions as $numero => $v): ?>
+<section class="carte version" id="v-<?= e(str_replace('.', '-', $numero)) ?>" aria-labelledby="t-<?= e(str_replace('.', '-', $numero)) ?>">
+  <div class="carte__tete">
+    <h2 id="t-<?= e(str_replace('.', '-', $numero)) ?>">Version <?= e($numero) ?></h2>
+    <?php if ((string) $numero === VERSION_PUPITRE): ?><span class="puce puce--accent">version en service</span><?php endif; ?>
+    <span class="carte__suite discret"><?= e(date_fr($v['date'], false, true)) ?></span>
+  </div>
+  <p class="version__titre"><?= e($v['titre']) ?></p>
+  <div class="version__listes">
+    <?php if ($v['evolutions']): ?>
+    <div>
+      <h3><span class="puce puce--accent">Évolutions</span> <span class="discret"><?= count($v['evolutions']) ?></span></h3>
+      <ul class="version__liste"><?php foreach ($v['evolutions'] as $l): ?><li><?= e($l) ?></li><?php endforeach; ?></ul>
+    </div>
+    <?php endif; ?>
+    <?php if ($v['corrections']): ?>
+    <div>
+      <h3><span class="puce puce--ok">Corrections</span> <span class="discret"><?= count($v['corrections']) ?></span></h3>
+      <ul class="version__liste"><?php foreach ($v['corrections'] as $l): ?><li><?= e($l) ?></li><?php endforeach; ?></ul>
+    </div>
+    <?php endif; ?>
+  </div>
+</section>
+<?php endforeach; ?>

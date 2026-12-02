@@ -7,13 +7,69 @@ fonctionnent toujours, on n'y modifie plus rien.
 Ouvrir : `http://localhost:8888/pierrebleuse/` (MAMP). Le site n'est pas en ligne :
 `<meta name="robots" content="noindex">` reste en place jusqu'au lancement.
 
-Dernier état : **intervention du 27/11/2026** (cahier des charges
+Dernier état : **intervention du 02/12/2026** (retours de recette et du client), décrite juste après ; avant elle,
+celles des 30/11 et 01/12, puis l'**intervention du 27/11/2026** (cahier des charges
 `docs/cahier-des-charges-pupitre.md`), décrite dans la section qui suit. Le site est administré par
 Pupitre (`pupitre/`, voir « Pupitre » ci-dessous et `pupitre/LISEZ-MOI.md`) : tout ce qui s'édite
 est dans `data/`, au format que Pupitre écrit. Les sections plus bas décrivent la page telle
 qu'elle était après les retours du 13/11/2026 ; ce qui n'est pas repris dans « Intervention du
 27/11/2026 » n'a pas changé (nuée, moteur, matrice, barre du haut, aimantation, musique, lumière,
 pages légales), et là où les deux se contredisent, c'est la section du 27/11 qui dit vrai.
+
+## Intervention du 02/12/2026 (recette et retour client) : ce qui a changé sur le site
+
+Là où cette section et les suivantes se contredisent, c'est celle-ci qui dit vrai. Les mêmes changements, dits
+pour qui se sert de Pupitre : écran « Nouveautés » de Pupitre (`pupitre/pages/aide/versions.php`, version 1.3).
+
+- **Plus d'aimantation des sections.** La page ne défile jamais d'elle-même. Tout le code de l'aimantation est
+  retiré de `js/main.js` (constantes `AIMANT_*`, écouteurs, réglage et case du panneau, `?aimant=0`). Le bouton
+  « Scroll » mène toujours de section en section (`zones` : `main > section, footer.pied`) ; `__h4.etat()` dit
+  `sections` à la place de `aimant`.
+- **Panneaux « En savoir plus »** (albums, articles, concerts) : ils s'ouvrent dans la page, sans hauteur
+  maximale ni défilement interne (`.panneau`, `.panneau__corps` ; plus de `data-lenis-prevent`) ; le bouton de
+  fermeture reste à l'écran (`position: sticky`).
+- **Page Presse** : les deux liens d'un article (« En savoir plus », « Lire l'article ») l'un sous l'autre,
+  alignés à droite (`.tableau--presse .tableau__action .lien`).
+- **Blocs vidéo : une galerie.** Quand le premier élément publié d'un bloc visuel est une vidéo, toutes les
+  vidéos publiées du bloc forment une galerie (`data/visuels.js` : `elements`), pleine largeur comme
+  « visuel 2 ». `js/sections.js` rend la scène (`.visuel__scene`), les commandes (`commandesVideo`), les flèches
+  (`flechesVideo`), le pied (`piedVideo` : un point par vidéo, en bas au milieu) et le cartel (`cartelVideo` :
+  titre, lien, crédit, en bas à droite sur un fond opacifié). `js/main.js` change de vidéo dans le même lecteur
+  (`changerVideo`), passe à la suivante à la fin, et tient les commandes à jour (`majCommandes`). Écran en hauteur
+  (`max-width: 720px` ou `max-aspect-ratio: 1/1`) : la vidéo s'affiche **entière, dans toute la largeur**, le
+  pied passe dessous, les commandes font 44 px.
+- **Deux commandes de son, jamais deux sons.** Le lecteur de la barre du haut ne commande que la **musique**.
+  Chaque bloc vidéo a les siennes, sur l'image : lecture / pause (`button[data-video-lecture]`) et son / muet
+  (`button[data-video-son]`). Devant une vidéo qui a du son (`couvrante()`), la musique s'efface (`duck`,
+  `majPartage`) puis se met en pause, et reprend quand on la quitte (`reprendreMusique`). Couper le son de la
+  vidéo ne ramène pas la musique ; la redemander depuis la barre du haut la ramène, et la vidéo se tait
+  (`S.musiqueVoulue`). Qui a coupé la musique voit les vidéos arriver muettes (`veutSon`, `prefSonVideo`). Là où
+  le volume ne se règle pas (iOS : `volumeFixe`), pas de fondu : arrêt net. Les boutons de musique disent ce
+  qu'on **entend** (`majLecteur` : `audible`, marque `est-en-attente`, classes `musique-en-cours` et
+  `musique-couverte`) ; si rien ne sort une seconde et demie après une demande, le bouton revient à « Play » et
+  le prochain geste relance. Un appui au doigt (`pointerdown` tactile) n'est plus pris pour un geste de
+  lecture : c'est la fin du tap qui compte. Attention aux noms : la **vidéo** qui a du son porte `data-sonore`,
+  son **bouton** de son `data-video-son`.
+- **Ouverture : citations tournantes** (`rendreCitations` dans `js/sections.js`, styles `.citations`,
+  `.citation`, `.citation__source`, `.citation__media`). Tournent : la phrase saisie dans Pupitre
+  (`ouverture.citation`), si elle existe, puis la citation principale de chaque article **publié « à la une »**
+  (`une` dans `data/presse.js`), dans sa langue et ses mots, jamais traduite, avec la typographie de la phrase.
+  Dessous, dans la typographie du libellé « Scroll » : auteur, **journal** (mis en avant), année. Durée :
+  `citations.duree` de `data/site.js` (réglage de Pupitre, 3 à 30 s, 7 par défaut). Rien à tourner : la zone
+  reste vide. La rotation attend sous le pointeur, au focus, animation en pause, page cachée. Sans script, la zone
+  `CITATION` porte la phrase, sinon la première citation « à la une » (`repli_citation`). Sur téléphone, le bloc
+  de l'ouverture reste masqué (décision du 13/11).
+- **Lettre d'information : inscription directe.** Plus de double confirmation : Pupitre inscrit l'adresse
+  aussitôt et envoie un mail qui le confirme. Le champ piège s'appelle `b7q` (l'ancien, `site_web`, était rempli
+  par le remplissage automatique de certains navigateurs : l'inscription était alors écartée sans rien dire).
+  Nouveau libellé `lettre.trop` ; `confidentialite.html` décrit le traitement tel qu'il est.
+- **Outils** : `python3 outils/tests-site.py` (125 contrôles : parties `defilement`, `videos`, `citations`
+  ajoutées, `aimant` retirée). Limite connue, écrite dans son en-tête : dans Chrome headless sans sortie audio,
+  un média non muet « joue » sans que son horloge avance ; les contrôles du son lisent donc l'état des lecteurs.
+- **Après cette intervention** : passer la migration 019 dans Pupitre, puis **publier** (libellés des vidéos et
+  des citations, `citations.duree`).
+- **À vérifier sur de vrais téléphones** (rien ne l'émule) : la musique qui se tait sur une vidéo sonore et
+  reprend ensuite, sur iPhone (volume non réglable) et sur Android ; le départ de la musique au premier appui.
 
 ## Intervention des 30/11 et 01/12/2026 : ce qui a changé sur le site
 
@@ -27,7 +83,7 @@ précédée : `docs/site/RAPPORT-EVOLUTIONS-ET-ROBUSTESSE-2026-11-30.md`.
   la fiche : les liens externes nommés d'après Pupitre (`lienNature` : « Billetterie » ou « Site de
   l'organisateur », sinon « Informations et billetterie ») et « Voir sur la page des concerts » (adresse
   partageable). Sans script, le titre mène à `concerts.html#c-<id>`.
-- **Aimantation de proximité, à l'arrêt, jamais verrouillée** (`js/main.js`) : rien ne bouge tant qu'on
+- **Aimantation de proximité, à l'arrêt, jamais verrouillée** (**retirée le 02/12/2026**, voir plus haut) (`js/main.js`) : rien ne bouge tant qu'on
   défile ; à l'arrêt (`AIMANT_REPOS` = 160 ms sans mouvement, Lenis au repos), si une frontière de section est à
   moins de 18 % de la hauteur d'écran (`AIMANT_BANDE`), la page y glisse en moins d'une seconde, et tout geste
   l'interrompt (molette, doigt, ascenseur, touches ; une trêve de 0,7 s suit). Plus de verrou Lenis, plus de
@@ -229,7 +285,7 @@ style, les scripts de `js/`, le HTML hors des repères, les pages légales.
 | `js/agenda.js` | règles de l'agenda, rendu de l'accueil et de `concerts.html` |
 | `js/sections.js` | rendu des visuels, des disques, de la presse, de la carte et de la liste des orchestres, des listes du parcours, des téléchargements, des contacts et des réseaux |
 | `js/lumiere.js` | visuels « lumière » : les découpes de l'hypothèse 3, en WebGL |
-| `js/main.js` | boucle de la nuée, lecteur de musique, vidéo du visuel 3, aimantation des sections, barre du haut, apparitions |
+| `js/main.js` | boucle de la nuée, lecteur de musique, vidéos des blocs visuels (galerie, commandes, partage du son avec la musique), bouton Scroll, barre du haut, apparitions |
 | `js/nuee.js`, `parametres.js`, `reglages.js`, `musique.js`, `sync.js` | moteur de la nuée, réglages, panneau, pistes, horloge |
 | `data/textes.js` | citation, biographie, mention de saison, texte de la lettre, crédit du pied de page, description de la page ; chargé avant `js/contenu.js`, dont il complète le dictionnaire |
 | `data/agenda.json`, `data/agenda.js` | l'agenda : uniquement les représentations annoncées par leur organisateur |
@@ -472,7 +528,8 @@ sortants s'ouvrent dans un nouvel onglet (`SiteContenu.liensSortants`).
 
 - **Pictogramme de l'ouverture** : un chevron dans un cercle, au centre, en bas. Il mène à la
   section suivante et s'efface dès qu'on défile.
-- **Aimantation des sections** (de proximité, depuis le 30/11/2026) : rien ne bouge tant qu'on
+- **Aimantation des sections** (**retirée le 02/12/2026** : la page ne défile plus d'elle-même ; ce qui suit décrit
+  l'état du 30/11) : rien ne bouge tant qu'on
   défile. Quand le défilement s'arrête, si une frontière de section (son haut, ou son bas pour une
   section plus haute que l'écran) est à moins de 18 % de la hauteur d'écran, la page y glisse en
   moins d'une seconde ; tout geste l'interrompt, et l'aimantation se tait 0,7 s. Loin d'une
@@ -690,7 +747,7 @@ automatique) ; le capital n'y figure pas. TVA calculée depuis le SIREN.
 
 La page de confidentialité décrit ce que fait le site aujourd'hui : pas de cookie, les préférences
 dans le navigateur (langue, musique en pause, version allégée), polices et bibliothèques servies par
-le site, et la lettre d'information (adresse e-mail, double consentement, Mailjet, désinscription). La
+le site, et la lettre d'information (adresse e-mail, inscription directe confirmée par un mail, Mailjet, désinscription). La
 tenir à jour si un outil de mesure ou un service tiers est ajouté.
 
 ## Langues
@@ -709,14 +766,13 @@ de la langue de référence (le français). Voir « Intervention du 27/11/2026 �
 | `?lang=fr`, `?lang=en` | langue |
 | `?date=AAAA-MM-JJ` | date de référence de l'agenda |
 | `?muet=1` | pas de lecture automatique |
-| `?aimant=0` | coupe l'aimantation des sections |
 | `?panneau=1` | ouvre le panneau de réglages |
-| `?hud=1` | affiche le HUD (cadence, sources, volume, boule, vidéo, aimantation, lumière) |
+| `?hud=1` | affiche le HUD (cadence, sources, volume, boule, vidéo, musique effacée, lumière) |
 | `?figure=traine`, `masse`, `voile`, `fil` | impose une figure |
 | `?t=104` | fige la nuée à 104 s du titre en cours |
 | `?nolenis=1`, `?reduit=1` | sans défilement adouci ; mouvement réduit |
 
-Dans la console : `__h4.etat()` (dont `video`, `aimant`, `lumieres`), `__h4.geler(104)`,
+Dans la console : `__h4.etat()` (dont `video`, `videos`, `sections`, `audible`, `lumieres`), `__h4.videoAller('visuel-2', 1)`, `__h4.geler(104)`,
 `__h4.degeler()`, `__h4.titre(1)`, `__h4.ecouter()`, `__h4.lumieres[0].figer(0.6)`.
 
 ## Outils
@@ -730,7 +786,7 @@ rien n'en dépend).
 | `python3 outils/analyse-bande-son.py média sortie.json` | analyse d'une bande-son, musique ou vidéo (demande ffmpeg) ; Pupitre le lance quand on ajoute une musique |
 | `python3 outils/generer-cartes.py` | régénère `data/cartes.js` (Natural Earth, domaine public) |
 | `sh outils/syntaxe.sh` | vérifie la syntaxe des scripts de `js/` et de `data/`, et le niveau de langage (ES2020 au plus, pour Safari 13.1, Chrome 80, Firefox 74) |
-| `python3 outils/tests-site.py [partie]` | le site dans Chrome headless : accueil, agenda (panneau), musique (geste, invitation), aimantation, mode allégé, pages, diagnostic, lettre ; `SITE_URL` pour une autre adresse |
+| `python3 outils/tests-site.py [partie]` | le site dans Chrome headless : accueil, agenda (panneau), musique (geste, invitation), défilement (bouton Scroll, aucun alignement automatique), vidéos (galerie, commandes, partage du son, téléphone), citations, mode allégé, pages, diagnostic, lettre ; `SITE_URL` pour une autre adresse |
 | `python3 outils/nuee-boucle.py` | rend `assets/media/nuee-boucle.mp4` et `nuee-affiche.jpg` : la nuée en vidéo pour les navigateurs sans WebGL2 |
 | `python3 outils/navigateurs-journaux.py access.log …` | la part de chaque navigateur et le palier estimé (plein, allégé, statique) d'après les journaux du serveur, sans traceur |
 | `python3 outils/inventaire-navigateurs.py` | l'inventaire des fonctions de navigateur employées (JS, bibliothèques, CSS, HTML) : la matière de `docs/site/MATRICE-COMPATIBILITE-NAVIGATEURS-*.md` |

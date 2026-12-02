@@ -95,7 +95,16 @@ function export_site(): array
         // le formulaire de la lettre envoie les adresses ici (pupitre/inscription.php) : une adresse complète, pour le cas
         // où le site est servi d'une autre origine que Pupitre (poste de développement)
         'lettre' => ['inscription' => adresse_pupitre() . '/inscription.php'],
+        // l'ouverture fait tourner la phrase de l'artiste et les citations des articles « à la une » : une toutes les N secondes
+        'citations' => ['duree' => citations_duree()],
     ];
+}
+
+/** Durée d'affichage d'une citation de l'ouverture, en secondes : le réglage « citations_duree », entre 3 et 30 ; 7 par défaut. */
+function citations_duree(): int
+{
+    $d = (int) reglage('citations_duree');
+    return ($d >= 3 && $d <= 30) ? $d : 7;
 }
 
 /** Libellés de l'interface du site : clé => texte, dans chaque langue. */

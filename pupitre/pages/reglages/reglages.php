@@ -28,6 +28,7 @@ if (est_post() && recu('action') === 'reglages') {
         'site_adresse' => recu('site_adresse'),
         'saison_debut' => recu('saison_debut'),
         'saison_fin' => recu('saison_fin'),
+        'citations_duree' => recu('citations_duree') === '' ? '7' : recu('citations_duree'),
     ];
     if ($nouveaux['artiste_nom'] === '') $erreurs[] = 'Le nom de l\'artiste est obligatoire.';
     if (!in_array($nouveaux['fuseau'], timezone_identifiers_list(), true)) $erreurs[] = 'Fuseau inconnu.';
@@ -36,6 +37,7 @@ if (est_post() && recu('action') === 'reglages') {
         if ($nouveaux[$k] !== '' && !date_valide($nouveaux[$k])) $erreurs[] = 'Les dates de la saison s\'écrivent AAAA-MM-JJ.';
     }
     if (($nouveaux['saison_debut'] === '') !== ($nouveaux['saison_fin'] === '')) $erreurs[] = 'Donnez les deux dates de la saison, ou aucune.';
+    if (!ctype_digit($nouveaux['citations_duree']) || (int) $nouveaux['citations_duree'] < 3 || (int) $nouveaux['citations_duree'] > 30) $erreurs[] = 'La durée d\'une citation se donne en secondes, de 3 à 30.';
     $racine = $nouveaux['site_racine'] ?: '..';
     $chemin = realpath(($racine[0] === '/') ? $racine : RACINE . '/' . $racine);
     if (!$chemin || !is_dir($chemin . '/data')) $erreurs[] = 'La racine du site est introuvable : on y attend un dossier data/.';
@@ -104,6 +106,7 @@ $analyse = analyse_possible();
       </div>
       <?= champ('site_racine', 'Racine du site à alimenter', recu('site_racine') ?: $r['site_racine'], ['aide' => 'Dossier du site, relatif à pupitre/ ou absolu. Aujourd\'hui : ' . (site_racine() ?: 'introuvable')]) ?>
       <?= champ('site_adresse', 'Adresse du site', est_post() ? recu('site_adresse') : $r['site_adresse'], ['type' => 'url', 'indication' => 'https://…', 'aide' => 'Pour les liens « voir sur le site ». Vide : ' . site_adresse()]) ?>
+      <?= champ('citations_duree', 'Citations de l\'ouverture du site : durée d\'affichage (secondes)', est_post() ? recu('citations_duree') : (string) citations_duree(), ['type' => 'number', 'max' => 2, 'classe' => 'champ--court', 'aide' => 'L\'ouverture fait tourner la phrase de l\'artiste (Textes du site), si elle existe, puis la citation principale de chaque article de presse publié « à la une ». De 3 à 30 secondes ; 5 à 10 conviennent. Le site suit à la prochaine publication.']) ?>
       <div class="actions"><button type="submit" class="bouton bouton--plein">Enregistrer</button></div>
     </form>
 

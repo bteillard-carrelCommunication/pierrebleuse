@@ -499,8 +499,11 @@
     _surPause() {
       const m = this.media;
       if (this._src !== 'media') return;
-      // Les navigateurs mettent en pause un élément démuté sans activation : retour en muet.
-      if (!this._pauseVoulue && !m.ended && !m.muted && this._wDemasque > 0 && maintenant() - this._wDemasque < 1.5) {
+      // Les navigateurs mettent en pause un élément démuté sans activation : retour en muet. Seulement pour un
+      // média lancé muet d'office (autoplayMuet) : la musique du site, elle, ne doit jamais tourner muette
+      // (le bouton dirait « lecture » sans qu'on entende rien, vu sur téléphone le 02/12/2026) : sa pause est
+      // simplement constatée, et js/main.js rend la main au visiteur.
+      if (this.autoplayMuet && !this._pauseVoulue && !m.ended && !m.muted && this._wDemasque > 0 && maintenant() - this._wDemasque < 1.5) {
         m.muted = true;
         this._son = 'coupe';
         this._jouer().then(() => this._majEtat('son refusé sans geste : retour en lecture muette'),

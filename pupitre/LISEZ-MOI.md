@@ -135,7 +135,7 @@ php pupitre/sql/mise-a-jour.php       écrit mise-a-jour-base/pupitre-mise-a-jou
 ```
 
 Tant qu'une migration attend, Pupitre n'ouvre que l'écran « Base de données », où le pilote la
-passe d'un bouton. Les dix-sept migrations en place :
+passe d'un bouton. Les migrations en place :
 
 | Migration | Ce qu'elle apporte | Données reprises |
 |---|---|---|
@@ -156,6 +156,8 @@ passe d'un bouton. Les dix-sept migrations en place :
 | 015 | contrôle de la parution d'une publication (`communications.controle`, `controle_code`, `controle_message`, `controle_le`) | aucune : colonnes ajoutées, vides |
 | 016 | propositions de l'IA pour les fiches de concerts et d'albums (table `propositions_ia`) | aucune : table vide |
 | 017 | modèles de publication et de lettre (tables `modeles_publication`, `modeles_lettre` ; `communications.modele_id`, `periode`, `visuels_le`, `modele_lettre_id`, `zones`) | trois modèles de publication sans image de fond, une lettre de départ |
+| 018 | sources suivies de la veille (`veille_sources`), inscriptions à la lettre (`lettre_inscrits` : jeton, statut, Mailjet ; `lettre_tentatives`), quinze libellés du site | aucune : tables ajoutées, vides |
+| 019 | recette du 02/12/2026 : issue du mail de confirmation d'une inscription (`lettre_inscrits.mail_etat`, `mail_le`), libellés des vidéos, des citations et de la lettre, réglage `citations_duree` | aucune ; `lettre.merci` et `lettre.piege` ne sont réécrits que s'ils n'avaient pas été modifiés |
 
 ## Tâches de fond et cron
 
@@ -308,18 +310,24 @@ Les « pages qui l'allument » disent aussi où l'on est : `concert` allume « C
 `['@' => 'Données']` pose un intertitre dans une section. Ajouter un pictogramme : copier
 l'intérieur du `<svg>` de Lucide dans `ICONES`, sous un nom français.
 
-Huit entrées de premier niveau, dans cet ordre (réglé le 28/11/2026, Albums séparé de Concerts le 29/11/2026) :
+Neuf entrées de premier niveau, dans cet ordre (réglé le 28/11/2026, Albums séparé de Concerts le 29/11/2026, Presse au premier niveau et Distinctions sous Albums le 02/12/2026) :
 
 | Section du menu | Ce qu'elle réunit |
 |---|---|
 | Tableau de bord | l'accueil, le centre de notifications, la recherche |
 | Pilotage de la communication | tableau de bord éditorial, Social Media, Newsletter, règles de préparation, modèles de publication, modèles de lettre, résultats des publications, veille, courrier, images des concerts |
 | Concerts | les concerts, leurs dates et leurs statuts, l'import de l'extrait de l'agence (entrée sans sous-menu) |
-| Albums | la discographie : liste et fiche d'un album, sa date de sortie (entrée sans sous-menu) |
+| Albums | la discographie : liste et fiche d'un album, sa date de sortie ; les distinctions |
+| Presse | la revue de presse : composition de l'accueil, collection des articles (entrée sans sous-menu) |
 | Carrière | parcours, orchestres du monde, carte interactive, annuaire |
-| Site internet | textes du site, blocs visuels ; données (presse, distinctions, playlist, téléchargements, contacts) ; mise en ligne (traductions, langues, apparence, aperçus et validations, publication) |
+| Site internet | textes du site, blocs visuels ; données (playlist, téléchargements, contacts) ; mise en ligne (traductions, langues, apparence, aperçus et validations, publication) |
 | Médiathèque | les fichiers, communs au site et à la communication |
 | Administration | comptes, réglages, base de données, journal, bibliothèque d'interface |
+
+Les **nouveautés** (`pages/aide/versions.php`, page `versions`) sont les notes de version, depuis la première
+mise en préproduction : pour chaque version, ses évolutions et ses corrections, en phrases courtes. Le lien
+« Nouveautés » est au pied du menu et dans le menu du compte : il faut être connecté. **À chaque livraison** :
+ajouter la version en tête de `NOTES_DE_VERSION` et monter `VERSION_PUPITRE` (`inclus/config.php`).
 
 Le **mode d'emploi** (`pages/aide/aide.php`, page `aide`) est la documentation fonctionnelle, à la
 charte de Pupitre : quelle partie pour faire quoi, les gestes pas à pas, le réglage des règles. Il
@@ -877,7 +885,8 @@ poste) : un premier relevé réel reste à faire.
   sources `flux` et `page`. Trente sources au plus.
 - **Inscriptions à la lettre** (`inclus/lettre.php`, point d'entrée public `pupitre/inscription.php`, écran
   « Inscriptions à la lettre », migration 018 : colonnes de `lettre_inscrits`, table `lettre_tentatives`) : le
-  formulaire du site est actif. Double confirmation (jeton de 64 caractères valable 30 jours, mail de
+  formulaire du site est actif. **Depuis le 02/12/2026, l'inscription est directe (voir la section du 02/12) ; ce
+  qui suit décrit l'état du 30/11.** Double confirmation (jeton de 64 caractères valable 30 jours, mail de
   confirmation dans un gabarit sobre aux couleurs du site : `envoyer_mail` accepte `html`), liste de contacts
   Mailjet `MAILJET_LISTE_ID` (`contactslist/{id}/managecontact`, `addnoforce` à la confirmation, `unsub` à la
   désinscription ; rattrapage chaque nuit et d'un bouton), piège à robots (`site_web`), six demandes par heure et
@@ -891,6 +900,59 @@ poste) : un premier relevé réel reste à faire.
   `RACINE_ESSAI=<copie> python3 pupitre/tests/sources-lettre.py [adresse du site servi]` sur une copie de
   répétition (faux services de `tests/faux-services.py` : flux RSS avec ETag, flux Atom, page surveillée qui
   gagne un lien, adresse annoncée qui finit par paraître) ; `python3 outils/tests-site.py` pour le site.
+
+## Évolutions du 02/12/2026 (recette fonctionnelle et retour client) : Pupitre 1.3
+
+Dites pour l'utilisateur dans l'écran « Nouveautés » ; ici, pour qui reprend le code.
+
+- **Pages vivantes** (`ressources/js/pupitre.js`, sans dépendance). Un formulaire POST placé dans une zone
+  `data-vivant="sélecteurs"` part par `fetch` ; la réponse (la page, après la redirection habituelle) ne
+  remplace que les régions nommées, plus celles marquées `data-vivant-toujours` (état du site, cloche) : la
+  page ne se recharge pas, les `<details>` ouverts le restent, le message de retour paraît en bas de l'écran
+  (`.messages-volants`). `data-plein` sur un formulaire ou un bouton garde l'envoi classique ; une redirection
+  vers une autre page est suivie normalement. Les pages n'ont rien à savoir : elles redirigent comme avant.
+- **Filtres au fil de l'eau** : un formulaire `.filtres` en GET se soumet à chaque changement (saisie
+  temporisée), remplace la liste qui le suit (ou ses zones `data-vivant`) et tient l'adresse à jour
+  (`history.replaceState`) ; son bouton « Filtrer » ne reste que sans script.
+- **Actions en masse** : `form.lot[data-lot="sel[]"]`, des cases reliées par l'attribut HTML `form`,
+  « Tout cocher » (`data-cocher`, `data-cocher-libelle`), compteur `data-lot-compte`. Tableau de bord
+  (`action=lot` : `compte:ID`, `note:ID`, `alerte:ID` ; valider, refuser, reporter, ignorer), veille
+  (`action=lot` : retenir, écarter, remettre à lire), éditions des actualités (tout cocher, tout décocher).
+- **Tableau de bord** : le nombre d'actions à réaliser compte tous les comptes proposés (`COUNT(*)`), plus
+  seulement les trente listés : il restait figé tant qu'il en restait plus de trente.
+- **Notifications** : filtre par type, classement par niveau, par type ou par date (`pages/notifications.php`).
+- **Tableaux triables et filtrables** : `table[data-tableau]`, `th[data-tri="texte|nombre|date"]`,
+  `th[data-filtre="liste|texte"]`, valeurs `data-v` (tri) et `data-f` (filtre, plusieurs séparées par `|`),
+  recherche `[data-tableau-chercher="#id"]`, bilan `[data-tableau-bilan="#id"]`, état gardé dans
+  `sessionStorage`. Premier emploi : la collection de la presse (`pages/presse/liste.php`).
+- **Menu** : « Presse » au premier niveau, « Distinctions » sous « Albums » (`inclus/navigation.php`).
+- **Blocs visuels** (`pages/contenus/visuels.php`, `inclus/visuels.php`, `ajax/visuels.php`) : plusieurs
+  fichiers déposés d'un coup (`fichiers[]`), ordre des éléments par glisser-déposer ou flèches, enregistré
+  aussitôt (`[data-ordre]` → `ajax/visuels.php` → `elements_ordonner`), lien d'une vidéo (`parametres.lien`),
+  cadrage sur un seul axe (l'autre au centre), plus de cadrage « téléphone » pour une vidéo. Le premier élément
+  publié décide : une vidéo en tête, et toutes les vidéos publiées du bloc forment la galerie du site.
+- **Citations de l'ouverture** : `export_site()` porte `citations.duree` (`citations_duree()`, réglage
+  `citations_duree`, 3 à 30 s) ; `repli_citation()` écrit le repli sans script (la phrase, sinon la première
+  citation « à la une »). Les citations elles-mêmes sont celles de `data/presse.js` (`une`, citation principale).
+- **Inscriptions à la lettre : inscription directe** (`inclus/lettre.php`). `inscription_demander()` inscrit
+  aussitôt (`statut = confirmee`), envoie à la liste Mailjet (`addforce` pour une adresse qui revient après une
+  désinscription) et envoie le mail de confirmation (`inscription_mail($i, 'bienvenue')`), dont l'issue est
+  notée (`mail_etat`, `mail_le`) et montrée dans l'écran. Les liens de confirmation d'avant le 02/12 valent
+  toujours ; une demande restée en attente s'inscrit d'un bouton. Trois causes de perte silencieuse corrigées :
+  le champ piège `site_web`, rempli par le remplissage automatique de navigateurs (renommé `b7q`, l'ancien nom
+  vaut encore) ; la limite par adresse IP qui, derrière le serveur frontal, comptait tous les visiteurs ensemble
+  (`inscription_ip()` lit l'adresse transmise ; dix demandes par heure) ; l'absence de trace
+  (`stockage/journaux/lettre.log` : chaque demande écartée et pourquoi, jamais l'adresse).
+- **Publication** : dans un dossier ouvert à tous (hébergement où PHP et le dépôt FTP n'ont pas le même
+  compte), `ecrire_atomique()` laisse le fichier inscriptible par tous : un fichier réécrit par Pupitre se
+  laisse de nouveau écraser par le dépôt suivant.
+- **Paquet de mise à jour** (`outils/paquet/`) : le paquet porte une copie des fichiers que la publication
+  réécrit, dans `pupitre/deploy/reprise/` ; la page de contrôle les met en place d'un bouton (action
+  `reprendre`, chaque copie vérifiée par son empreinte) quand le dépôt FTP n'a pas pu les écraser, et les
+  efface avec le reste de l'outillage. L'envoi de fichiers par le navigateur, essayé le 01/12, est retiré.
+- **Essais** : `RACINE_ESSAI=<copie> SITE_URL=<adresse> python3 pupitre/tests/recette.py [partie…]` (92
+  contrôles : menu, bord, notifs, veille, presse, visuels, citations, lettre, versions) ; `sources-lettre.py`
+  suit l'inscription directe ; `python3 outils/tests-site.py` pour le site (125 contrôles).
 
 ## Rôles
 
@@ -1088,6 +1150,8 @@ l'alerte une semaine, « Ignorer » la cache tant que son sujet ne change pas.
 | `python3 pupitre/tests/interface.py` | dans Chrome : le cadre (menu, tiroir, notifications, compte, recherche), le pilotage de la communication de bout en bout, les tableaux de 320 à 1440 px (aucune colonne écrasée, fiches empilées à l'étroit), l'accessibilité de trente écrans à 1440 px et à 320 px | oui, remise en état à la fin |
 | `python3 pupitre/tests/nouveautes.py` | dans Chrome, avec de vrais gestes de souris : glisser-déposer (accueil de la presse, mise en page du tableau de bord), fiche album, aperçu du site et procès-verbal de validation, zone de dépôt (dépôt réel d'une photo, refus d'un faux fichier), puis Metricool, veille et courrier sur de faux services locaux (`tests/faux-services.py`), jamais sur les vrais ; règles de préparation (mise en service, annonces, lettres, visuels d'une publication, propositions de l'IA sur une fausse API locale) ; publication sur plusieurs réseaux en une fois (création, visuels répartis par format, réseau ajouté, date reportée, visuels générés d'après le gabarit, textes adaptés par l'IA) ; infos d'un concert ou d'un album cherchées par l'IA (`infos`) ; modèles de publication, « Prévoir » d'un geste, visuels générés, modèles de lettre et composition (`modeles`) ; contrôle de la parution à l'écran, sur un faux Metricool et un second serveur web réglé pour lui : carte « Contrôle de la parution », « Contrôler maintenant », verdicts, date de publication remplie toute seule, alerte « Publication KO » (`controle`) | oui, remise en état à la fin |
 | `python3 pupitre/tests/controle.py` | le contrôle de la parution des publications, en ligne de commande, sur un faux Metricool pilotable (`tests/faux-metricool.py`) : publication retrouvée, à confirmer sur le téléphone, en erreur, bloquée, en brouillon, au texte modifié, remplacée, introuvable ; échec de l'API (jamais un KO), cadence, fuseaux, alertes, jeton absent de toute trace. Il se déclare passé si un vrai jeton Metricool est dans `.env` | oui, remise en état à la fin |
+| `RACINE_ESSAI=<copie> SITE_URL=<adresse> python3 pupitre/tests/recette.py` | dans Chrome, sur une copie de répétition : la recette du 02/12/2026 (menu, actions en masse et compteurs du tableau de bord sans rechargement, notifications par type, veille, collection de la presse triée et filtrée, galerie de vidéos avec dépôt de plusieurs fichiers, citations, inscription directe, page « Nouveautés ») | oui, sur la copie ; remise en état à la fin |
+| `RACINE_ESSAI=<copie> python3 pupitre/tests/sources-lettre.py <adresse>` | sources suivies de la veille et inscriptions à la lettre, sur de faux services locaux (`ESSAIS_RESEAU_LOCAL=1` dans le `.env` de la copie : `tests/article.php`, qui prouve le refus des adresses locales, se passe alors de ce réglage) | oui, sur la copie |
 | `python3 outils/temoin.py capturer dossier`, puis `comparer` | le rendu du site, section par section, face à un témoin | non |
 
 `tests/annonce.php` et `tests/import.php` travaillent dans une transaction annulée à la fin.

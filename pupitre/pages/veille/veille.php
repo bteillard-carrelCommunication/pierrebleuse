@@ -10,7 +10,7 @@
 defined('PUPITRE') or exit;
 
 $titre = 'Veille';
-$retour = fn() => url('veille', array_filter(['statut' => recu('f_statut'), 'source' => recu('f_source'), 'mention' => recu('f_mention')], 'strlen'));
+$retour = fn() => url('veille', array_filter(['statut' => recu('f_statut'), 'source' => recu('f_source'), 'mention' => recu('f_mention'), 'q' => recu('f_q')], 'strlen'));
 
 if (est_post()) {
     $action = recu('action');
@@ -68,6 +68,16 @@ if (est_post()) {
         veille_decider((int) $v['id'], $action);
     } elseif ($v && $action === 'mention' && isset(MENTIONS_VEILLE[recu('mention')])) {
         bd_modifier('veille', ['mention' => recu('mention'), 'note' => mb_substr(recu('note'), 0, 500)], ['id' => $v['id']]);
+    } elseif ($action === 'lot' && in_array(recu('quoi'), ['retenue', 'ecartee', 'a_lire'], true)) {
+        // en masse : les signalements cochés prennent tous le même état
+        $ids = array_slice(array_unique(array_filter(array_map('intval', is_array($_POST['sel'] ?? null) ? $_POST['sel'] : []))), 0, 300);
+        $n = 0;
+        foreach ($ids as $x) {
+            $l = bd_ligne('SELECT id, statut FROM veille WHERE id = ?', [$x]);
+            if ($l && $l['statut'] !== recu('quoi')) { veille_decider((int) $l['id'], recu('quoi')); $n++; }
+        }
+        $dit = ['retenue' => ['signalement retenu', 'signalements retenus'], 'ecartee' => ['signalement écarté', 'signalements écartés'], 'a_lire' => ['signalement remis à lire', 'signalements remis à lire']][recu('quoi')];
+        message($n ? 'ok' : 'alerte', $n ? ucfirst(pluriel($n, $dit[0], $dit[1])) . '.' : 'Cochez d\'abord les signalements à traiter.');
     } elseif ($action === 'tout_ecarter') {
         $n = 0;
         foreach (bd_colonne("SELECT id FROM veille WHERE statut = 'a_lire' AND cree_le < ?", [date('Y-m-d H:i:s', time() - 30 * 86400)]) as $x) { veille_decider((int) $x, 'ecartee'); $n++; }
@@ -83,11 +93,11 @@ $signalements = veille_lister($filtres);
 $tache = recu_entier('tache') ? tache_lire(recu_entier('tache')) : null;
 $derniere = reglage('veille_le');
 $adresse = fn(array $p) => url('veille', array_filter($p + ['statut' => $filtres['statut'] === 'a_lire' ? '' : ($filtres['statut'] ?: 'tout'), 'source' => $filtres['source'], 'mention' => $filtres['mention']], 'strlen'));
-$cachees = '<input type="hidden" name="f_statut" value="' . e($filtres['statut'] === 'a_lire' ? '' : ($filtres['statut'] ?: 'tout')) . '"><input type="hidden" name="f_source" value="' . e($filtres['source']) . '"><input type="hidden" name="f_mention" value="' . e($filtres['mention']) . '">';
+$cachees = '<input type="hidden" name="f_statut" value="' . e($filtres['statut'] === 'a_lire' ? '' : ($filtres['statut'] ?: 'tout')) . '"><input type="hidden" name="f_source" value="' . e($filtres['source']) . '"><input type="hidden" name="f_mention" value="' . e($filtres['mention']) . '"><input type="hidden" name="f_q" value="' . e($filtres['q']) . '">';
 ?>
 <div class="titre">
   <h1>Veille</h1>
-  <span class="titre__suite"><?= e(pluriel($decompte['a_lire'], 'signalement à lire', 'signalements à lire')) ?><?= $derniere !== '' ? ' · dernière collecte ' . e(il_y_a($derniere)) : '' ?></span>
+  <span class="titre__suite" id="veille-suite"><?= e(pluriel($decompte['a_lire'], 'signalement à lire', 'signalements à lire')) ?><?= $derniere !== '' ? ' · dernière collecte ' . e(il_y_a($derniere)) : '' ?></span>
   <div class="titre__actions">
     <form method="post" class="en-ligne"><?= champ_csrf() ?><input type="hidden" name="action" value="collecter">
       <?php if (ia_configuree()): ?><label class="en-ligne" style="font-size:var(--t-sm)"><input type="checkbox" name="ia" value="1" checked> avec la recherche de l'IA</label><?php endif; ?>
@@ -97,7 +107,7 @@ $cachees = '<input type="hidden" name="f_statut" value="' . e($filtres['statut']
 <p class="intro">Ce qui se publie sur <?= e(reglage('artiste_nom') ?: 'l\'artiste') ?> : presse en ligne, sites de salles et d'orchestres, publications visibles des réseaux. Chaque signalement se lit, puis se retient, se partage ou s'écarte ; ce que vous en faites reste tracé.</p>
 <?php if ($tache): ?><div class="carte"><?= suivi_tache($tache) ?></div><?php endif; ?>
 
-<nav class="onglets" aria-label="Signalements par état">
+<nav class="onglets" id="veille-onglets" aria-label="Signalements par état">
   <?php foreach (STATUTS_VEILLE as $s => [$libelle]): ?>
     <a href="<?= e(url('veille', array_filter(['statut' => $s === 'a_lire' ? '' : $s]))) ?>"<?= $filtres['statut'] === $s ? ' aria-current="page"' : '' ?>><?= e($libelle) ?> <span class="carte__compte"><?= (int) $decompte[$s] ?></span></a>
   <?php endforeach; ?>
@@ -105,7 +115,8 @@ $cachees = '<input type="hidden" name="f_statut" value="' . e($filtres['statut']
 </nav>
 
 <div class="deux">
-<div>
+<?php /* data-vivant : retenir, écarter (un par un ou en masse) se fait sans recharger la page : le titre, les onglets et la liste suivent */ ?>
+<div id="veille-liste" data-vivant="#veille-suite, #veille-onglets, #veille-liste">
   <form method="get" class="filtres">
     <input type="hidden" name="page" value="veille"><input type="hidden" name="statut" value="<?= e($filtres['statut'] === 'a_lire' ? '' : ($filtres['statut'] ?: 'tout')) ?>">
     <?= champ_choix('source', 'Source', SOURCES_VEILLE, $filtres['source'], ['vide' => 'Toutes']) ?>
@@ -116,10 +127,20 @@ $cachees = '<input type="hidden" name="f_statut" value="' . e($filtres['statut']
 
   <?php if (!$signalements): ?>
     <div class="carte"><?= etat_vide('veille', $derniere === '' ? 'La veille n\'a pas encore tourné' : 'Rien ici', $derniere === '' ? 'Lancez une première collecte : les trente derniers jours seront parcourus.' : 'Aucun signalement pour cet état et ces filtres.') ?></div>
+  <?php else: ?>
+    <?php /* en masse : les cases des signalements sont reliées à ce formulaire par leur attribut form */ ?>
+    <form method="post" class="lot" id="lot-veille" data-lot="sel[]"><?= champ_csrf() ?><input type="hidden" name="action" value="lot"><?= $cachees ?>
+      <button type="button" class="bouton bouton--petit" data-cocher="sel[]">Tout cocher</button>
+      <span class="lot__compte" data-lot-compte role="status">rien de coché</span>
+      <?php if ($filtres['statut'] !== 'retenue'): ?><button type="submit" name="quoi" value="retenue" class="bouton bouton--petit bouton--doux">Retenir</button><?php endif; ?>
+      <?php if ($filtres['statut'] !== 'ecartee'): ?><button type="submit" name="quoi" value="ecartee" class="bouton bouton--petit">Écarter</button><?php endif; ?>
+      <?php if ($filtres['statut'] !== 'a_lire'): ?><button type="submit" name="quoi" value="a_lire" class="bouton bouton--petit">Remettre à lire</button><?php endif; ?>
+    </form>
   <?php endif; ?>
   <?php foreach ($signalements as $v): ?>
     <article class="carte signalement" id="v-<?= (int) $v['id'] ?>">
       <p class="en-ligne">
+        <input type="checkbox" form="lot-veille" name="sel[]" value="<?= (int) $v['id'] ?>" aria-label="Cocher « <?= e(couper($v['titre'], 70)) ?> »">
         <span class="puce <?= STATUTS_VEILLE[$v['statut']][1] ?>"><?= e(mb_strtolower(STATUTS_VEILLE[$v['statut']][0])) ?></span>
         <span class="etiquette etiquette--<?= $v['nature'] === 'presse' ? 'presse' : ($v['nature'] === 'social' ? 'social' : 'web') ?>"><?= e(NATURES_VEILLE[$v['nature']] ?? $v['nature']) ?></span>
         <span class="puce <?= MENTIONS_VEILLE[$v['mention']][1] ?>"><?= e(mb_strtolower(MENTIONS_VEILLE[$v['mention']][0])) ?></span>
@@ -130,8 +151,8 @@ $cachees = '<input type="hidden" name="f_statut" value="' . e($filtres['statut']
       <?php if (trim((string) $v['extrait']) !== ''): ?><p><?= e($v['extrait']) ?></p><?php endif; ?>
       <?php if ($v['note'] !== ''): ?><p class="discret">Note : <?= e($v['note']) ?></p><?php endif; ?>
       <form method="post" class="actions"><?= champ_csrf() ?><input type="hidden" name="id" value="<?= (int) $v['id'] ?>"><?= $cachees ?>
-        <?php if (peut('contenus') && !$v['article_id']): ?><button type="submit" name="action" value="article" class="bouton bouton--petit bouton--doux" title="Retenir ce signalement et ouvrir la fiche d'un article de presse, préremplie"><?= icone('presse') ?>En faire un article</button><?php endif; ?>
-        <?php if (peut('communication')): ?><button type="submit" name="action" value="partager" class="bouton bouton--petit"><?= icone('partage') ?>Partager</button><?php endif; ?>
+        <?php if (peut('contenus') && !$v['article_id']): ?><button type="submit" name="action" value="article" class="bouton bouton--petit bouton--doux" data-plein title="Retenir ce signalement et ouvrir la fiche d'un article de presse, préremplie"><?= icone('presse') ?>En faire un article</button><?php endif; ?>
+        <?php if (peut('communication')): ?><button type="submit" name="action" value="partager" class="bouton bouton--petit" data-plein><?= icone('partage') ?>Partager</button><?php endif; ?>
         <?php if ($v['statut'] !== 'retenue'): ?><button type="submit" name="action" value="retenue" class="bouton bouton--petit">Retenir</button><?php endif; ?>
         <?php if ($v['statut'] !== 'ecartee'): ?><button type="submit" name="action" value="ecartee" class="bouton bouton--petit">Écarter</button>
         <?php else: ?><button type="submit" name="action" value="a_lire" class="bouton bouton--petit">Remettre à lire</button><?php endif; ?>
@@ -213,7 +234,9 @@ $cachees = '<input type="hidden" name="f_statut" value="' . e($filtres['statut']
     <?= champ_csrf() ?><input type="hidden" name="action" value="reglages">
     <h2>Ce que la veille cherche</h2>
     <?= champ_texte('requetes', 'Recherches', implode("\n", veille_requetes()), ['lignes' => 3, 'aide' => 'Une par ligne, huit au plus. Entre guillemets, l\'expression exacte : "Pierre Bleuse". On peut préciser : "Pierre Bleuse" Ensemble intercontemporain.']) ?>
+    <?php $toutes_editions = count(array_intersect(array_keys(EDITIONS_VEILLE), veille_editions())) === count(EDITIONS_VEILLE); ?>
     <fieldset class="champ"><legend>Éditions des actualités</legend>
+      <p style="margin:0 0 .5rem"><button type="button" class="bouton bouton--petit" data-cocher="editions[]" data-cocher-libelle><?= $toutes_editions ? 'Tout décocher' : 'Tout cocher' ?></button></p>
       <ul class="cases colonnes" style="gap:0 1rem">
         <?php foreach (EDITIONS_VEILLE as $code => [$pays, $hl]): ?><li><label><input type="checkbox" name="editions[]" value="<?= e($code) ?>"<?= in_array($code, veille_editions(), true) ? ' checked' : '' ?>> <?= e($pays) ?> <span class="discret"><?= e(strtoupper(substr($hl, 0, 2))) ?></span></label></li><?php endforeach; ?>
       </ul></fieldset>

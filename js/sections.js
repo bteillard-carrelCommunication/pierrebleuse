@@ -109,33 +109,73 @@
   function poserVideo(n, v) {
     if (v.affiche) n.poster = v.affiche; else n.removeAttribute('poster');
     if (n.getAttribute('src') !== v.src) n.src = v.src;
-    if (v.son) { n.setAttribute('data-video-son', ''); } else n.removeAttribute('data-video-son');
+    /* « data-sonore » marque la VIDÉO qui a du son ; « data-video-son » est le nom de son BOUTON de son (ne pas les confondre :
+       un même attribut sur les deux, et main.js câblait la vidéo à la place du bouton) */
+    if (v.son) { n.setAttribute('data-sonore', ''); } else n.removeAttribute('data-sonore');
     if (v.son && v.piste) n.setAttribute('data-piste', v.piste); else n.removeAttribute('data-piste');
     var libelle = C.brut(C.choisir(v.alt)) || C.brut(C.choisir(v.titre));
     if (libelle) { n.setAttribute('aria-label', libelle); n.removeAttribute('aria-hidden'); }
     else { n.removeAttribute('aria-label'); n.setAttribute('aria-hidden', 'true'); }
     cadrer(n, v);
   }
-  /* Commandes d'un bloc vidéo, en bas à gauche, loin du bouton Scroll (au centre) : lecture / pause ;
-     s'il y a plusieurs vidéos, précédente, position, suivante ; titre et description s'ils existent.
-     js/main.js leur donne vie. */
-  function commandesVideo(elements) {
-    var plusieurs = elements.length > 1;
-    var fleche = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; };
+  /* Un bloc vidéo (02/12/2026) est une galerie en pleine largeur. Sa scène porte la vidéo et, par-dessus :
+       - en bas à gauche, les commandes de LA VIDÉO : lecture / pause, son / muet (le lecteur de la barre du haut
+         ne commande que la musique : deux commandes distinctes) ;
+       - sur les côtés, deux flèches, quand le bloc a plusieurs vidéos ;
+     et son pied : en bas au centre, un point par vidéo ; en bas à droite, sur un fond légèrement opaque, le
+     cartel de la vidéo chargée : son titre, son lien, son crédit (zone courte). Sur un écran en hauteur
+     (téléphone), la vidéo s'affiche en entier dans toute la largeur, et le pied passe dessous (css/site.css).
+     js/main.js donne vie à l'ensemble. */
+  var SVG_FLECHE = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; };
+  var SVG_SON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9.5h3l4-3.5v12l-4-3.5h-3z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>' +
+    '<path class="son__ondes" d="M15 9.2a4 4 0 0 1 0 5.6M17.3 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>' +
+    '<path class="son__croix" d="M15.5 9.8l4.4 4.4M19.9 9.8l-4.4 4.4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>';
+  function attribut(cle) { return C.echapper(C.brut(C.t(cle))); }
+  function commandesVideo() {
     var boite = document.createElement('div');
     boite.className = 'visuel__commandes';
     boite.setAttribute('data-video-commandes', '');
     boite.innerHTML =
-      '<p class="visuel__legende" data-video-legende hidden></p>' +
-      '<div class="visuel__boutons">' +
-        '<button type="button" class="visuel__bouton" data-video-lecture data-etat="arret" aria-label="' + C.echapper(C.brut(C.t('video.lire'))) + '"><span class="ecoute__icone" aria-hidden="true"></span></button>' +
-        (plusieurs
-          ? '<button type="button" class="visuel__bouton visuel__bouton--fleche" data-video-precedente aria-label="' + C.echapper(C.brut(C.t('video.precedente'))) + '">' + fleche('M14.5 6.5L9 12l5.5 5.5') + '</button>' +
-            '<span class="visuel__position" data-video-position></span>' +
-            '<button type="button" class="visuel__bouton visuel__bouton--fleche" data-video-suivante aria-label="' + C.echapper(C.brut(C.t('video.suivante'))) + '">' + fleche('M9.5 6.5L15 12l-5.5 5.5') + '</button>'
-          : '') +
-      '</div>';
+      '<button type="button" class="visuel__bouton" data-video-lecture data-etat="arret" aria-label="' + attribut('video.lire') + '"><span class="ecoute__icone" aria-hidden="true"></span></button>' +
+      '<button type="button" class="visuel__bouton visuel__bouton--son" data-video-son data-etat="muet" aria-pressed="false" aria-label="' + attribut('video.son') + '">' + SVG_SON + '</button>';
     return boite;
+  }
+  function flechesVideo(cadre) {
+    [['precedente', 'M14.5 6.5L9 12l5.5 5.5', 'prec'], ['suivante', 'M9.5 6.5L15 12l-5.5 5.5', 'suiv']].forEach(function (f) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'visuel__nav visuel__nav--' + f[2];
+      b.setAttribute('data-video-' + f[0], '');
+      b.setAttribute('aria-label', C.brut(C.t('video.' + f[0])));
+      b.innerHTML = SVG_FLECHE(f[1]);
+      cadre.appendChild(b);
+    });
+  }
+  /* Le cartel d'une vidéo : titre, lien, crédit. Vide si la vidéo n'a rien de tout cela. */
+  function cartelVideo(e) {
+    var titre = C.choisir(e.titre), credit = e.credit || '', lien = /^https?:\/\//i.test(e.lien || '') ? e.lien : '';
+    var s = '';
+    if (titre) s += '<span class="visuel__titre">' + h(titre) + '</span>';
+    if (lien) s += sortant(lien, h(C.choisir(e.lienLibelle) || C.t('video.lien')), 'lien visuel__lien');
+    if (credit) s += '<span class="visuel__credit">' + h(credit) + '</span>';
+    return s;
+  }
+  function piedVideo(elements) {
+    var pied = document.createElement('div');
+    pied.className = 'visuel__pied';
+    pied.setAttribute('data-video-pied', '');
+    var s = '';
+    if (elements.length > 1) {
+      s += '<div class="visuel__points" role="group" aria-label="' + attribut('video.galerie') + '">';
+      elements.forEach(function (e, i) {
+        var nom = C.brut(C.choisir(e.titre)) || C.brut(C.t('video.position', { n: i + 1, total: elements.length }));
+        s += '<button type="button" class="visuel__point" data-video-point="' + i + '" aria-label="' + C.echapper(C.brut(C.t('video.position', { n: i + 1, total: elements.length })) + (C.choisir(e.titre) ? ' : ' + nom : '')) + '"' + (i === 0 ? ' aria-current="true"' : '') + '></button>';
+      });
+      s += '</div>';
+    }
+    s += '<p class="visuel__cartel" data-video-cartel hidden></p>';
+    pied.innerHTML = s;
+    return pied;
   }
   function rendreVisuels() {
     var V = window.VISUELS || {};
@@ -170,17 +210,23 @@
         ['data-animation', 'data-animation-reglages', 'data-lumiere', 'data-focal'].forEach(function (a) { section.removeAttribute(a); });
       }
       if (plein) section.setAttribute('data-bloc-visuel', '');
-      if (ancien) ancien.parentNode.replaceChild(n, ancien); else section.insertBefore(n, section.firstChild);
-      /* une ou plusieurs vidéos : un lecteur, ses commandes ; js/main.js le conduit */
+      /* une ou plusieurs vidéos : une scène (le média, ses commandes, ses flèches) et un pied (points, cartel) ; js/main.js les conduit */
       var videosBloc = elements.filter(function (e) { return e.type === 'video' || e.type === 'youtube'; });
       if (plein && (v.type === 'video' || v.type === 'youtube') && videosBloc.length) {
         if (!section.id) section.id = 'bloc-' + section.getAttribute('data-visuel');
-        var vieilles = section.querySelector('[data-video-commandes]');
-        if (vieilles) vieilles.parentNode.removeChild(vieilles);
-        section.appendChild(commandesVideo(videosBloc));
+        Array.prototype.forEach.call(section.querySelectorAll('.visuel__scene, [data-video-pied]'), function (x) { x.parentNode.removeChild(x); });
+        if (ancien && ancien.parentNode) ancien.parentNode.removeChild(ancien);
+        var cadre = document.createElement('div');
+        cadre.className = 'visuel__scene';
+        cadre.appendChild(n);
+        if (videosBloc.length > 1) flechesVideo(cadre);
+        cadre.appendChild(commandesVideo());
+        section.insertBefore(cadre, section.firstChild);
+        section.appendChild(piedVideo(videosBloc));
         section.setAttribute('data-video-section', '');
-        blocsVideo[section.id] = { section: section, elements: videosBloc, poserVideo: poserVideo, mediaYouTube: mediaYouTube };
-      }
+        section.classList.toggle('visuel--galerie', videosBloc.length > 1);
+        blocsVideo[section.id] = { section: section, elements: videosBloc, poserVideo: poserVideo, mediaYouTube: mediaYouTube, cartel: cartelVideo };
+      } else if (ancien) ancien.parentNode.replaceChild(n, ancien); else section.insertBefore(n, section.firstChild);
     });
   }
 
@@ -220,10 +266,10 @@
   /* ---------- Panneaux détaillés (albums, articles) -------------------------- */
   /* Un accordéon, pas une fenêtre modale : « En savoir plus » déplie un panneau sous la rangée de
      la vignette, sur toute la largeur de la grille ; fermé, il n'existe pas dans la page. Un seul
-     panneau ouvert à la fois. Il ne dépasse pas la hauteur de l'écran : au-delà, son contenu
-     défile à l'intérieur (data-lenis-prevent : le défilement de la page ne s'en mêle pas), et le
-     bouton de fermeture reste en place. Échap le referme et rend le focus au bouton d'origine.
-     Le panneau vit dans sa section, devant la nuée comme elle. */
+     panneau ouvert à la fois. Il s'ouvre dans la page, de toute sa hauteur (02/12/2026 : plus de
+     défilement à l'intérieur) : la section grandit, on fait défiler la page pour le lire, et son
+     bouton de fermeture suit (css : position sticky). Échap le referme et rend le focus au bouton
+     d'origine. Le panneau vit dans sa section, devant la nuée comme elle. */
   var panneau = null;                 /* { noeud, grille, carte, bouton } */
 
   function placerPanneau(p) {
@@ -255,7 +301,7 @@
     n.tabIndex = -1;
     n.innerHTML = '<button type="button" class="panneau__fermer" data-panneau-fermer aria-label="' + C.echapper(C.brut(C.t('panneau.fermer'))) + '">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>' +
-      '<div class="panneau__corps" data-lenis-prevent>' + contenu + '</div>';
+      '<div class="panneau__corps">' + contenu + '</div>';
     panneau = { noeud: n, grille: grille, carte: carte, bouton: bouton };
     placerPanneau(panneau);
     carte.classList.add('est-ouverte');
@@ -899,11 +945,81 @@
         .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j || {} }; }); })
         .then(function (x) {
           if (x.ok && x.j.ok) { dire('lettre.merci'); f.reset(); if (langue) langue.value = C.langue; }
-          else dire(x.j.code === 'invalide' ? 'lettre.invalide' : 'lettre.echec', true);
+          else dire(x.j.code === 'invalide' ? 'lettre.invalide' : (x.j.code === 'trop' ? 'lettre.trop' : 'lettre.echec'), true);
         })
         .catch(function () { dire('lettre.echec', true); })
         .then(function () { if (bouton) bouton.disabled = false; });
     });
+  }
+
+  /* ---------- Ouverture : citations tournantes ------------------------------ */
+  /* (02/12/2026) À la place de la phrase fixe : un diaporama. D'abord la phrase de l'artiste, si elle
+     existe (Pupitre › Textes du site), puis la citation principale de chaque article publié « à la une »
+     (data/presse.js), dans sa langue et sa formulation d'origine, jamais traduite. Sous une citation de
+     presse, sa source : auteur, média (à défaut le titre de l'article), année. Une seule entrée : elle
+     reste fixe. Aucune : la zone est vide. Le changement se fait toutes les N secondes (réglage de
+     Pupitre, data/site.js : citations.duree), en fondu ; il s'arrête quand le pointeur ou le focus est
+     sur la citation, quand l'animation est en pause (pied de page), quand la page n'est pas visible.
+     Ce que Pupitre a écrit dans la page (zone CITATION, pour qui n'a pas de script) laisse la place. */
+  function sourceCitation(a) {
+    var annee = /^(\d{4})/.exec(a.date || '');
+    var media = a.media || C.choisir(a.titre);
+    var m = [];
+    if (a.auteur) m.push('<span>' + h(a.auteur) + '</span>');
+    if (media) m.push('<span class="citation__media">' + h(media) + '</span>');
+    if (annee) m.push('<span>' + annee[1] + '</span>');
+    return m.join('');
+  }
+  var citations = null;
+  function rendreCitations() {
+    var bloc = document.querySelector('.ouverture__bloc');
+    if (!bloc) return;
+    var diapos = [];
+    var phrase = C.t('ouverture.citation');
+    if (phrase && phrase.trim()) diapos.push({ html: h(phrase), langue: C.langue, source: '' });
+    (Array.isArray(window.PRESSE) ? window.PRESSE : []).forEach(function (a) {
+      var c = a && a.une ? citationPrincipale(a) : null;
+      if (c && c.texte && String(c.texte).trim()) diapos.push({ html: h(c.texte), langue: c.langue || a.langue || '', source: sourceCitation(a) });
+    });
+    Array.prototype.slice.call(bloc.children).forEach(function (n) {
+      if (n.classList.contains('ouverture__citation') || n.classList.contains('citation') || n.classList.contains('citations')) bloc.removeChild(n);
+    });
+    citations = { nombre: diapos.length, courant: function () { return 0; }, aller: function () {}, duree: 0 };
+    if (!diapos.length) return;                                /* ni phrase ni citation : la zone reste vide */
+    var boite = document.createElement('div');
+    boite.className = 'citations';
+    boite.setAttribute('data-citations', '');
+    boite.setAttribute('role', 'group');
+    boite.setAttribute('aria-label', C.brut(C.t('ouverture.citations')));
+    boite.innerHTML = diapos.map(function (d, i) {
+      return '<figure class="citation' + (i === 0 ? ' est-montree' : '') + '"' + (i === 0 ? '' : ' aria-hidden="true"') + '>' +
+        '<blockquote class="ouverture__citation"' + (d.langue ? ' lang="' + C.echapper(d.langue) + '"' : '') + '>' + d.html + '</blockquote>' +
+        (d.source ? '<figcaption class="citation__source">' + d.source + '</figcaption>' : '') + '</figure>';
+    }).join('');
+    bloc.insertBefore(boite, bloc.firstChild);
+    if (diapos.length < 2) return;
+    var duree = Number(C.site && C.site.citations && C.site.citations.duree);
+    duree = (isFinite(duree) && duree >= 3 && duree <= 60 ? duree : 7) * 1000;
+    var figures = boite.querySelectorAll('.citation'), courant = 0, retenue = false;
+    function montrer(i) {
+      courant = ((i % figures.length) + figures.length) % figures.length;
+      Array.prototype.forEach.call(figures, function (f, k) {
+        f.classList.toggle('est-montree', k === courant);
+        if (k === courant) f.removeAttribute('aria-hidden'); else f.setAttribute('aria-hidden', 'true');
+      });
+    }
+    function tour() {
+      window.setTimeout(tour, duree);
+      /* à l'arrêt : pointeur ou focus dessus, animation en pause, page cachée, ou bloc effacé par le défilement */
+      if (retenue || document.hidden || racineDoc.classList.contains('animation-en-pause') || racineDoc.classList.contains('barre-pleine')) return;
+      montrer(courant + 1);
+    }
+    window.setTimeout(tour, duree);
+    boite.addEventListener('mouseenter', function () { retenue = true; });
+    boite.addEventListener('mouseleave', function () { retenue = false; });
+    boite.addEventListener('focusin', function () { retenue = true; });
+    boite.addEventListener('focusout', function () { retenue = false; });
+    citations = { nombre: diapos.length, courant: function () { return courant; }, aller: montrer, duree: duree };
   }
 
   /* ---------- Tout rendre -------------------------------------------------- */
@@ -913,6 +1029,7 @@
   }
   window.SiteSections = {
     rendre: function () {
+      tenter('citations', rendreCitations);
       tenter('visuels', rendreVisuels);
       tenter('disques', rendreDisques);
       tenter('presse', rendrePresse);
@@ -926,6 +1043,7 @@
     },
     ecrireDate: ecrireDate,
     videos: blocsVideo,
+    citations: function () { return citations; },
     /* le panneau accordéon (albums, articles), prêté à l'agenda pour la fiche d'un concert */
     panneau: {
       basculer: basculerPanneau,

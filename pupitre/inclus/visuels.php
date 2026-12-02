@@ -8,8 +8,11 @@
  *   animation  l'image, animée par un module du registre (inclus/animations.php) et ses réglages ;
  *   video      une vidéo : fichier déposé, adresse directe ou lien YouTube.
  * Ce que le site montre se déduit de la liste (elements_affiches()) : le premier élément publié
- * décide. Une image : elle seule. Une vidéo : toutes les vidéos publiées, dans l'ordre, que le
- * visiteur parcourt une à une. Les autres éléments restent en réserve dans le bloc, réutilisables.
+ * décide. Une image : elle seule. Une vidéo : toutes les vidéos publiées, dans l'ordre : c'est une
+ * galerie, que le visiteur parcourt par ses flèches et ses points (02/12/2026), chaque vidéo avec son
+ * cartel : titre, lien (réglage « lien »), crédit. Les autres éléments restent en réserve dans le bloc,
+ * réutilisables. L'ordre se règle en faisant glisser les lignes de la liste du bloc (elements_ordonner,
+ * ajax/visuels.php).
  *
  * Sur un bloc visuel, le vol d'étourneaux n'est pas visible : le média couvre toute la section,
  * devant la nuée, qui continue de voler derrière et reparaît à la section suivante. C'est une règle
@@ -65,6 +68,19 @@ function elements_affiches(string $bloc): array
     return array_values(array_filter($montrables, fn($e) => $e['nature'] === 'video'));
 }
 
+/**
+ * Ce qu'il advient d'un élément sur le site : [classe de la puce, libellé]. $affiches : les identifiants de ceux que
+ * le bloc montre (elements_affiches). Dit une fois, pour la liste du bloc, la fiche de l'élément et la réponse
+ * d'ajax/visuels.php quand l'ordre change.
+ */
+function element_etat(array $e, array $affiches): array
+{
+    if (in_array((int) $e['id'], $affiches, true)) return ['puce--ok', 'sur le site'];
+    if (!$e['publie']) return ['', 'non publié'];
+    if (!media_publiable($e['media'])) return ['puce--alerte', 'média indisponible ou droits à confirmer'];
+    return ['', 'en réserve : le premier élément publié décide'];
+}
+
 /** En quelques mots, ce qu'un bloc affiche : « image animée », « 3 vidéos », « rien ». */
 function bloc_visuel_resume(string $bloc): string
 {
@@ -72,7 +88,7 @@ function bloc_visuel_resume(string $bloc): string
     if (!$a) return 'rien pour l\'instant';
     if ($a[0]['nature'] === 'image') return 'une image fixe';
     if ($a[0]['nature'] === 'animation') return 'une image animée (' . mb_strtolower(ANIMATIONS[$a[0]['p']['animation']['module'] ?? '']['nom'] ?? 'animation') . ')';
-    return count($a) === 1 ? 'une vidéo' : count($a) . ' vidéos';
+    return count($a) === 1 ? 'une vidéo' : 'une galerie de ' . count($a) . ' vidéos';
 }
 
 /** « 60% 35% » pour le site, à partir d'un point [x, y] en pourcentage ; '' sans point. */
@@ -103,6 +119,8 @@ function element_exporter(array $e): array
             }
         }
         if (trim((string) $e['titre_en']) !== '') $v['titre'] = multi('medias_usages', $e, 'titre');
+        // le lien du cartel de la vidéo (« En savoir plus ») : une adresse complète, ou rien
+        if (!empty($p['lien']) && adresse_valide((string) $p['lien'])) $v['lien'] = (string) $p['lien'];
         if (trim((string) $e['description_en']) !== '') $v['description'] = multi('medias_usages', $e, 'description');
     } else {
         $v = ['type' => 'image', 'src' => media_chemin_site($m)];
@@ -142,4 +160,27 @@ function element_deplacer(int $id, int $sens): void
     [$liste[$i], $liste[$j]] = [$liste[$j], $liste[$i]];
     foreach ($liste as $ordre => $x) bd_modifier('medias_usages', ['ordre' => $ordre], ['id' => (int) $x]);
     journaliser('modification', 'element', $id, 'Bloc « ' . (blocs_tous()[$e['objet_id']]['nom'] ?? $e['objet_id']) . ' » : ordre des éléments', ['rang' => $i + 1], ['rang' => $j + 1]);
+}
+
+/**
+ * Range les éléments d'un bloc dans l'ordre donné (identifiants). Un identifiant étranger au bloc est ignoré ; un
+ * élément du bloc absent de la liste garde sa place relative, après ceux qui sont nommés. Rend le nombre d'éléments
+ * dont le rang a changé, et le journalise.
+ */
+function elements_ordonner(string $bloc, array $ids): int
+{
+    $actuels = array_map(fn($e) => (int) $e['id'], elements_lire($bloc));
+    $voulus = [];
+    foreach ($ids as $id) { $id = (int) $id; if (in_array($id, $actuels, true) && !in_array($id, $voulus, true)) $voulus[] = $id; }
+    foreach ($actuels as $id) if (!in_array($id, $voulus, true)) $voulus[] = $id;
+    $n = 0;
+    foreach ($voulus as $rang => $id) {
+        if (($actuels[$rang] ?? null) !== $id) $n++;
+        bd_modifier('medias_usages', ['ordre' => $rang], ['id' => $id]);
+    }
+    if ($n) {
+        journaliser('modification', 'element', $voulus[0] ?? null, 'Bloc « ' . (blocs_tous()[$bloc]['nom'] ?? $bloc) . ' » : ordre des éléments', ['ordre' => $actuels], ['ordre' => $voulus]);
+        $GLOBALS['donnees_modifiees'] = true;
+    }
+    return $n;
 }

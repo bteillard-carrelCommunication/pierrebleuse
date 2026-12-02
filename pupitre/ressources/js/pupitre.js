@@ -43,6 +43,19 @@
                            importés ; data-auto : tout se fait à l'ouverture de la page, une fois
      data-modele-apercu    aperçu du visuel d'un modèle de publication, au fil des réglages du formulaire
      data-copier-adresse   copie dans le presse-papiers ce que sert l'adresse donnée (le code HTML d'une lettre)
+     data-vivant           formulaire POST (ou l'un de ses ancêtres) : l'envoi se fait en arrière-plan, puis seules les
+                           zones désignées (sélecteurs séparés par des virgules) sont remplacées par leur nouvelle
+                           version ; les messages paraissent en bas de l'écran, le compteur de notifications suit.
+                           data-plein (formulaire ou bouton) : envoi ordinaire. Un formulaire de filtres (form.filtres,
+                           GET) fait de même à chaque critère : ce qui le suit dans son conteneur est remplacé
+     data-lot              formulaire d'actions en masse : ses cases à cocher (reliées par l'attribut form, du nom donné)
+                           disent combien sont cochées ([data-lot-compte]) et ses boutons attendent une sélection
+     data-tableau          tableau dont les en-têtes trient (th[data-tri] : texte, nombre, date) et filtrent
+                           (th[data-filtre] : liste, texte) ; [data-tableau-chercher="#id"] cherche dans toutes les
+                           colonnes, [data-tableau-bilan="#id"] dit combien de lignes restent. Valeur d'une cellule :
+                           data-v, sinon son texte ; plusieurs valeurs d'un filtre « liste » : séparées par « | »
+     data-ordre            liste dont l'ordre s'enregistre dès qu'on la réordonne (glisser-déposer ou flèches) : l'adresse
+                           d'ajax/ à qui envoyer { ordre: [identifiants data-id] } ; [data-ordre-etat] dit où en est l'envoi
    ========================================================================== */
 (function () {
   'use strict';
@@ -142,20 +155,20 @@
   });
 
   /* ---------- Centre de notifications : filtres par niveau ---------- */
-  Array.prototype.forEach.call(document.querySelectorAll('[data-notifs]'), function (centre) {
+  /* par délégation : la fenêtre des notifications est remplacée quand une action se fait sans recharger la page */
+  document.addEventListener('click', function (e) {
+    var f = plusProche(e.target, '[data-notifs-filtre]');
+    var centre = f && plusProche(f, '[data-notifs]');
+    if (!centre) return;
     var vide = centre.querySelector('[data-notifs-vide]');
-    centre.addEventListener('click', function (e) {
-      var f = plusProche(e.target, '[data-notifs-filtre]');
-      if (!f) return;
-      var niveau = f.getAttribute('data-notifs-filtre');
-      var vues = 0;
-      Array.prototype.forEach.call(centre.querySelectorAll('[data-notifs-filtre]'), function (x) { x.setAttribute('aria-pressed', x === f ? 'true' : 'false'); });
-      Array.prototype.forEach.call(centre.querySelectorAll('[data-niveau]'), function (n) {
-        n.hidden = niveau !== '' && n.getAttribute('data-niveau') !== niveau;
-        if (!n.hidden) vues++;
-      });
-      if (vide) vide.hidden = vues > 0 || !centre.querySelector('[data-niveau]');
+    var niveau = f.getAttribute('data-notifs-filtre');
+    var vues = 0;
+    Array.prototype.forEach.call(centre.querySelectorAll('[data-notifs-filtre]'), function (x) { x.setAttribute('aria-pressed', x === f ? 'true' : 'false'); });
+    Array.prototype.forEach.call(centre.querySelectorAll('[data-niveau]'), function (n) {
+      n.hidden = niveau !== '' && n.getAttribute('data-niveau') !== niveau;
+      if (!n.hidden) vues++;
     });
+    if (vide) vide.hidden = vues > 0 || !centre.querySelector('[data-niveau]');
   });
 
   /* ---------- Recherche de la barre du haut ---------- */
@@ -288,11 +301,186 @@
     if (message && !window.confirm(message)) e.preventDefault();
   });
   document.addEventListener('change', function (e) {
-    if (e.target.hasAttribute && e.target.hasAttribute('data-auto') && e.target.form) e.target.form.submit();
+    var c = e.target;
+    if (!c.hasAttribute || !c.hasAttribute('data-auto') || !c.form) return;
+    if (filtresVivants(c.form)) return;                       // un formulaire de filtres suit déjà chaque critère, sans recharger
+    if (c.form.requestSubmit) c.form.requestSubmit(); else c.form.submit();
   });
 
+  /* ---------- Pages vivantes : envoyer un formulaire ou filtrer une liste sans recharger la page ---------- */
+  /* L'écran reste du HTML rendu par le serveur. Après l'envoi (ou à chaque critère d'un filtre), la même page est
+     demandée en arrière-plan et seules les zones désignées sont remplacées par leur nouvelle version : compteurs,
+     listes, tuiles. Sans script, ou si quoi que ce soit échoue, tout se passe comme avant : la page se recharge. */
+  var analyseur = window.DOMParser ? new DOMParser() : null;
+  var pageCourante = corps.getAttribute('data-page') || '';
+  var TOUJOURS = '[data-vivant-toujours]';
+  function vivantPossible() { return !!(analyseur && window.fetch && window.FormData && window.URLSearchParams); }
+  function lirePage(texte) { return analyseur.parseFromString(texte, 'text/html'); }
+  function selecteurs(liste) { return String(liste || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean); }
+  /* Remplace chaque zone désignée par sa version de « doc ». Faux, sans rien toucher, si une zone ne s'y retrouve pas en même nombre. */
+  function remplacerZones(doc, liste) {
+    var paires = [];
+    for (var k = 0; k < liste.length; k++) {
+      var ici = document.querySelectorAll(liste[k]), la = doc.querySelectorAll(liste[k]);
+      if (ici.length !== la.length) return false;
+      for (var i = 0; i < ici.length; i++) paires.push([ici[i], la[i]]);
+    }
+    paires.forEach(function (p) {
+      if (!document.documentElement.contains(p[0])) return;         // déjà partie avec une zone qui la contenait
+      var neuf = document.importNode(p[1], true);
+      // ce qui était déplié le reste, si la zone garde la même forme
+      var avant = p[0].querySelectorAll('details'), apres = neuf.querySelectorAll('details');
+      if (avant.length === apres.length) for (var d = 0; d < avant.length; d++) if (avant[d].open) apres[d].open = true;
+      p[0].parentNode.replaceChild(neuf, p[0]);
+      signaler(neuf, 'pupitre:remplace');
+    });
+    return true;
+  }
+  /* Les messages de la page reçue paraissent en bas de l'écran, là où l'on travaille : la page n'a pas bougé. */
+  var volants = null;
+  function direMessages(doc) {
+    var neufs = doc.querySelectorAll('main.contenu > .message--compose');
+    if (!neufs.length) return;
+    if (!volants) {
+      volants = document.createElement('div');
+      volants.className = 'messages-volants';
+      volants.setAttribute('aria-live', 'polite');
+      document.body.appendChild(volants);
+    }
+    Array.prototype.forEach.call(neufs, function (m) {
+      var c = document.importNode(m, true);
+      volants.appendChild(c);
+      if (!c.classList.contains('message--erreur')) window.setTimeout(function () { if (c.parentNode) c.parentNode.removeChild(c); }, 7000);
+    });
+  }
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (e.defaultPrevented || !f || !f.getAttribute || !vivantPossible()) return;
+    if (String(f.getAttribute('method') || 'get').toLowerCase() !== 'post') return;
+    var bouton = e.submitter || null;
+    var zone = plusProche(f, '[data-vivant]');
+    if (!zone || f.hasAttribute('data-plein') || (bouton && bouton.hasAttribute('data-plein'))) return;
+    e.preventDefault();
+    if (f.classList.contains('est-en-cours')) return;                 // un envoi à la fois
+    var donnees = new FormData(f);
+    if (bouton && bouton.name) donnees.append(bouton.name, bouton.value);
+    var liste = selecteurs(zone.getAttribute('data-vivant')).concat([TOUJOURS]);
+    f.classList.add('est-en-cours');
+    fetch(f.getAttribute('action') || window.location.href, { method: 'POST', body: donnees, credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        var arrivee = new URL(r.url, window.location.href);
+        // l'action mène à un autre écran (ouvrir une fiche, par exemple) : on y va
+        if ((arrivee.searchParams.get('page') || pageCourante) !== pageCourante || !/\/index\.php$/.test(arrivee.pathname)) { window.location.href = r.url; return null; }
+        return r.text();
+      })
+      .then(function (texte) {
+        if (texte === null) return;
+        var doc = lirePage(texte);
+        if (!remplacerZones(doc, liste)) { window.location.reload(); return; }
+        direMessages(doc);
+      })
+      .catch(function () { window.location.reload(); })
+      .then(function () { f.classList.remove('est-en-cours'); });
+  });
+
+  /* Filtres : la liste suit chaque critère. Ce qui suit le formulaire dans son conteneur est remplacé (ou les zones de
+     son data-vivant) ; si ses propres champs changent (une période « entre deux dates » fait naître deux champs), lui aussi. */
+  function filtresVivants(form) {
+    return vivantPossible() && form.classList && form.classList.contains('filtres') && String(form.getAttribute('method') || 'get').toLowerCase() === 'get' && !form.hasAttribute('data-plein');
+  }
+  function suivants(n) { var l = []; while ((n = n.nextElementSibling)) l.push(n); return l; }
+  function nomsDe(form) { return Array.prototype.map.call(form.elements, function (c) { return c.name + ':' + c.type; }).join(','); }
+  var tourFiltre = 0, attenteFiltre = 0;
+  function filtrer(form, champ) {
+    var params = new URLSearchParams(new FormData(form));
+    var adresse = (form.getAttribute('action') || window.location.pathname) + '?' + params.toString();
+    var tour = ++tourFiltre;
+    form.classList.add('est-en-cours');
+    fetch(adresse, { credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (texte) {
+        if (tour !== tourFiltre) return;                              // une saisie plus récente est partie depuis
+        var doc = lirePage(texte);
+        var rang = Array.prototype.indexOf.call(document.querySelectorAll('form.filtres'), form);
+        var la = doc.querySelectorAll('form.filtres')[rang];
+        if (!la) throw new Error('formulaire absent');
+        var zones = selecteurs(form.getAttribute('data-vivant'));
+        if (zones.length) { if (!remplacerZones(doc, zones)) throw new Error('zones'); }
+        else {
+          suivants(form).forEach(function (n) { n.parentNode.removeChild(n); });
+          suivants(la).forEach(function (n) { var c = document.importNode(n, true); form.parentNode.appendChild(c); signaler(c, 'pupitre:remplace'); });
+        }
+        if (nomsDe(la) !== nomsDe(form)) {
+          var nom = champ && champ.name;
+          form.innerHTML = la.innerHTML;
+          var retour = nom ? form.querySelector('[name="' + nom + '"]') : null;
+          if (retour) retour.focus();
+        }
+        try { window.history.replaceState(null, '', adresse); } catch (x) { /* l'adresse reste : sans importance */ }
+      })
+      .catch(function () { if (tour === tourFiltre) form.submit(); })
+      .then(function () { if (tour === tourFiltre) form.classList.remove('est-en-cours'); });
+  }
+  function marquerFiltres(racine) {
+    if (racine.matches && racine.matches('form.filtres') && filtresVivants(racine)) racine.classList.add('filtres--vivant');
+    Array.prototype.forEach.call(racine.querySelectorAll('form.filtres'), function (f) { if (filtresVivants(f)) f.classList.add('filtres--vivant'); });
+  }
+  marquerFiltres(document);
+  document.addEventListener('pupitre:remplace', function (e) { marquerFiltres(e.target); });
+  document.addEventListener('change', function (e) {
+    var c = e.target;
+    if (!c || !c.form || !filtresVivants(c.form) || c.type === 'search' || c.type === 'text') return;
+    filtrer(c.form, c);
+  });
+  document.addEventListener('input', function (e) {
+    var c = e.target;
+    if (!c || !c.form || !filtresVivants(c.form) || (c.type !== 'search' && c.type !== 'text')) return;
+    window.clearTimeout(attenteFiltre);
+    attenteFiltre = window.setTimeout(function () { filtrer(c.form, c); }, 320);
+  });
+  document.addEventListener('submit', function (e) {
+    if (e.defaultPrevented || !filtresVivants(e.target)) return;
+    e.preventDefault();
+    window.clearTimeout(attenteFiltre);
+    filtrer(e.target, document.activeElement);
+  });
+
+  /* ---------- Actions en masse : des cases reliées à un formulaire (attribut form), des boutons qui attendent une sélection ---------- */
+  function casesDe(form, nom) {
+    return Array.prototype.filter.call(form.elements, function (c) { return c.type === 'checkbox' && (!nom || c.name === nom) && !c.disabled; });
+  }
+  function majLot(form) {
+    var cases = casesDe(form, form.getAttribute('data-lot'));
+    var n = cases.filter(function (c) { return c.checked; }).length;
+    Array.prototype.forEach.call(form.querySelectorAll('[data-lot-compte]'), function (x) { x.textContent = n ? n + (n > 1 ? ' cochés' : ' coché') : 'rien de coché'; });
+    Array.prototype.forEach.call(form.querySelectorAll('button[type="submit"]'), function (b) { b.disabled = !n; });
+    var tout = form.querySelector('[data-cocher]');
+    if (tout) { tout.textContent = (cases.length && n === cases.length) ? 'Tout décocher' : 'Tout cocher'; tout.disabled = !cases.length; }
+  }
+  function majLots(racine) {
+    if (racine.matches && racine.matches('form[data-lot]')) majLot(racine);
+    Array.prototype.forEach.call(racine.querySelectorAll('form[data-lot]'), majLot);
+    // une case remplacée garde son formulaire (attribut form) : ses compteurs se refont aussi
+    Array.prototype.forEach.call(racine.querySelectorAll('input[type="checkbox"][form]'), function (c) { if (c.form && c.form.hasAttribute('data-lot')) majLot(c.form); });
+  }
+  document.addEventListener('change', function (e) {
+    var c = e.target;
+    if (c && c.type === 'checkbox' && c.form && c.form.hasAttribute('data-lot')) majLot(c.form);
+  });
+  majLots(document);
+  document.addEventListener('pupitre:remplace', function (e) { majLots(e.target); });
+
   /* ---------- Suivi d'une tâche de fond ---------- */
-  Array.prototype.forEach.call(document.querySelectorAll('[data-tache]:not([data-finie])'), function (boite) {
+  function suivreTaches(racine) {
+    var boites = Array.prototype.slice.call(racine.querySelectorAll('[data-tache]:not([data-finie])'));
+    if (racine.matches && racine.matches('[data-tache]:not([data-finie])')) boites.push(racine);
+    boites.forEach(suivreTache);
+  }
+  document.addEventListener('pupitre:remplace', function (e) { suivreTaches(e.target); });
+  function suivreTache(boite) {
+    if (boite.__suivie) return;
+    boite.__suivie = true;
     var id = boite.getAttribute('data-tache');
     var barre = boite.querySelector('.tache__barre span');
     var message = boite.querySelector('.tache__message');
@@ -309,16 +497,215 @@
         .catch(function () { window.setTimeout(suivre, 4000); });
     }
     window.setTimeout(suivre, 1200);
-  });
+  }
+  suivreTaches(document);
 
-  /* ---------- Tout cocher ---------- */
+  /* ---------- Tout cocher, tout décocher ---------- */
+  /* les cases du formulaire du bouton qui portent ce nom, y compris celles qui lui sont reliées de loin (attribut form) */
   document.addEventListener('click', function (e) {
     var b = plusProche(e.target, '[data-cocher]');
     if (!b || !b.form) return;
-    var cases = b.form.querySelectorAll('input[type="checkbox"][name="' + b.getAttribute('data-cocher') + '"]');
-    var tout = Array.prototype.every.call(cases, function (c) { return c.checked; });
-    Array.prototype.forEach.call(cases, function (c) { c.checked = !tout; });
+    var cases = casesDe(b.form, b.getAttribute('data-cocher'));
+    var tout = cases.length > 0 && cases.every(function (c) { return c.checked; });
+    cases.forEach(function (c) { c.checked = !tout; });
+    if (b.form.hasAttribute('data-lot')) majLot(b.form);
+    else if (b.hasAttribute('data-cocher-libelle')) b.textContent = tout ? 'Tout cocher' : 'Tout décocher';
   });
+
+  /* ---------- Tableaux : tri et filtre par les en-têtes ---------- */
+  /* Le tri et les filtres se font dans la page, sur les lignes déjà là : rien n'est rechargé. Trois clics sur un en-tête :
+     croissant, décroissant, ordre d'origine. L'état est retenu pour la session et repris quand le tableau est remplacé. */
+  var PICTO_FILTRE = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+  function sansAccent(s) { s = String(s).toLowerCase(); return s.normalize ? s.normalize('NFD').replace(/[̀-ͯ]/g, '') : s; }
+  function valeurDe(td) { return td ? (td.hasAttribute('data-v') ? td.getAttribute('data-v') : td.textContent.replace(/\s+/g, ' ').trim()) : ''; }
+  /* la valeur qu'un filtre « liste » regarde : data-f s'il existe (l'année d'une date, les états d'une ligne), sinon la valeur de tri */
+  function filtreDe(td) { return td && td.hasAttribute('data-f') ? td.getAttribute('data-f') : valeurDe(td); }
+  function installerTableau(table) {
+    if (table.__tableau || !table.tHead || !table.tBodies[0]) return;
+    table.__tableau = true;
+    var cle = 'pupitre-tableau-' + (table.getAttribute('data-tableau') || table.id || pageCourante);
+    var etat = { tri: null, sens: 1, filtres: {}, q: '' };
+    try { var memo = JSON.parse(window.sessionStorage.getItem(cle) || 'null'); if (memo && typeof memo === 'object') etat = { tri: memo.tri, sens: memo.sens === -1 ? -1 : 1, filtres: memo.filtres || {}, q: memo.q || '' }; } catch (x) { /* état illisible : on repart de rien */ }
+    var corpsT = table.tBodies[0];
+    var entetes = Array.prototype.slice.call(table.tHead.rows[0].cells);
+    var lignes = Array.prototype.slice.call(corpsT.rows);
+    lignes.forEach(function (tr, i) { tr.__rang = i; });
+    var chercher = table.id ? document.querySelector('[data-tableau-chercher="#' + table.id + '"]') : null;
+    var bilan = table.id ? document.querySelector('[data-tableau-bilan="#' + table.id + '"]') : null;
+    if (etat.tri !== null && !(entetes[etat.tri] && entetes[etat.tri].hasAttribute('data-tri'))) etat.tri = null;
+    Object.keys(etat.filtres).forEach(function (c) { if (!(entetes[c] && entetes[c].hasAttribute('data-filtre'))) delete etat.filtres[c]; });
+    if (chercher && chercher.value && !etat.q) etat.q = chercher.value;       // une recherche venue de l'adresse (?q=)
+    else if (chercher) chercher.value = etat.q;
+
+    entetes.forEach(function (th, c) {
+      var tri = th.getAttribute('data-tri'), filtre = th.getAttribute('data-filtre');
+      if (!tri && !filtre) return;
+      var libelle = th.textContent.replace(/\s+/g, ' ').trim();
+      th.textContent = '';
+      var boite = document.createElement('span');
+      boite.className = 'entete';
+      var nom;
+      if (tri) {
+        nom = document.createElement('button');
+        nom.type = 'button';
+        nom.className = 'entete__tri';
+        nom.title = 'Trier par « ' + libelle + ' » : croissant, décroissant, puis l\'ordre d\'origine';
+        nom.innerHTML = '<span></span><span class="entete__fleche" aria-hidden="true"></span>';
+        nom.firstChild.textContent = libelle;
+        nom.addEventListener('click', function () {
+          if (etat.tri !== c) { etat.tri = c; etat.sens = 1; }
+          else if (etat.sens === 1) etat.sens = -1;
+          else { etat.tri = null; etat.sens = 1; }
+          appliquer();
+        });
+      } else { nom = document.createElement('span'); nom.textContent = libelle; }
+      boite.appendChild(nom);
+      if (filtre) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'entete__filtre';
+        b.setAttribute('aria-expanded', 'false');
+        b.setAttribute('aria-label', 'Filtrer la colonne « ' + libelle + ' »');
+        b.title = 'Filtrer « ' + libelle + ' »';
+        b.innerHTML = PICTO_FILTRE;
+        b.addEventListener('click', function (e) { e.stopPropagation(); ouvrirVolet(th, c, filtre, libelle, b); });
+        boite.appendChild(b);
+      }
+      th.appendChild(boite);
+    });
+
+    var volet = null;
+    function fermerVolet() {
+      if (!volet) return;
+      volet.bouton.setAttribute('aria-expanded', 'false');
+      if (volet.noeud.parentNode) volet.noeud.parentNode.removeChild(volet.noeud);
+      volet = null;
+    }
+    function ouvrirVolet(th, c, type, libelle, bouton) {
+      var deja = volet && volet.c === c;
+      fermerVolet();
+      if (deja) return;
+      var n = document.createElement('div');
+      n.className = 'entete__volet';
+      n.setAttribute('role', 'group');
+      n.setAttribute('aria-label', 'Filtre de la colonne « ' + libelle + ' »');
+      var f = etat.filtres[c] || { type: type, valeurs: [], texte: '' };
+      if (type === 'texte') {
+        var champ = document.createElement('input');
+        champ.type = 'search';
+        champ.placeholder = 'contient…';
+        champ.value = f.texte || '';
+        champ.setAttribute('aria-label', 'La colonne « ' + libelle + ' » contient');
+        champ.addEventListener('input', function () { etat.filtres[c] = { type: 'texte', texte: champ.value }; if (!champ.value) delete etat.filtres[c]; appliquer(); });
+        n.appendChild(champ);
+      } else {
+        var comptes = {};
+        lignes.forEach(function (tr) { filtreDe(tr.cells[c]).split('|').forEach(function (v) { v = v.trim(); if (v !== '') comptes[v] = (comptes[v] || 0) + 1; }); });
+        var valeurs = Object.keys(comptes).sort(function (a, b2) { return sansAccent(a).localeCompare(sansAccent(b2), 'fr', { numeric: true }); });
+        if (!valeurs.length) { var rien = document.createElement('p'); rien.className = 'discret'; rien.textContent = 'Rien à filtrer.'; n.appendChild(rien); }
+        valeurs.forEach(function (v) {
+          var l = document.createElement('label');
+          var caseV = document.createElement('input');
+          caseV.type = 'checkbox';
+          caseV.checked = (f.valeurs || []).indexOf(v) >= 0;
+          caseV.addEventListener('change', function () {
+            var choisies = Array.prototype.filter.call(n.querySelectorAll('input[type="checkbox"]'), function (x) { return x.checked; }).map(function (x) { return x.value; });
+            if (choisies.length) etat.filtres[c] = { type: 'liste', valeurs: choisies }; else delete etat.filtres[c];
+            appliquer();
+          });
+          caseV.value = v;
+          l.appendChild(caseV);
+          l.appendChild(document.createTextNode(' ' + v + ' '));
+          var k = document.createElement('span');
+          k.className = 'discret';
+          k.textContent = String(comptes[v]);
+          l.appendChild(k);
+          n.appendChild(l);
+        });
+      }
+      var tout = document.createElement('button');
+      tout.type = 'button';
+      tout.className = 'bouton bouton--petit';
+      tout.textContent = 'Tout montrer';
+      tout.addEventListener('click', function () { delete etat.filtres[c]; fermerVolet(); appliquer(); bouton.focus(); });
+      n.appendChild(tout);
+      n.addEventListener('click', function (e) { e.stopPropagation(); });
+      n.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); fermerVolet(); bouton.focus(); } });
+      th.appendChild(n);
+      bouton.setAttribute('aria-expanded', 'true');
+      volet = { noeud: n, c: c, bouton: bouton };
+      var premier = n.querySelector('input');
+      if (premier) premier.focus();
+    }
+    document.addEventListener('click', function () { fermerVolet(); });
+
+    function cleTri(tr, c, type) {
+      var v = valeurDe(tr.cells[c]);
+      if (type === 'nombre') { var x = parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return isNaN(x) ? null : x; }
+      return v === '' ? null : (type === 'date' ? v : sansAccent(v));
+    }
+    function appliquer() {
+      var q = sansAccent(etat.q || '').trim();
+      var vues = 0;
+      lignes.forEach(function (tr) {
+        var ok = true;
+        Object.keys(etat.filtres).forEach(function (c) {
+          if (!ok) return;
+          var f = etat.filtres[c];
+          if (f.type === 'liste') {
+            var siennes = filtreDe(tr.cells[c]).split('|').map(function (v) { return v.trim(); });
+            if (f.valeurs && f.valeurs.length && !f.valeurs.some(function (v) { return siennes.indexOf(v) >= 0; })) ok = false;
+          } else if (f.texte && sansAccent(tr.cells[c] ? tr.cells[c].textContent : '').indexOf(sansAccent(f.texte)) < 0) ok = false;
+        });
+        if (ok && q && sansAccent(tr.textContent).indexOf(q) < 0) ok = false;
+        tr.hidden = !ok;
+        if (ok) vues++;
+      });
+      var ordre = lignes.slice();
+      if (etat.tri !== null) {
+        var type = entetes[etat.tri].getAttribute('data-tri'), c = etat.tri, sens = etat.sens;
+        ordre.sort(function (a, b) {
+          var x = cleTri(a, c, type), y = cleTri(b, c, type);
+          if (x === null || y === null) return x === y ? a.__rang - b.__rang : (x === null ? 1 : -1);     // les vides à la fin, dans les deux sens
+          var d = type === 'nombre' ? x - y : (type === 'date' ? (x < y ? -1 : x > y ? 1 : 0) : x.localeCompare(y, 'fr', { numeric: true }));
+          return d ? d * sens : a.__rang - b.__rang;
+        });
+      } else ordre.sort(function (a, b) { return a.__rang - b.__rang; });
+      ordre.forEach(function (tr) { corpsT.appendChild(tr); });
+      entetes.forEach(function (th, c) {
+        if (th.hasAttribute('data-tri')) th.setAttribute('aria-sort', etat.tri === c ? (etat.sens === 1 ? 'ascending' : 'descending') : 'none');
+        th.classList.toggle('est-filtree', !!etat.filtres[c]);
+      });
+      var actifs = Object.keys(etat.filtres).length > 0 || q !== '';
+      table.classList.toggle('est-triee', etat.tri !== null || actifs);
+      if (bilan) {
+        bilan.textContent = '';
+        if (actifs || etat.tri !== null) {
+          bilan.appendChild(document.createTextNode((actifs ? vues + ' sur ' + lignes.length + (lignes.length > 1 ? ' lignes' : ' ligne') : lignes.length + (lignes.length > 1 ? ' lignes' : ' ligne') + ', triées') + ' · '));
+          var raz = document.createElement('button');
+          raz.type = 'button';
+          raz.className = 'lien-bouton';
+          raz.textContent = actifs ? 'Effacer les filtres et le tri' : 'Revenir à l\'ordre d\'origine';
+          raz.addEventListener('click', function () { etat = { tri: null, sens: 1, filtres: {}, q: '' }; if (chercher) chercher.value = ''; fermerVolet(); appliquer(); });
+          bilan.appendChild(raz);
+        }
+      }
+      try { window.sessionStorage.setItem(cle, JSON.stringify(etat)); } catch (x) { /* stockage indisponible */ }
+    }
+    if (chercher && !chercher.__tableau) {
+      chercher.__tableau = true;
+      chercher.addEventListener('input', function () { var t = document.querySelector(chercher.getAttribute('data-tableau-chercher')); if (t && t.__chercher) t.__chercher(chercher.value); });
+      if (chercher.form) chercher.form.addEventListener('submit', function (e) { e.preventDefault(); });
+    }
+    table.__chercher = function (v) { etat.q = v; appliquer(); };
+    appliquer();
+  }
+  function installerTableaux(racine) {
+    if (racine.matches && racine.matches('table[data-tableau]')) installerTableau(racine);
+    Array.prototype.forEach.call(racine.querySelectorAll('table[data-tableau]'), installerTableau);
+  }
+  installerTableaux(document);
+  document.addEventListener('pupitre:remplace', function (e) { installerTableaux(e.target); });
 
   /* ---------- Chercher dans une liste de cases ---------- */
   document.addEventListener('input', function (e) {
@@ -604,7 +991,7 @@
       dire('Enregistrement…', '');
       fetch(base + adresse, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf }, body: JSON.stringify(lire()) })
         .then(function (r) { return r.json().catch(function () { return { erreur: 'Réponse illisible.' }; }); })
-        .then(function (r) { dire(r.erreur || r.message || 'Enregistré.', r.erreur ? 'erreur' : 'ok'); })
+        .then(function (r) { dire(r.erreur || r.message || 'Enregistré.', r.erreur ? 'erreur' : 'ok', r); })
         .catch(function () { dire('Enregistrement impossible : vérifiez la connexion, puis recommencez le geste.', 'erreur'); })
         .then(function () { enCours = false; if (attente) { attente = false; envoyer(); } });
     }
@@ -683,6 +1070,53 @@
     });
     vides();
     edition(false);
+  });
+
+  /* ---------- Liste dont l'ordre s'enregistre au fil des gestes (éléments d'un bloc visuel) ---------- */
+  /* [data-ordre="/ajax/…"] : la liste envoie { cle, ordre: [identifiants] } dès qu'on la réordonne. L'écran suit sans se
+     recharger (une saisie en cours dans une fiche n'est pas perdue) : les fiches dont l'identifiant porte le préfixe
+     data-ordre-cartes se rangent dans le même ordre, leurs rangs [data-rang] et leurs puces [data-element-etat] se
+     réécrivent d'après la réponse, comme le résumé désigné par data-ordre-resume. */
+  function installerOrdre(zone) {
+    if (zone.__ordre) return;
+    zone.__ordre = true;
+    var etat = zone.id ? document.querySelector('[data-ordre-etat="' + zone.id + '"]') : null;
+    function lignes() { return Array.prototype.filter.call(zone.children, function (l) { return l.hasAttribute('data-glisser-element'); }); }
+    function numeroter() { lignes().forEach(function (l, i) { var r = l.querySelector('[data-rang]'); if (r) r.textContent = String(i + 1); }); }
+    function suivre(r) {
+      var prefixe = zone.getAttribute('data-ordre-cartes');
+      if (prefixe) {
+        var cartes = lignes().map(function (l) { return document.getElementById(prefixe + l.getAttribute('data-id')); }).filter(Boolean);
+        if (cartes.length) {
+          // les fiches se suivent dans la page : on les repose, dans le nouvel ordre, devant ce qui suivait la dernière
+          var parent = cartes[0].parentNode;
+          var enPlace = Array.prototype.filter.call(parent.children, function (n) { return cartes.indexOf(n) >= 0; });
+          var repere = enPlace[enPlace.length - 1].nextElementSibling;
+          cartes.forEach(function (c, i) { parent.insertBefore(c, repere); var rg = c.querySelector('[data-rang]'); if (rg) rg.textContent = String(i + 1); });
+        }
+      }
+      if (r && r.etats) Object.keys(r.etats).forEach(function (id) {
+        Array.prototype.forEach.call(document.querySelectorAll('[data-element-etat="' + id + '"]'), function (p) {
+          p.className = 'puce ' + (r.etats[id][0] || '');
+          p.textContent = r.etats[id][1] || '';
+        });
+      });
+      var resume = zone.getAttribute('data-ordre-resume') && document.getElementById(zone.getAttribute('data-ordre-resume'));
+      if (resume && r && r.resume) resume.textContent = r.resume;
+    }
+    var enregistrer = enregistreur(zone.getAttribute('data-ordre'), function () {
+      return { cle: zone.getAttribute('data-ordre-cle') || '', ordre: lignes().map(function (l) { return parseInt(l.getAttribute('data-id'), 10); }) };
+    }, function (texte, issue, r) {
+      if (etat) { etat.textContent = texte; etat.classList.toggle('requis', issue === 'erreur'); }
+      if (issue === 'ok') suivre(r);
+    });
+    zone.addEventListener('glisser:ordre', numeroter);
+    zone.addEventListener('glisser:fin', function () { numeroter(); enregistrer(); });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ordre]'), installerOrdre);
+  document.addEventListener('pupitre:remplace', function (e) {
+    if (e.target.matches && e.target.matches('[data-ordre]')) installerOrdre(e.target);
+    Array.prototype.forEach.call(e.target.querySelectorAll('[data-ordre]'), installerOrdre);
   });
 
   /* ---------- Imprimer (un procès-verbal) ---------- */

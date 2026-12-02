@@ -175,7 +175,13 @@ function ecrire_atomique(string $chemin, string $contenu): void
         @unlink($tmp);
         throw new ErreurPublication('Écriture impossible : ' . basename($chemin) . ' (droits du dossier ?).');
     }
-    @chmod($tmp, is_file($chemin) ? (fileperms($chemin) & 0777) : 0644);
+    $mode = is_file($chemin) ? (fileperms($chemin) & 0777) : 0644;
+    // Sur un hébergement où PHP et le dépôt FTP n'ont pas le même compte, le dossier a dû être ouvert à tous pour que PHP y
+    // écrive ; un fichier réécrit ici appartient alors à PHP, et le dépôt FTP suivant ne pouvait plus l'écraser (01/12/2026 :
+    // neuf fichiers restés à l'ancienne version après un dépôt). Dans un tel dossier, le fichier reste donc inscriptible par
+    // tous, comme lui. Ailleurs (poste de développement, serveur à compte unique), rien ne change.
+    if (((int) @fileperms(dirname($chemin)) & 0002) !== 0) $mode |= 0666;
+    @chmod($tmp, $mode);
     if (!@rename($tmp, $chemin)) {
         @unlink($tmp);
         throw new ErreurPublication('Remplacement impossible : ' . basename($chemin) . '.');

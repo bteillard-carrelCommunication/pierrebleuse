@@ -61,7 +61,7 @@ $icones_message = ['ok' => 'ok', 'alerte' => 'alerte', 'erreur' => 'erreur'];
 
   <script src="<?= e($base) ?>/ressources/js/pupitre.js?v=<?= e(VERSION_PUPITRE) ?>-<?= (int) @filemtime(RACINE . '/ressources/js/pupitre.js') ?>" defer></script>
 </head>
-<body class="<?= $artiste_seul ? 'vue-artiste' : ($compte_courant ? 'avec-menu' : 'sans-menu') ?><?= $menu_reduit ? ' menu-reduit' : '' ?>">
+<body class="<?= $artiste_seul ? 'vue-artiste' : ($compte_courant ? 'avec-menu' : 'sans-menu') ?><?= $menu_reduit ? ' menu-reduit' : '' ?>" data-page="<?= e($page_courante) ?>">
 <a class="evitement" href="#contenu">Aller au contenu</a>
 <?php if ($avec_menu): ?>
 <div class="voile" data-fermer-menu hidden></div>
@@ -97,7 +97,7 @@ $icones_message = ['ok' => 'ok', 'alerte' => 'alerte', 'erreur' => 'erreur'];
     <?php endforeach; ?>
     </ul>
   </nav>
-  <p class="lateral__pied">Pupitre <?= e(VERSION_PUPITRE) ?><?php if (peut('bord')): ?> · <a href="<?= e(url('aide')) ?>"<?= $page_courante === 'aide' ? ' aria-current="page"' : '' ?>>Mode d'emploi</a><?php endif; ?></p>
+  <p class="lateral__pied">Pupitre <?= e(VERSION_PUPITRE) ?><?php if (peut('bord')): ?> · <a href="<?= e(url('aide')) ?>"<?= $page_courante === 'aide' ? ' aria-current="page"' : '' ?>>Mode d'emploi</a> · <a href="<?= e(url('versions')) ?>"<?= $page_courante === 'versions' ? ' aria-current="page"' : '' ?>>Nouveautés</a><?php endif; ?></p>
 </aside>
 <?php endif; ?>
 <div class="principal">
@@ -125,10 +125,11 @@ $icones_message = ['ok' => 'ok', 'alerte' => 'alerte', 'erreur' => 'erreur'];
     <div class="tete__outils">
       <button type="button" class="tete__bouton tete__recherche" data-ouvrir-recherche aria-expanded="false" aria-label="Chercher"><?= icone('recherche') ?></button>
       <?php if ($etat_site): ?>
-        <a class="etat-site<?= e($etat_site['classe']) ?>" href="<?= e(url('site')) ?>" title="<?= e($etat_site['titre']) ?>" aria-label="<?= e($etat_site['texte']) ?> : ouvrir la publication du site"><span class="etat-site__texte"><?= e($etat_site['texte']) ?></span></a>
+        <a class="etat-site<?= e($etat_site['classe']) ?>" href="<?= e(url('site')) ?>" title="<?= e($etat_site['titre']) ?>" aria-label="<?= e($etat_site['texte']) ?> : ouvrir la publication du site" data-vivant-toujours><span class="etat-site__texte"><?= e($etat_site['texte']) ?></span></a>
       <?php endif; ?>
       <?php if (peut('bord')): ?>
-      <div class="tete__relatif">
+      <?php /* data-vivant-toujours : après une action faite sans recharger la page, la cloche et sa fenêtre suivent (ressources/js/pupitre.js) */ ?>
+      <div class="tete__relatif" data-vivant-toujours>
         <button type="button" class="tete__bouton" data-bascule="#notifs" aria-expanded="false" aria-controls="notifs"
           aria-label="Notifications : <?= $decompte['a_traiter'] ? e(pluriel($decompte['a_traiter'], 'point à traiter', 'points à traiter')) . ($decompte['prioritaire'] ? ', dont ' . e(pluriel($decompte['prioritaire'], 'alerte prioritaire', 'alertes prioritaires')) : '') : 'rien à traiter' ?>">
           <?= icone('cloche') ?><?php if ($decompte['a_traiter']): ?><span class="compteur<?= $decompte['prioritaire'] ? '' : ' compteur--calme' ?>" aria-hidden="true"><?= $decompte['a_traiter'] > 99 ? '99+' : (int) $decompte['a_traiter'] ?></span><?php endif; ?>
@@ -169,6 +170,7 @@ $icones_message = ['ok' => 'ok', 'alerte' => 'alerte', 'erreur' => 'erreur'];
           <?php if (peut('artiste.vue')): ?><a class="flottant__lien" href="<?= e(url('artiste')) ?>"><?= icone('artiste') ?>Vue de l'artiste</a><?php endif; ?>
           <?php if (site_adresse() !== ''): ?><a class="flottant__lien" href="<?= e(site_adresse()) ?>" target="_blank" rel="noopener"><?= icone('externe') ?>Voir le site</a><?php endif; ?>
           <?php if (peut('bord')): ?><a class="flottant__lien" href="<?= e(url('aide')) ?>"><?= icone('aide') ?>Mode d'emploi</a><?php endif; ?>
+          <?php if (peut('bord')): ?><a class="flottant__lien" href="<?= e(url('versions')) ?>"><?= icone('journal') ?>Nouveautés de Pupitre</a><?php endif; ?>
           <div class="flottant__trait"></div>
           <form method="post" action="<?= e($base) ?>/deconnexion.php" class="tete__compte"><?= champ_csrf() ?><button type="submit" class="flottant__lien"><?= icone('deconnexion') ?>Se déconnecter</button></form>
         </div>

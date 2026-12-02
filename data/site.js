@@ -36,5 +36,8 @@ window.SITE = {
   },
   "lettre": {
     "inscription": "http://localhost:8888/pierrebleuse/pupitre/inscription.php"
+  },
+  "citations": {
+    "duree": 7
   }
 };

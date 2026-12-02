@@ -105,6 +105,11 @@
     'video.suivante': ['Vidéo suivante', 'Next video'],
     'video.precedente': ['Vidéo précédente', 'Previous video'],
     'video.position': ['Vidéo {n} sur {total}', 'Video {n} of {total}'],
+    'video.son': ['Activer le son de la vidéo', 'Turn the video sound on'],
+    'video.muet': ['Couper le son de la vidéo', 'Mute the video'],
+    'video.galerie': ['Choisir une vidéo', 'Choose a video'],
+    'video.lien': ['En savoir plus', 'Find out more'],
+    'ouverture.citations': ['Citations', 'Quotes'],
     'lecteur.play': ['Play', 'Play'],
     'lecteur.pause': ['Pause', 'Pause'],
     'lecteur.titres': ['Choisir la musique', 'Choose the music'],
@@ -217,9 +222,10 @@
     'lettre.champ': ['Adresse e-mail', 'Email address'],
     'lettre.bouton': ['S\'inscrire', 'Subscribe'],
     'lettre.note': ['Un e-mail de confirmation vous sera envoyé. Désinscription en un clic, dans chaque lettre.', 'A confirmation email will be sent to you. Unsubscribe in one click, from any issue.'],
-    'lettre.piege': ['Ne pas remplir ce champ', 'Leave this field empty'],
+    'lettre.trop': ['Trop de demandes depuis cette connexion. Réessayez dans une heure.', 'Too many requests from this connection. Please try again in an hour.'],
+    'lettre.piege': ['Ne pas remplir', 'Leave empty'],
     'lettre.envoi': ['Envoi en cours…', 'Sending…'],
-    'lettre.merci': ['Merci ! Un e-mail vient de vous être envoyé : cliquez sur son lien pour confirmer votre inscription.', 'Thank you! An email is on its way: click its link to confirm your subscription.'],
+    'lettre.merci': ['Merci ! Votre inscription est enregistrée. Un e-mail de confirmation vient de vous être envoyé.', 'Thank you! Your subscription is recorded. A confirmation email is on its way.'],
     'lettre.invalide': ['Vérifiez l\'adresse e-mail.', 'Please check the email address.'],
     'lettre.echec': ['L\'inscription n\'a pas pu être enregistrée. Réessayez dans un instant.', 'The subscription could not be saved. Please try again in a moment.'],
     'lettre.confirmee': ['Votre inscription est confirmée. À bientôt !', 'Your subscription is confirmed. See you soon!'],
@@ -334,7 +340,7 @@
   }
 
   /* Blocs masqués dans Pupitre (data/site.js) : la section quitte la page, avec son entrée de
-     menu. Elle n'occupe aucune place, ne compte ni dans l'aimantation ni dans le parcours du
+     menu. Elle n'occupe aucune place, ne compte pas dans le parcours du
      bouton Scroll, et ses médias ne sont pas chargés. Le <head> porte déjà la règle CSS qui la
      cache dès le premier affichage. */
   function retirerBlocsMasques(racine) {
@@ -494,8 +500,9 @@
       window.scrollTo(0, y);
     }
   }
-  /* Prévient la page qu'un défilement automatique part vers y, pour `duree` secondes : main.js
-     suspend l'aimantation des sections le temps du trajet. */
+  /* Prévient la page qu'un défilement programmé part vers y, pour `duree` secondes (événement
+     pb:trajet : plus personne ne l'écoute depuis le retrait de l'aimantation, le 02/12/2026 ; il reste
+     pour un outil ou un essai qui voudrait suivre les trajets). */
   function signalerTrajet(y, duree) {
     try { window.dispatchEvent(new CustomEvent('pb:trajet', { detail: { y: y, duree: duree } })); }
     catch (e) { /* sans importance */ }

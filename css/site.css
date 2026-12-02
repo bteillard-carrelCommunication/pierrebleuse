@@ -67,7 +67,7 @@
 .fond-80 { --fond: .8; }    .fond-85 { --fond: .85; }  .fond-90 { --fond: .9; }   .fond-95 { --fond: .95; }
 .fond-100 { --fond: 1; }
 /* section de contenu : fond à l'opacité choisie, entre la nuée et le texte. Une section fait
-   au moins un écran (l'aimantation s'arrête sur elle) et son contenu commence nettement sous la
+   au moins un écran (le bouton Scroll mène de l'une à la suivante) et son contenu commence nettement sous la
    barre du haut. */
 .section {
   min-height: 100vh; min-height: 100svh;
@@ -274,6 +274,10 @@ html.js-timeout [data-revele] { opacity: 1 !important; transform: none !importan
 [data-etat="lecture"] .ecoute__icone,
 [data-playlist][aria-expanded="true"] .ecoute__icone { border-color: var(--froid); }
 @media (prefers-reduced-motion: reduce) { .ecoute__icone { transition: none; } }
+/* la musique est demandée et le morceau se charge : le rond respire jusqu'à ce que le son sorte (js/main.js) */
+.est-en-attente .ecoute__icone { animation: ecoute-attend 1.2s ease-in-out infinite; }
+@keyframes ecoute-attend { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .est-en-attente .ecoute__icone { animation: none; } }
 
 /* pictogramme de la liste des titres : le rond du bouton lecture / pause (.ecoute__icone, mêmes
    taille, trait, survol), avec une croche en SVG à l'intérieur, de la hauteur du triangle de lecture
@@ -325,6 +329,22 @@ html.js-timeout [data-revele] { opacity: 1 !important; transform: none !importan
   font-family: var(--serif); font-style: italic; font-weight: 300;
   font-size: clamp(1.55rem, 2.1vw, 2.1rem); line-height: 1.2; color: #fff;
 }
+/* Citations tournantes (02/12/2026, js/sections.js) : la phrase de l'artiste, si elle existe, puis les
+   citations des articles « à la une », chacune dans sa langue, et dessous sa source (auteur, média, année)
+   dans la typographie du libellé « Scroll », le nom du média bien lisible. Toutes occupent la même case de
+   grille, alignées en bas : le bloc a la hauteur de la plus longue et le lecteur ne bouge pas quand elles
+   changent ; elles se fondent l'une dans l'autre. */
+.citations { display: grid; }
+.citation { grid-area: 1 / 1; align-self: end; margin: 0; opacity: 0; visibility: hidden; transition: opacity 1s ease, visibility 0s linear 1s; }
+.citation.est-montree { opacity: 1; visibility: visible; transition: opacity 1s ease .3s, visibility 0s linear 0s; }
+.citation__source {
+  margin-top: .95rem; font-family: var(--sans); font-size: .56rem; font-weight: 300; letter-spacing: .32em; text-transform: uppercase;
+  line-height: 1.9; color: rgba(241, 236, 228, .8);
+}
+.citation__media { font-size: .74rem; font-weight: 500; letter-spacing: .22em; color: #fff; white-space: nowrap; }
+.citation__source span + span::before { content: '·'; margin: 0 .7em; font-weight: 300; color: rgba(241, 236, 228, .8); }
+@media (prefers-reduced-motion: reduce) { .citation, .citation.est-montree { transition: none; } }
+.reduit .citation, .reduit .citation.est-montree { transition: none; }
 /* Lecteur de l'ouverture : deux pictogrammes sous la citation, lecture / pause puis la note de
    musique. La liste des titres s'ouvre dessous, dans un volet, là où elle était écrite en clair :
    --volet-reserve garde cette place, pour que la citation et le lecteur restent où ils étaient. */
@@ -381,6 +401,7 @@ main a.hint[href], main a.hint[href]:hover { text-decoration: none; }
 @media (min-width: 721px) and (max-height: 620px) {
   .ouverture__texte { bottom: 7vh; width: min(24rem, 46vw); --volet-reserve: 7.4rem; }
   .ouverture__citation { font-size: 1.4rem; }
+  .citation__source { margin-top: .6rem; }
   .lecteur { margin-top: 1.1rem; }
   .lecteur .titre__mention { display: none; }
   .volet--ouverture { max-height: calc(var(--volet-reserve) + 7vh - 2.2rem); }
@@ -501,23 +522,21 @@ button.lien { background: none; border-width: 0 0 1px; border-radius: 0; cursor:
 button.lien[aria-expanded="true"] { border-bottom-color: #fff; }
 .fiche.est-ouverte::after { background: linear-gradient(to right, rgba(197, 205, 214, .7), rgba(197, 205, 214, 0)); }
 
-/* ------- panneaux détaillés (albums, articles) : un accordéon sous la rangée de la vignette, sur
-   toute la largeur de la grille. Fermé, il n'est pas dans la page. Il ne dépasse pas la hauteur de
-   l'écran : son contenu défile à l'intérieur, et le bouton de fermeture reste en place. Son fond,
-   presque opaque, garde le texte lisible ; la nuée reste derrière la section. ------- */
+/* ------- panneaux détaillés (albums, articles, concerts) : un accordéon sous la rangée de la vignette,
+   sur toute la largeur de la grille. Fermé, il n'est pas dans la page. Ouvert, il s'ouvre DANS la page,
+   de toute sa hauteur (02/12/2026 : plus de défilement à l'intérieur) : la section grandit, et l'on
+   fait défiler la page pour lire. Le bouton de fermeture suit le défilement (position: sticky) tant que
+   le panneau est à l'écran. Son fond, presque opaque, garde le texte lisible. ------- */
 .panneau {
   grid-column: 1 / -1; position: relative; margin: -3.2rem 0 0;
   background: rgb(var(--bg-rvb) / .93); border: 1px solid rgba(197, 205, 214, .18);
   text-shadow: none;
 }
 .panneau:focus { outline: none; }
-.panneau__corps {
-  max-height: calc(100vh - var(--barre-h) - 2.4rem); max-height: calc(100svh - var(--barre-h) - 2.4rem);
-  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-  padding: 2.4rem 4.4rem 2.6rem 2.2rem;
-}
+.panneau__corps { padding: 2.4rem 4.4rem 2.6rem 2.2rem; }
 .panneau__fermer {
-  position: absolute; top: .8rem; right: .8rem; z-index: 1;
+  position: -webkit-sticky; position: sticky; top: calc(var(--barre-h) + .8rem); z-index: 1;
+  float: right; margin: .8rem .8rem -3.2rem 0;          /* à droite, sans prendre de place dans le texte */
   display: grid; place-items: center; width: 2.4rem; height: 2.4rem;
   border: 1px solid rgba(241, 236, 228, .3); border-radius: 50%; background: rgb(var(--bg-rvb) / .85);
   color: #fff; cursor: pointer; transition: border-color .3s;
@@ -528,7 +547,7 @@ button.lien[aria-expanded="true"] { border-bottom-color: #fff; }
 .panneau .fiche__label:first-child { margin-top: 0; }
 @media (max-width: 720px) {
   .panneau { margin: 1.4rem -6px 0; }
-  .panneau__corps { padding: 3.4rem 1rem 1.8rem; max-height: calc(100vh - var(--barre-h) - 1rem); max-height: calc(100svh - var(--barre-h) - 1rem); }
+  .panneau__corps { padding: 3.4rem 1rem 1.8rem; }
 }
 
 /* ------- panneau d'un album ------- */
@@ -774,8 +793,9 @@ main a.concert-fiche__article[href]:hover .concert-fiche__citation, main a.conce
 .article-detail__chapeau { font-size: .94rem; line-height: 1.55; color: #fff; }
 .article-detail__chapeau + .album__texte { margin-top: .9rem; }
 .article-detail__lire { margin-top: 1.5rem; }
-.tableau--presse .tableau__action .lien { display: inline-block; }
-.tableau--presse .tableau__action .lien + .lien { margin-top: .6rem; }
+/* les deux liens d'un article (« En savoir plus », « Lire l'article ») : l'un sous l'autre, alignés à droite, jamais collés */
+.tableau--presse .tableau__action .lien { display: table; margin-left: auto; }
+.tableau--presse .tableau__action .lien + .lien { margin-top: .85rem; }
 .tableau .tableau__fiche .article-detail { padding: 1.6rem 1.4rem 0; }
 @media (max-width: 1179px) { .article-detail { grid-template-columns: minmax(0, 1fr); } }
 
@@ -831,34 +851,83 @@ html.js-timeout .visuel--lumiere:not(.lumiere-prete) img.visuel__media { filter:
 .visuel__consentement { position: relative; max-width: 31rem; padding: 1rem 1.4rem; text-align: center; }
 .visuel__consentement p { font-size: .84rem; line-height: 1.5; font-weight: 400; color: rgba(241, 236, 228, .9); }
 .visuel__consentement .bouton { margin-top: 1.1rem; }
-/* Commandes d'un bloc vidéo : en bas à gauche (le bouton Scroll est au centre, le retour en haut à
-   droite). Lecture / pause, dans le rond des boutons du lecteur de musique ; pour plusieurs vidéos,
-   deux flèches et la position ; au-dessus, le titre et la description de la vidéo, s'ils existent. */
-.visuel__commandes {
-  position: absolute; left: var(--bord); bottom: 1.35rem; z-index: 1;
-  max-width: min(26rem, calc(50vw - 4.5rem));
-  text-shadow: 0 1px 12px rgb(var(--bg-rvb) / .7);
-}
-.visuel__boutons { display: flex; align-items: center; gap: .5rem; }
+/* Bloc vidéo (02/12/2026) : une galerie en pleine largeur. La scène porte la vidéo et, par-dessus, ses
+   commandes à elle, en bas à gauche : lecture / pause et son / muet (le lecteur de la barre du haut ne
+   commande que la musique) ; sur les côtés, deux flèches quand il y a plusieurs vidéos. Le pied porte, en
+   bas au centre (au-dessus du bouton Scroll), un point par vidéo, et en bas à droite, sur un fond un peu
+   opaque, le cartel : titre, lien, crédit. */
+.visuel__scene { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.visuel__commandes { position: absolute; left: var(--bord); bottom: 1.35rem; z-index: 2; display: flex; align-items: center; gap: .55rem; }
 .visuel__bouton {
-  display: grid; place-items: center; width: 2.2rem; height: 2.2rem; padding: 0;
-  background: none; border: 0; border-radius: 50%; cursor: pointer; color: rgba(241, 236, 228, .85);
-  transition: color .3s;
+  display: grid; place-items: center; width: 2.4rem; height: 2.4rem; padding: 0;
+  background: none; border: 0; border-radius: 50%; cursor: pointer; color: #fff;
 }
-.visuel__bouton .ecoute__icone { width: 2.2rem; height: 2.2rem; background: rgb(var(--bg-rvb) / .35); }
-.visuel__bouton--fleche { width: 1.9rem; height: 1.9rem; border: 1px solid rgba(241, 236, 228, .3); background: rgb(var(--bg-rvb) / .35); transition: border-color .3s, color .3s; }
-.visuel__bouton--fleche svg { width: 1.05rem; height: 1.05rem; }
-.visuel__bouton--fleche:hover { border-color: #fff; color: #fff; }
-.visuel__bouton--fleche:focus-visible { border-color: #fff; color: #fff; }
-.visuel__bouton[data-video-lecture] + .visuel__bouton--fleche { margin-left: .5rem; }
-.visuel__position { min-width: 2.6rem; text-align: center; font-size: .6rem; letter-spacing: .2em; color: rgba(241, 236, 228, .8); font-variant-numeric: tabular-nums; }
-.visuel__legende { margin-bottom: .8rem; }
-.visuel__titre { display: block; font-family: var(--serif); font-style: italic; font-weight: 300; font-size: 1.15rem; line-height: 1.25; color: #fff; }
-.visuel__description { display: block; margin-top: .3rem; font-size: .76rem; line-height: 1.5; color: rgba(241, 236, 228, .82); }
-.panneau-ouvert .visuel__commandes { visibility: hidden; }
-@media (max-width: 720px) {
-  .visuel__commandes { bottom: .85rem; max-width: calc(50vw - 3.2rem); }
-  .visuel__description { display: none; }
+.visuel__bouton .ecoute__icone { width: 2.4rem; height: 2.4rem; background: rgb(var(--bg-rvb) / .45); }
+.visuel__bouton--son { border: 1px solid rgba(241, 236, 228, .5); background: rgb(var(--bg-rvb) / .45); transition: border-color .4s ease, box-shadow .6s ease; }
+.visuel__bouton--son svg { width: 1.3rem; height: 1.3rem; }
+.visuel__bouton--son[data-etat="son"] .son__croix, .visuel__bouton--son[data-etat="muet"] .son__ondes { display: none; }
+.visuel__bouton--son[data-etat="son"] { border-color: var(--froid); }
+.visuel__bouton--son:hover { border-color: #fff; box-shadow: 0 0 18px rgba(197, 205, 214, .35); }
+.visuel__bouton--son:focus-visible { border-color: #fff; box-shadow: 0 0 18px rgba(197, 205, 214, .35); }
+/* la musique était là, la vidéo est muette (le navigateur a refusé son son, ou le visiteur l'a coupé) :
+   le bouton de son respire, pour dire qu'un appui le rend */
+.musique-couverte .visuel__bouton--son[data-etat="muet"] { animation: son-attend 2.4s ease-in-out infinite; }
+@keyframes son-attend { 0%, 100% { box-shadow: 0 0 0 0 rgba(241, 236, 228, 0); } 50% { box-shadow: 0 0 0 .45rem rgba(241, 236, 228, .2); } }
+@media (prefers-reduced-motion: reduce) { .musique-couverte .visuel__bouton--son[data-etat="muet"] { animation: none; } }
+.reduit .visuel__bouton--son, .animation-en-pause .visuel__bouton--son { animation: none !important; }
+.visuel__nav {
+  position: absolute; top: 50%; z-index: 2; display: grid; place-items: center;
+  width: 3rem; height: 3rem; margin-top: -1.5rem; padding: 0;
+  border: 1px solid rgba(241, 236, 228, .3); border-radius: 50%; background: rgb(var(--bg-rvb) / .35);
+  color: rgba(241, 236, 228, .9); cursor: pointer; transition: border-color .3s, color .3s, background-color .3s;
+}
+.visuel__nav--prec { left: var(--bord); }
+.visuel__nav--suiv { right: var(--bord); }
+.visuel__nav svg { width: 1.4rem; height: 1.4rem; }
+.visuel__nav:hover { border-color: #fff; color: #fff; background: rgb(var(--bg-rvb) / .6); }
+.visuel__nav:focus-visible { border-color: #fff; color: #fff; background: rgb(var(--bg-rvb) / .6); }
+.visuel__pied { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; height: 0; }
+.visuel__points {
+  position: absolute; left: 50%; bottom: 5.9rem; display: flex; gap: .1rem; padding: .15rem .45rem;
+  transform: translateX(-50%); border-radius: 1rem; background: rgb(var(--bg-rvb) / .35);
+}
+.visuel__point { position: relative; width: 1.5rem; height: 1.5rem; padding: 0; background: none; border: 0; cursor: pointer; }
+.visuel__point::before {
+  content: ''; position: absolute; top: 50%; left: 50%; width: .5rem; height: .5rem; margin: -.25rem 0 0 -.25rem;
+  border: 1px solid rgba(241, 236, 228, .85); border-radius: 50%; transition: background-color .3s, transform .3s;
+}
+.visuel__point[aria-current="true"]::before { background: #fff; transform: scale(1.25); }
+.visuel__point:hover::before { background: rgba(241, 236, 228, .6); }
+.visuel__point:focus-visible::before { background: rgba(241, 236, 228, .6); }
+.visuel__cartel {
+  position: absolute; right: var(--bord); bottom: 1.35rem; max-width: min(23rem, 36vw);
+  padding: .75rem 1rem .85rem; background: rgb(var(--bg-rvb) / .62); text-align: left;
+}
+.visuel__cartel[hidden] { display: none; }
+.haut-visible .visuel__cartel { right: calc(var(--bord) + 3.6rem); }      /* le bouton de retour en haut est à sa droite */
+.visuel__titre { display: block; font-family: var(--serif); font-style: italic; font-weight: 300; font-size: 1.1rem; line-height: 1.25; color: #fff; }
+.visuel__cartel .visuel__lien { margin-top: .5rem; }
+.visuel__credit { display: block; margin-top: .5rem; font-size: .58rem; letter-spacing: .16em; text-transform: uppercase; line-height: 1.5; color: rgba(241, 236, 228, .72); }
+.visuel__cartel > :first-child { margin-top: 0; }
+.panneau-ouvert .visuel__commandes, .panneau-ouvert .visuel__pied, .panneau-ouvert .visuel__nav { visibility: hidden; }
+/* Écran en hauteur (téléphone, tablette debout) : une vidéo rognée à la hauteur de l'écran ne se voit plus.
+   Elle s'affiche EN ENTIER, dans toute la largeur ; la section prend sa hauteur, et le pied (points, cartel)
+   passe dessous. */
+@media (max-width: 720px), (max-aspect-ratio: 1/1) {
+  .visuel[data-video-section] { height: auto; overflow: visible; scroll-margin-top: var(--barre-h); }
+  .visuel[data-video-section] .visuel__scene { position: relative; }
+  .visuel[data-video-section] video.visuel__media { position: relative; display: block; height: auto; aspect-ratio: auto 16 / 9; object-fit: contain; }
+  .visuel[data-video-section].visuel--youtube .visuel__scene { height: 56.25vw; }
+  /* au doigt : des cibles de 44 px, le dessin restant discret */
+  .visuel__commandes { left: .5rem; bottom: .5rem; gap: .5rem; }
+  .visuel__bouton, .visuel__bouton .ecoute__icone { width: 2.75rem; height: 2.75rem; }
+  .visuel__nav { width: 2.75rem; height: 2.75rem; margin-top: -1.375rem; }
+  .visuel__nav--prec { left: .5rem; }
+  .visuel__nav--suiv { right: .5rem; }
+  .visuel__point { width: 1.9rem; height: 1.9rem; }
+  .visuel__pied { position: static; height: auto; padding: .5rem var(--bord) 1.2rem; }
+  .visuel__points { position: static; transform: none; width: max-content; margin: 0 auto; background: none; }
+  .visuel__cartel, .haut-visible .visuel__cartel { position: static; max-width: none; margin-top: .35rem; padding: 0; background: none; }
 }
 /* visuel porteur d'un bloc (« Restons en contact ») : le bloc à gauche de la matrice (colonnes 1 à 4),
    sur un fond sombre légèrement transparent, pour que le visage reste dégagé à tous les formats,

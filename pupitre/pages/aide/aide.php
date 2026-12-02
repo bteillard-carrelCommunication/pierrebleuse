@@ -190,9 +190,10 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
 
   <h3 class="aide-sous-titre">Se repérer dans l'écran</h3>
   <ul class="aide-liste">
-    <li><strong>Le menu</strong>, à gauche, a huit entrées. La section de la page ouverte se déplie ; celles que vous dépliez le restent. Le bouton en haut du menu le réduit à ses pictogrammes.</li>
+    <li><strong>Le menu</strong>, à gauche, a neuf entrées. La section de la page ouverte se déplie ; celles que vous dépliez le restent. Le bouton en haut du menu le réduit à ses pictogrammes.</li>
     <li><strong>La barre du haut</strong> dit où vous êtes, porte la recherche (touche « / » : écrans, concerts, articles, albums, annuaire, actions de communication), l'état du site (« Site à jour », ou le nombre de modifications à publier), la cloche des notifications et votre compte.</li>
-    <li><strong>Le menu du compte</strong> donne « Vue de l'artiste », « Voir le site », « Mode d'emploi » et « Se déconnecter ».</li>
+    <li><strong>Le menu du compte</strong> donne « Vue de l'artiste », « Voir le site », « Mode d'emploi », « Nouveautés » et « Se déconnecter ». <?= $ecran('Nouveautés', 'versions') ?> liste, version par version, les évolutions et les corrections de Pupitre et du site ; le lien est aussi au pied du menu.</li>
+    <li><strong>Les listes se filtrent sur place.</strong> Un filtre s'applique dès qu'on le change, sans recharger la page ; une action (valider, reporter, retenir…) ne recharge que la partie concernée. Là où des cases à cocher précèdent les lignes, on agit sur plusieurs d'un coup : « Tout cocher », puis le bouton de l'action.</li>
     <li><strong>Sur la plupart des fiches</strong>, la colonne de droite montre ce qui leur est lié et leur journal : qui a changé quoi, et quand.</li>
   </ul>
   <?= $retour ?>
@@ -208,7 +209,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
     <p>L'accueil : ce qui arrive, ce qui attend, ce qui cloche. Rien ne s'y saisit ; tout y mène.</p>
     <dl class="aide-ecrans">
       <div><dt><?= $ecran('Tableau de bord', 'bord') ?></dt><dd>Les raccourcis, la synthèse (points de vigilance, actions à réaliser, prochain concert, état du site), les prochains concerts, ce qui attend une validation, les dernières actualisations du site, les prochaines échéances, les dernières publications.</dd></div>
-      <div><dt><?= $ecran('Notifications', 'notifications') ?></dt><dd>La cloche de la barre du haut : toutes les alertes, par niveau. Voir <a href="#alertes">Tableau de bord, alertes, notifications</a>.</dd></div>
+      <div><dt><?= $ecran('Notifications', 'notifications') ?></dt><dd>La cloche de la barre du haut : toutes les alertes, à filtrer par niveau et par type, à classer par niveau, par type ou par date. Voir <a href="#alertes">Tableau de bord, alertes, notifications</a>.</dd></div>
     </dl>
   </div>
 
@@ -219,12 +220,12 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <div><dt><?= $ecran('Tableau de bord éditorial', 'editorial') ?></dt><dd>Chaque concert à venir avec ses actions, et ceux pour lesquels rien n'est prévu (bouton « Prévoir », qui prépare d'un clic les publications du concert, déjà rédigées) ; le calendrier éditorial du mois : concerts, actions, fins d'embargo.</dd></div>
       <div><dt><?= $ecran('Social Media', 'social') ?></dt><dd>Les publications sur les réseaux : à préparer, programmées, publiées. « Nouvelle publication » en crée une ; « Les concerts du mois » prépare celle du mois prochain. Rappelle les comptes de l'artiste.</dd></div>
       <div><dt><?= $ecran('Newsletter', 'newsletter') ?></dt><dd>Les lettres : à préparer, programmées, envoyées. « Nouvelle lettre » en crée une. Montre l'état des inscriptions.</dd></div>
-      <div><dt><?= $ecran('Inscriptions à la lettre', 'inscrits') ?></dt><dd>Les adresses venues du formulaire du site : à confirmer, confirmées (et envoyées à la liste Mailjet), désinscrites. Renvoyer une confirmation, désinscrire, ajouter une adresse à la main, exporter en CSV.</dd></div>
+      <div><dt><?= $ecran('Inscriptions à la lettre', 'inscrits') ?></dt><dd>Les adresses venues du formulaire du site : inscrites aussitôt (et envoyées à la liste Mailjet), ou désinscrites. Pour chacune, si le mail de confirmation est parti. Renvoyer ce mail, désinscrire, ajouter une adresse à la main, exporter en CSV.</dd></div>
       <div><dt><?= $ecran('Règles de préparation', 'regles') ?></dt><dd>Ce que Pupitre prépare de lui-même (la lettre du mois, l'annonce de chaque concert) et ses réglages. Voir <a href="#regles">Régler les règles de préparation</a>.</dd></div>
       <div><dt><?= $ecran('Modèles de publication', 'modeles') ?></dt><dd>« Annonce de concert », « Les concerts du mois », « Retour sur un concert » : pour chacun, la consigne donnée à l'IA, un texte-type et l'image de fond du visuel. Voir <a href="#modeles-publication">Les modèles de publication</a>.</dd></div>
       <div><dt><?= $ecran('Modèles de lettre', 'modeles_lettre') ?></dt><dd>Les mises en page HTML des lettres, avec leurs zones actives. Voir <a href="#modeles-lettre">Charger la mise en page d'une lettre</a>.</dd></div>
       <div><dt><?= $ecran('Résultats des publications', 'resultats') ?></dt><dd>Ce qui a été publié sur les réseaux, par Pupitre ou autrement, et ce que chaque publication a donné. Les chiffres sont lus dans Metricool.</dd></div>
-      <div><dt><?= $ecran('Veille', 'veille') ?></dt><dd>Ce qui se publie sur <?= e($artiste) ?> : chaque signalement se lit, puis se retient, se partage ou s'écarte. Les « Sources suivies » : des flux RSS ou Atom, des pages à surveiller, des adresses annoncées, relevés à la fréquence choisie.</dd></div>
+      <div><dt><?= $ecran('Veille', 'veille') ?></dt><dd>Ce qui se publie sur <?= e($artiste) ?> : chaque signalement se lit, puis se retient, se partage ou s'écarte, un par un ou plusieurs d'un coup (cases à cocher). Les « Sources suivies » : des flux RSS ou Atom, des pages à surveiller, des adresses annoncées, relevés à la fréquence choisie.</dd></div>
       <div><dt><?= $ecran('Courrier', 'courrier') ?></dt><dd>Les mails envoyés par Pupitre, et ce qui en est revenu : réponses, messages d'absence, avis de non-remise.</dd></div>
       <div><dt><?= $ecran('Images des concerts', 'depots') ?></dt><dd>Les zones de dépôt où les organisateurs déposent photos et vidéos, concert par concert.</dd></div>
     </dl>
@@ -242,10 +243,19 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
 
   <div class="carte aide-carte">
     <div class="aide-partie__tete"><span class="aide-picto"><?= icone('disques') ?></span><h3>Albums</h3></div>
-    <p>La discographie : chaque album, sa date de sortie, ses liens d'écoute et de commande, ses critiques.</p>
+    <p>La discographie : chaque album, sa date de sortie, ses liens d'écoute et de commande, ses critiques, et les distinctions reçues.</p>
     <dl class="aide-ecrans">
       <div><dt><?= $ecran('Albums', 'disques') ?></dt><dd>Les albums, dans l'ordre du site, avec leur date de sortie (prise dans l'agenda de l'agence quand elle s'y trouve) et ce qui reste à renseigner. « Nouvel album » ouvre une fiche vierge.</dd></div>
       <div><dt>Fiche d'un album</dt><dd>Informations générales, textes, liens d'écoute et de commande, distinctions, visuels, critiques, et la carte « Sortie ». La carte « Infos trouvées par l'IA » propose le label, l'année, les œuvres, les liens…</dd></div>
+      <div><dt><?= $ecran('Distinctions', 'distinctions') ?></dt><dd>Les récompenses, rattachées chacune à un album.</dd></div>
+    </dl>
+  </div>
+
+  <div class="carte aide-carte">
+    <div class="aide-partie__tete"><span class="aide-picto"><?= icone('presse') ?></span><h3>Presse</h3></div>
+    <dl class="aide-ecrans">
+      <div><dt><?= $ecran('Presse', 'presse') ?></dt><dd>La revue de presse : la composition de l'accueil, puis la collection des articles, qui se trie et se filtre en cliquant sur les en-têtes de colonne. Les articles « à la une » donnent aussi les citations qui tournent à l'ouverture du site.</dd></div>
+      <div><dt>Fiche d'un article</dt><dd>Média, titre, type, chapeau, résumé, citations (dont la « Citation principale »), concerts et albums associés, publication et mise en avant.</dd></div>
     </dl>
   </div>
 
@@ -265,12 +275,10 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
     <p>Ce que le site affiche, ses traductions, et sa mise en ligne. Rien de ce qui se fait ici ne paraît avant « Publier ».</p>
     <dl class="aide-ecrans">
       <div><dt><?= $ecran('Textes du site', 'blocs') ?></dt><dd>Les sections de la page d'accueil, dans leur ordre. Chaque bloc s'affiche ou se masque (« Masquer », « Afficher ») et se règle (« Régler ») : ses textes, ses intitulés et boutons, ce qu'il affiche. « Général » porte ce qui vaut pour tout le site.</dd></div>
-      <div><dt><?= $ecran('Blocs visuels', 'visuels') ?></dt><dd>Les images et les vidéos des blocs visuels de l'accueil, et la photographie de fond du bloc de contact.</dd></div>
+      <div><dt><?= $ecran('Blocs visuels', 'visuels') ?></dt><dd>Les images et les vidéos des blocs visuels de l'accueil (une vidéo en tête, et les vidéos publiées du bloc forment une galerie), et la photographie de fond du bloc de contact.</dd></div>
     </dl>
     <p class="aide-ecrans__rubrique">Données</p>
     <dl class="aide-ecrans aide-ecrans--suite">
-      <div><dt><?= $ecran('Presse', 'presse') ?></dt><dd>La revue de presse : les articles, leurs citations, et la composition de l'accueil.</dd></div>
-      <div><dt><?= $ecran('Distinctions', 'distinctions') ?></dt><dd>Les récompenses, rattachées chacune à un album.</dd></div>
       <div><dt><?= $ecran('Playlist', 'musiques') ?></dt><dd>Les titres du lecteur du site, le morceau d'ouverture, l'analyse des bandes-son.</dd></div>
       <div><dt><?= $ecran('Téléchargements', 'contenu', ['type' => 'telechargements']) ?></dt><dd>Les ressources de l'espace de téléchargement.</dd></div>
       <div><dt><?= $ecran('Contacts et réseaux', 'contenu', ['type' => 'contacts']) ?></dt><dd>Les contacts et les comptes de l'artiste que le site affiche.</dd></div>
@@ -296,7 +304,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
     <div class="aide-partie__tete"><span class="aide-picto"><?= icone('administration') ?></span><h3>Administration</h3></div>
     <dl class="aide-ecrans">
       <div><dt><?= $ecran('Comptes', 'comptes') ?></dt><dd>Créer un compte, changer un rôle, envoyer un lien de connexion, désactiver (pilote).</dd></div>
-      <div><dt><?= $ecran('Réglages', 'reglages') ?></dt><dd>L'artiste et son site, les maisons, Metricool, et l'état des connexions de ce poste (pilote).</dd></div>
+      <div><dt><?= $ecran('Réglages', 'reglages') ?></dt><dd>L'artiste et son site (dont la durée des citations de l'ouverture), les maisons, Metricool, et l'état des connexions de ce poste (pilote).</dd></div>
       <div><dt><?= $ecran('Base de données', 'base') ?></dt><dd>Les sauvegardes et les mises à niveau de la base (pilote).</dd></div>
       <div><dt><?= $ecran('Journal', 'journal') ?></dt><dd>Tout ce qui a été créé, modifié, supprimé, validé : par qui, quand.</dd></div>
       <div><dt><?= $ecran('Bibliothèque d\'interface', 'interface') ?></dt><dd>La charte de Pupitre sur pièces (pilote) : sans usage au quotidien.</dd></div>
@@ -328,6 +336,8 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <tr><th scope="row">Changer un texte de la page d'accueil</th><td><?= $ecran('Textes du site', 'blocs') ?>, « Régler » sur le bloc</td></tr>
       <tr><th scope="row">Masquer une section du site</th><td><?= $ecran('Textes du site', 'blocs') ?>, « Masquer »</td></tr>
       <tr><th scope="row">Changer une photo ou une vidéo de l'accueil</th><td><?= $ecran('Blocs visuels', 'visuels') ?></td></tr>
+      <tr><th scope="row">Monter une galerie de vidéos, en régler l'ordre</th><td><?= $ecran('Blocs visuels', 'visuels') ?>, le bloc, « Ajouter un élément à ce bloc » (plusieurs fichiers d'un coup), puis « Ordre des éléments »</td></tr>
+      <tr><th scope="row">Faire tourner des citations de presse à l'ouverture du site</th><td>La fiche de l'article (<?= $ecran('Presse', 'presse') ?>) : « Publié », « À la une », et une « Citation principale ». Durée : <?= $ecran('Réglages', 'reglages') ?></td></tr>
       <tr><th scope="row">Ajouter un article de presse</th><td><?= $ecran('Presse', 'presse') ?>, « Importer depuis une adresse » ou « Nouvel article »</td></tr>
       <tr><th scope="row">Ajouter un album, une distinction</th><td><?= $ecran('Albums', 'disques') ?>, <?= $ecran('Distinctions', 'distinctions') ?></td></tr>
       <tr><th scope="row">Changer la musique du site</th><td><?= $ecran('Playlist', 'musiques') ?></td></tr>
@@ -339,6 +349,8 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <tr><th scope="row">Retrouver le compte d'un orchestre sur un réseau</th><td><?= $ecran('Annuaire', 'annuaire') ?>, sa fiche, « Comptes sociaux »</td></tr>
       <tr><th scope="row">Ajouter un orchestre à la carte du monde</th><td><?= $ecran('Orchestres du monde', 'orchestres') ?>, puis <?= $ecran('Carte interactive', 'carte') ?></td></tr>
       <tr><th scope="row">Donner un accès à quelqu'un</th><td><?= $ecran('Comptes', 'comptes') ?>, « Nouveau compte »</td></tr>
+      <tr><th scope="row">Valider, refuser, reporter plusieurs actions d'un coup</th><td><?= $ecran('Tableau de bord', 'bord') ?>, « Actions à réaliser » : cochez les lignes, puis le bouton de l'action</td></tr>
+      <tr><th scope="row">Savoir ce qui a changé dans Pupitre</th><td><?= $ecran('Nouveautés', 'versions') ?>, au pied du menu et dans le menu du compte</td></tr>
       <tr><th scope="row">Savoir qui a fait quoi</th><td><?= $ecran('Journal', 'journal') ?>, ou le journal en bas de chaque fiche</td></tr>
       <tr><th scope="row">Voir ce que voit l'artiste</th><td>Le menu du compte, <?= $ecran('Vue de l\'artiste', 'artiste') ?></td></tr>
     </tbody>
@@ -493,7 +505,9 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
     </ol>
     <p class="aide-note">Pupitre compose le contenu de la lettre dans votre mise en page et en garde la trace. La validation avant envoi et l'envoi aux abonnés ne se font pas encore dans Pupitre : l'envoi part de Mailjet, à la liste de contacts où vont les inscriptions.</p>
     <h4>Les inscriptions venues du site</h4>
-    <p>Le formulaire « Restons en contact » du site envoie chaque adresse à Pupitre, qui envoie un e-mail de confirmation : l'adresse n'est inscrite qu'après le clic sur son lien (double consentement), puis elle part dans la liste de contacts Mailjet réglée sur le serveur (<code>MAILJET_LISTE_ID</code>). L'écran <?= $ecran('Inscriptions à la lettre', 'inscrits') ?> montre les adresses à confirmer, confirmées et désinscrites, dit lesquelles sont dans la liste Mailjet, renvoie une confirmation, désinscrit, exporte en CSV, et permet d'ajouter à la main une adresse dont le consentement a été recueilli ailleurs. Chaque lettre envoyée par Mailjet porte son lien de désinscription.</p>
+    <p>Le formulaire « Restons en contact » du site envoie chaque adresse à Pupitre. <strong>L'inscription est directe</strong> : l'adresse est inscrite aussitôt, elle part dans la liste de contacts Mailjet réglée sur le serveur (<code>MAILJET_LISTE_ID</code>), et l'inscrit reçoit un mail qui confirme son inscription et porte son lien de désinscription. Il n'y a plus de lien à cliquer pour confirmer.</p>
+    <p>L'écran <?= $ecran('Inscriptions à la lettre', 'inscrits') ?> montre chaque adresse, son état, si le mail de confirmation est parti (colonne « Mail de confirmation ») et si elle est dans la liste Mailjet. « Renvoyer le mail » le renvoie ; « Envoyer à Mailjet » rattrape une adresse restée hors de la liste ; « Désinscrire » la retire. Une demande d'avant la version 1.3, restée « à confirmer », s'inscrit par le bouton « Inscrire ». On peut ajouter à la main une adresse dont le consentement a été recueilli ailleurs, et exporter le tout en CSV.</p>
+    <p class="aide-note">Si une inscription n'apparaît pas, le journal <code>pupitre/stockage/journaux/lettre.log</code> du serveur dit pourquoi elle a été écartée : champ anti-robots rempli, trop de demandes depuis la même adresse internet (dix par heure), adresse invalide.</p>
   </section>
 
   <section class="carte aide-carte" id="modeles-lettre">
@@ -538,6 +552,15 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
     <h4>Composer l'accueil de la revue de presse</h4>
     <p>Sur <?= $ecran('Presse', 'presse', [], '#accueil') ?>, la carte « Composition de l'accueil » est la grille du site : quatre colonnes. Faites glisser un article pour changer sa place (ou employez ses flèches), choisissez sa largeur (une, deux ou quatre colonnes) : tout s'enregistre aussitôt. « Ajouter un article à l'accueil » en propose d'autres ; la croix d'un article le retire de l'accueil.</p>
     <p class="aide-note">Publier, mettre sur l'accueil et mettre « à la une » sont trois réglages indépendants : un article dépublié ne paraît nulle part, même sélectionné pour l'accueil.</p>
+    <h4>Retrouver un article dans la collection</h4>
+    <p>Sous la composition de l'accueil, la collection est un tableau. Un clic sur un en-tête (« Média », « Article », « Date », « Liens ») trie la colonne, un second inverse le tri, un troisième rend l'ordre de la page Presse. Le petit entonnoir d'un en-tête ouvre son filtre : un média, un type, une année, un état (« publié », « accueil », « à la une »). Le champ de recherche filtre sur tout le texte de la ligne. Tris et filtres se combinent, s'appliquent aussitôt, et se retrouvent en revenant sur l'écran ; « Tout montrer » les efface.</p>
+    <h4>Les citations qui tournent à l'ouverture du site</h4>
+    <p>La première section du site fait tourner des citations de presse. Y paraît la <strong>« Citation principale »</strong> de chaque article <strong>publié</strong> et coché <strong>« À la une »</strong>, dans sa langue et ses mots d'origine, jamais traduite. Dessous : l'auteur, le nom du journal et l'année. L'ordre est celui des articles.</p>
+    <ul class="aide-liste">
+      <li>La phrase de l'artiste (<?= $ecran('Textes du site', 'blocs') ?>, bloc d'ouverture) reste possible : si elle est remplie, elle tourne avec les citations, en premier. Vide, seules les citations s'affichent. Sans citation, seule la phrase s'affiche ; sans l'une ni l'autre, la zone reste vide.</li>
+      <li>La durée d'affichage se règle dans <?= $ecran('Réglages', 'reglages') ?>, « L'artiste et son site » : de 3 à 30 secondes (7 au départ).</li>
+      <li>Le changement paraît à la publication suivante du site.</li>
+    </ul>
     <h4>Importer toute une revue de presse d'un coup</h4>
     <p>Demandez à une autre IA un fichier JSON selon la consigne <code>docs/pupitre/MODELE-IMPORT-REVUE-DE-PRESSE.md</code>, puis faites-le importer : c'est une opération technique (<code>php pupitre/sql/importer-presse.php fichier.json</code>, qui dit d'abord ce qu'elle ferait, sans rien écrire). Les articles arrivent <strong>non publiés</strong>, leurs citations « à vérifier » ; un article déjà présent est complété, jamais doublé ; le média, les albums et les concerts cités sont reliés quand Pupitre les retrouve. Chapeaux, résumés et traductions attendent sur l'écran « Traductions ».</p>
   </section>
@@ -557,13 +580,29 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
 
   <section class="carte aide-carte" id="faire-visuel">
     <h3>Changer un visuel de la page d'accueil</h3>
-    <p>Sur <?= $ecran('Blocs visuels', 'visuels') ?>, chaque bloc porte une liste d'éléments : image fixe, image animée ou vidéo. <strong>Le premier élément publié décide</strong> de ce que le site montre ; les autres restent en réserve.</p>
+    <p>Sur <?= $ecran('Blocs visuels', 'visuels') ?>, chaque bloc porte une liste d'éléments : image fixe, image animée ou vidéo. <strong>Le premier élément publié décide</strong> de ce que le site montre. Si c'est une image, les autres éléments restent en réserve. Si c'est une vidéo, <strong>toutes les vidéos publiées du bloc forment une galerie</strong>, dans l'ordre de la liste.</p>
     <ol class="aide-etapes">
-      <li>En bas du bloc, « Ajouter un élément à ce bloc » : un média de la médiathèque, un fichier à déposer, ou une adresse externe. Puis « Ajouter au bloc ».</li>
-      <li>Réglez l'élément. Cliquez sur l'image pour poser le point de cadrage (ce qui reste à l'écran quand elle est rognée), sur « Écran large » puis, si besoin, sur « Téléphone ». Renseignez le « Texte alternatif » et le « Crédit ».</li>
-      <li>Pour qu'il soit montré : cochez « Publié » et montez-le en tête avec les flèches ↑ ↓. « Enregistrer cet élément ».</li>
+      <li>En bas du bloc, « Ajouter un élément à ce bloc » : un média de la médiathèque, un ou plusieurs fichiers à déposer, ou une adresse externe. Puis « Ajouter au bloc ».</li>
+      <li>Réglez l'élément. Pour une image : cliquez dessus pour poser le point de cadrage (ce qui reste à l'écran quand elle est rognée), sur « Écran large » puis, si besoin, sur « Téléphone ». Renseignez le « Texte alternatif » et le « Crédit ».</li>
+      <li>Pour qu'il soit montré : cochez « Publié » et placez-le dans la carte « Ordre des éléments » : faites glisser sa ligne par la poignée, ou employez ses flèches. L'ordre s'enregistre aussitôt. « Enregistrer cet élément » garde ses autres réglages.</li>
       <li>Publiez le site pour que le changement paraisse.</li>
     </ol>
+    <h4>Une galerie de vidéos</h4>
+    <ol class="aide-etapes">
+      <li>Dans le bloc, « Ajouter un élément à ce bloc », « un ou plusieurs fichiers à déposer » : choisissez plusieurs vidéos MP4 d'un coup. Chacune devient un élément, à la suite. (L'envoi entier est limité par le serveur : la limite est rappelée sous le champ. Au-delà, déposez-les en plusieurs fois.)</li>
+      <li>Sur chaque vidéo : un « Titre », un « Lien » (adresse complète) et un « Crédit », tous facultatifs. Le site les montre dans la vidéo, en bas à droite, sur un fond légèrement opacifié.</li>
+      <li>Cochez « Publié » sur celles que le site doit montrer, et réglez leur place dans « Ordre des éléments ». Une vidéo doit être en tête pour que le bloc soit une galerie.</li>
+      <li>Publiez le site.</li>
+    </ol>
+    <p>Sur le site, la galerie occupe toute la largeur. Des flèches à gauche et à droite passent d'une vidéo à l'autre ; des points, en bas au milieu, mènent à chacune. Le cadrage d'une vidéo (« horizontal », « vertical ») ne demande qu'une valeur ; vide, c'est le centre. Sur téléphone, la vidéo s'affiche en entier, dans toute la largeur : il n'y a rien à cadrer.</p>
+    <h4>Le son : la musique du site et les vidéos</h4>
+    <p>Deux commandes, jamais deux sons à la fois. <strong>Le lecteur de la barre du haut</strong> ne commande que la musique du site. <strong>Chaque vidéo a les siennes</strong>, sur l'image : lecture / pause, et son / muet. Quand une vidéo qui a du son arrive à l'écran, la musique s'efface et la vidéo se fait entendre ; la musique reprend quand on quitte la vidéo.</p>
+    <ul class="aide-liste">
+      <li>« Pause » sur la vidéo arrête la vidéo, pas la musique ; « muet » coupe le son de la vidéo, qui continue : c'est alors le silence.</li>
+      <li>Si le visiteur relance la musique depuis la barre du haut alors qu'il est sur une vidéo, la musique revient et la vidéo se tait.</li>
+      <li>S'il avait coupé la musique, les vidéos arrivent muettes : leur bouton de son les rend sonores.</li>
+      <li>Une vidéo dont la case « La vidéo joue avec son son, et prend le relais de la musique » est décochée n'a pas de bouton de son et ne fait pas taire la musique.</li>
+    </ul>
     <h4>« Compléter les champs avec l'IA »</h4>
     <p>Ce bouton, sous chaque élément, demande à l'IA de regarder l'image (pour une vidéo, son image d'attente). Elle propose un texte alternatif en anglais et les deux points de cadrage. La proposition s'affiche en tête de l'élément, rien n'est encore changé : cochez ce que vous gardez (« Texte alternatif », « Cadrage »), puis « Reprendre ce qui est coché », ou « Écarter ».</p>
     <ul class="aide-liste">
@@ -726,7 +765,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
   <div class="carte aide-carte">
     <h3><?= $ecran('Réglages', 'reglages') ?> <span class="discret">(pilote)</span></h3>
     <dl class="aide-ecrans">
-      <div><dt>« L'artiste et son site »</dt><dd>Le « Nom de l'artiste », le « Sous-titre de Pupitre », le « Fuseau de l'artiste » (l'heure de l'artiste au tableau de bord), la « Saison en cours » (une date hors saison est signalée à l'import), la « Racine du site à alimenter » et l'« Adresse du site ».</dd></div>
+      <div><dt>« L'artiste et son site »</dt><dd>Le « Nom de l'artiste », le « Sous-titre de Pupitre », le « Fuseau de l'artiste » (l'heure de l'artiste au tableau de bord), la « Saison en cours » (une date hors saison est signalée à l'import), la « Racine du site à alimenter », l'« Adresse du site », et la durée d'affichage des citations de l'ouverture du site (de 3 à 30 secondes).</dd></div>
       <div><dt>« Maisons »</dt><dd>Les maisons de l'artiste (ensembles, festivals, « chef invité ») : elles classent les concerts de l'agenda.</dd></div>
       <div><dt>« Réseaux sociaux : Metricool »</dt><dd>La « Marque des vrais comptes de l'artiste », la « Marque des comptes de test », et le « Mode actif ». En mode test, tout passe par la marque de test ; basculer ne supprime rien, et un bandeau rappelle le mode test tant qu'il est actif.</dd></div>
       <div><dt>« Ce poste »</dt><dd>L'état des connexions : IA, boîte aux lettres, Metricool, mails, analyse des bandes-son, tâches de fond. Les clés elles-mêmes ne se saisissent pas dans Pupitre : elles sont dans le fichier <code>pupitre/.env</code> du serveur, dont l'écran cite les noms. Sur un serveur sans cron, les tâches de fond s'appellent par l'adresse <code>pupitre/cron.php?cle=…</code> (clé <code>CRON_CLE</code> du même fichier) : par un service externe toutes les cinq minutes, ou à la main dans le navigateur.</dd></div>
@@ -738,7 +777,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
     <dl class="aide-ecrans">
       <div><dt><?= $ecran('Apparence', 'apparence') ?></dt><dd>La couleur de fond générale du site (pilote). « Enregistrer cette couleur », puis publier ; « Restaurer la couleur d'origine » revient en arrière.</dd></div>
       <div><dt>Mise en page du tableau de bord</dt><dd>Bouton « Mise en page » du <?= $ecran('Tableau de bord', 'bord') ?> : faites glisser un bloc par sa poignée, ou employez ses flèches, pour le placer en haut, à gauche ou à droite. « Terminer la mise en page » referme. La disposition vaut pour votre compte seulement ; « Rétablir la disposition d'origine » l'annule.</dd></div>
-      <div><dt>Ce que la veille cherche</dt><dd>Sur <?= $ecran('Veille', 'veille', [], '#reglages') ?> : les « Recherches » (une par ligne, huit au plus) et les « Éditions des actualités » (les pays). Réglage du pilote.</dd></div>
+      <div><dt>Ce que la veille cherche</dt><dd>Sur <?= $ecran('Veille', 'veille', [], '#reglages') ?> : les « Recherches » (une par ligne, huit au plus) et les « Éditions des actualités » (les pays ; « Tout cocher » ou « Tout décocher » d'un clic). Réglage du pilote.</dd></div>
       <div><dt>Langues du site</dt><dd>Sur <?= $ecran('Langues', 'langues') ?> : ajouter une langue, la mettre sur le site, régler sa place (pilote).</dd></div>
       <div><dt>Blocs du site</dt><dd>Sur <?= $ecran('Textes du site', 'blocs') ?> : afficher ou masquer une section de la page d'accueil.</dd></div>
       <div><dt>Notifications</dt><dd>Chaque alerte se reporte d'une semaine ou s'ignore : voir le chapitre suivant.</dd></div>
@@ -779,7 +818,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <div><dt>Raccourcis</dt><dd>Les gestes les plus fréquents : « Nouveau concert », « Importer l'agenda de l'agence », « Nouvel article de presse », « Prévoir une communication », « Publier le site »…</dd></div>
       <div><dt>Synthèse</dt><dd>Quatre tuiles : « Points de vigilance » (les alertes prioritaires), « Actions à réaliser », « Prochain concert », et l'état du site (« Site à jour » ou « Publier le site »).</dd></div>
       <div><dt>« Prochains concerts »</dt><dd>Les prochaines dates, avec leur statut, l'heure de la salle et celle de l'artiste.</dd></div>
-      <div><dt>« Actions à réaliser »</dt><dd>« À valider » : un extrait de l'agence lu, un compte proposé par l'IA (« Valider », « Corriger », « Refuser »), une note de l'artiste. Puis « À traiter » : les alertes qui demandent une intervention.</dd></div>
+      <div><dt>« Actions à réaliser »</dt><dd>« À valider » : un extrait de l'agence lu, un compte proposé par l'IA (« Valider », « Corriger », « Refuser »), une note de l'artiste. Puis « À traiter » : les alertes qui demandent une intervention. Chaque ligne a sa case : cochez-en plusieurs (ou « Tout cocher »), puis « Valider », « Refuser », « Reporter d'une semaine » ou « Ignorer » pour toutes. Les compteurs du bloc et de la synthèse suivent chaque action, sans recharger la page.</dd></div>
       <div><dt>« Dernières actualisations du site »</dt><dd>Les dernières publications et les contenus modifiés depuis.</dd></div>
       <div><dt>« Points de vigilance »</dt><dd>Les alertes prioritaires, à traiter sans attendre.</dd></div>
       <div><dt>« Prochaines échéances »</dt><dd>Les fins d'embargo et les actions de communication datées.</dd></div>
@@ -798,7 +837,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
         <tr><th scope="row"><span class="puce puce--info">Informations</span></th><td>À savoir ; rien ne presse.</td></tr>
       </tbody>
     </table></div>
-    <p>La cloche de la barre du haut ne compte que les deux premiers niveaux. Sur chaque alerte : <strong>« Traiter »</strong> mène à l'écran où corriger ; <strong>« Reporter d'une semaine »</strong> la cache sept jours ; <strong>« Ignorer »</strong> la cache tant que son sujet ne change pas. L'écran <?= $ecran('Notifications', 'notifications') ?> garde les alertes reportées ou ignorées, avec un bouton « Rouvrir ». Une alerte disparaît d'elle-même quand sa cause disparaît.</p>
+    <p>La cloche de la barre du haut ne compte que les deux premiers niveaux. Sur chaque alerte : <strong>« Traiter »</strong> mène à l'écran où corriger ; <strong>« Reporter d'une semaine »</strong> la cache sept jours ; <strong>« Ignorer »</strong> la cache tant que son sujet ne change pas. L'écran <?= $ecran('Notifications', 'notifications') ?> se filtre par niveau et par type (publication à préparer, veille, courrier…), et se classe par niveau, par type ou par date ; il garde les alertes reportées ou ignorées, avec un bouton « Rouvrir ». Une alerte disparaît d'elle-même quand sa cause disparaît.</p>
   </div>
 
   <div class="carte aide-carte">
@@ -889,8 +928,8 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
     <thead><tr><th scope="col">Service</th><th scope="col">Ce que Pupitre en fait</th><th scope="col">Sur ce poste</th></tr></thead>
     <tbody>
       <tr><th scope="row">IA (Anthropic)</th><td>Les neuf services du chapitre précédent.</td><td><?= $etat($relie['ia'], 'configurée', 'non configurée') ?></td></tr>
-      <tr><th scope="row">Mails (Mailjet)</th><td>Les mails de Pupitre : liens de connexion, demandes de validation d'un aperçu, invitations à déposer des images, confirmations d'inscription à la lettre, mail à la parution d'une adresse suivie. Sans Mailjet, ils sont écrits dans un journal du serveur au lieu de partir.</td><td><?= $etat($relie['mails'], 'configuré', 'non configuré') ?></td></tr>
-      <tr><th scope="row">Liste de contacts Mailjet</th><td>Les inscriptions confirmées depuis le site y sont ajoutées (et retirées à la désinscription). C'est à cette liste que la lettre s'envoie, depuis Mailjet.</td><td><?= $etat($relie['liste'], 'réglée', 'non réglée (MAILJET_LISTE_ID)') ?></td></tr>
+      <tr><th scope="row">Mails (Mailjet)</th><td>Les mails de Pupitre : liens de connexion, demandes de validation d'un aperçu, invitations à déposer des images, mail confirmant l'inscription à la lettre, mail à la parution d'une adresse suivie. Sans Mailjet, ils sont écrits dans un journal du serveur au lieu de partir.</td><td><?= $etat($relie['mails'], 'configuré', 'non configuré') ?></td></tr>
+      <tr><th scope="row">Liste de contacts Mailjet</th><td>Les inscriptions venues du site y sont ajoutées aussitôt (et retirées à la désinscription). C'est à cette liste que la lettre s'envoie, depuis Mailjet.</td><td><?= $etat($relie['liste'], 'réglée', 'non réglée (MAILJET_LISTE_ID)') ?></td></tr>
       <tr><th scope="row">Boîte aux lettres de l'expéditeur</th><td>Lue, sans rien y changer, pour rattacher les réponses et les avis de non-remise aux envois de Pupitre.</td><td><?= $etat($relie['boite'], 'reliée', 'non reliée') ?></td></tr>
       <tr><th scope="row">Metricool</th><td>Lu, sans rien y écrire : les publications des comptes de l'artiste et leurs mesures, et la vérification que les publications programmées ont bien paru.</td><td><?= $etat($relie['metricool'], 'relié', 'non relié') ?></td></tr>
     </tbody>

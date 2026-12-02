@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Destination** | `{{DESTINATION}}/` — le dossier `{{DOSSIER_SERVEUR}}` du conteneur mutualisé (`production.carrel-communication.com`, Apache derrière nginx, PHP 8.4.27 mesuré le {{DATE}}). Dépôt par FTP / FileZilla |
+| **Destination** | `{{DESTINATION}}/` — le dossier `{{DOSSIER_SERVEUR}}` du conteneur mutualisé (`production.carrel-communication.com`, Apache derrière nginx, PHP 8.4.27 mesuré le 01/12/2026). Dépôt par FTP / FileZilla |
 | **Environnement** | `qualif` (la préproduction) — **uniquement**. Ne rien déposer ailleurs avec ce paquet |
 | **En ligne aujourd'hui** | {{REFERENCE_DESC}} |
 | **Relevé du serveur** | {{RELEVE}} |
@@ -24,9 +24,9 @@
 > précédent ne marche plus dès que celui-ci est déposé.
 
 **En bref.** Garder `pupitre/.env` et `pupitre/stockage/` de côté (0) → déposer `A_DEPOSER/` en écrasant, fichiers cachés compris (1) →
-compléter `.env` (2) → page de contrôle avec la clé (3) → **télécharger la sauvegarde de la base** (4) → **passer la migration dans
-Pupitre** (5) → **publier depuis Pupitre** (6) → réglage « Adresse du site » (7) → médiathèque (8) → contrôles (9) → tâches de fond (10) →
-effacer l'outillage (11).
+`.env` : {{ENV_NOUVELLES}} (2) → page de contrôle avec la clé, **bouton « Mettre en place »** si des fichiers diffèrent (3) → **télécharger
+la sauvegarde de la base** (4) → **passer la migration dans Pupitre** (5) → **publier depuis Pupitre** (6) → réglages (7) → médiathèque (8) →
+contrôles (9) → tâches de fond (10) → effacer l'outillage (11).
 
 ---
 
@@ -38,13 +38,13 @@ effacer l'outillage (11).
   **ils sont réécrits par la publication en ligne à l'étape 6**. Entre les étapes 1 et 6, le site montre les contenus du poste.
 - **La migration se passe dans Pupitre**, pas par la page de contrôle : Pupitre sauvegarde la base dans `stockage/sauvegardes/`
   puis joue {{MIGRATIONS_A_JOUER}}. Tant qu'elle attend, Pupitre n'ouvre que l'écran « Base de données ».
-- **L'outillage du dépôt précédent était resté en ligne** (`pupitre/deploiement.php` répondait encore le {{DATE}}, avec son dossier
-  `deploy/` et son script de base, qui porte le nom et l'adresse du compte pilote). Ce paquet le remplace par le sien ; **l'étape 11
-  efface le tout**. Ne pas sauter l'étape 11.
-- **Les droits d'écriture ont été mesurés bons le {{DATE}}** par la page de contrôle (racine, `data/`, `css/`, `assets/`, `pupitre/`,
-  `stockage/`). S'ils redevenaient KO après le dépôt (fichiers recréés par FTP sous un autre compte), le remède est à l'étape 3.
-- **Les tâches de fond ne tournent plus régulièrement** : dernier tour le 30/11/2026 à 22h32 (lu le {{DATE}}). Le service d'appel
-  de `cron.php` est à (re)mettre en place : étape 10.
+- **L'outillage du dépôt précédent n'est plus en ligne** (vérifié à la fabrication : voir « Relevé du serveur »). Ce paquet apporte
+  le sien (`pupitre/deploiement.php`, `pupitre/deploy/`) ; **l'étape 11 l'efface**. Ne pas sauter l'étape 11.
+- **Des fichiers ne se laisseront pas écraser par FTP** : ceux que le Pupitre en ligne a réécrits en publiant (ils appartiennent à
+  PHP). C'est attendu ; la page de contrôle les met en place d'un bouton (étapes 1 et 3). À partir de cette version, Pupitre laisse
+  ces fichiers remplaçables : le problème ne devrait plus se reproduire au dépôt suivant.
+- **Les droits d'écriture ont été mesurés bons au dépôt précédent** par la page de contrôle (racine, `data/`, `css/`, `assets/`,
+  `pupitre/`, `stockage/`). S'ils redevenaient KO après le dépôt (fichiers recréés par FTP sous un autre compte), le remède est à l'étape 3.
 - **La préproduction reste invisible des moteurs** : `noindex` sur les pages, `X-Robots-Tag` par Pupitre, `.htaccess` de la racine
   conservé par ce paquet (il n'ira pas en production).
 {{NOTES}}
@@ -105,19 +105,25 @@ médias, journaux, sauvegardes, dépôts). **Ne pas les supprimer du serveur** :
    pour tous les fichiers), **sans s'arrêter à mi-chemin**. Le dépôt n'écrase ni `.env` ni `stockage/`.
 3. Vérifier : `{{DOSSIER_SERVEUR}}pupitre/deploy/_manifeste.php` existe et `{{DOSSIER_SERVEUR}}diagnostic.html` répond.
 
+**Les fichiers que le Pupitre en ligne a réécrits ne se laissent pas écraser par FTP.** Une publication faite sur le serveur réécrit
+`data/*.js`, les pages HTML et `css/reglages.css` : ces fichiers appartiennent alors à PHP (`www-data`), et le compte FTP ne peut
+plus les remplacer — FileZilla signale l'échec en rouge et continue. D'après le relevé, **{{NB_FICHIERS_PHP}} fichier(s) de ce paquet
+sont dans ce cas** : {{FICHIERS_PHP}}. **Laisser FileZilla échouer sur eux, sans s'en soucier** : le paquet porte une copie des
+{{NB_REPRISE}} fichiers que la publication réécrit, dans `pupitre/deploy/reprise/`, et la page de contrôle les met en place d'un
+bouton (étape 3). À faire **avant** l'étape 6 : sinon la publication en ligne réécrirait les zones des anciennes pages.
+
 Pendant le dépôt (quelques minutes), une page peut appeler un script pas encore remplacé : c'est sans conséquence, les visiteurs de
 la préproduction sont les nôtres.
 
-### Étape 2 — Compléter `pupitre/.env` du serveur
+### Étape 2 — `pupitre/.env` du serveur
 
-Dans le `.env` téléchargé à l'étape 0, **ajouter** ce qui manque (modèle : `A_DEPOSER/pupitre/.env.exemple`), puis le renvoyer sous
-le même nom. **Ne rien changer d'autre** : tout le reste marche (mesuré le {{DATE}} : 28 variables, base, Mailjet, IMAP, Metricool, IA,
-`CRON_CLE` renseignés).
+À ajouter pour cette version : **{{ENV_NOUVELLES}}** (modèle : `A_DEPOSER/pupitre/.env.exemple`). **Ne rien changer d'autre.**
+Deux rappels, que la page de contrôle affiche à l'étape 3 :
 
 | Variable | Valeur |
 |---|---|
-| `MAILJET_LISTE_ID` | **nouvelle** : l'identifiant numérique de la liste de contacts Mailjet qui reçoit les inscrits confirmés depuis le site (Mailjet › Contacts › la liste › son identifiant). **Vide : les inscrits restent dans Pupitre** (écran « Inscriptions à la lettre »), rien ne part vers Mailjet ; le rattrapage se fait d'un bouton une fois la liste réglée. En préproduction, on peut la laisser vide, ou viser une liste d'essai |
-| `ESSAIS_RESEAU_LOCAL` | **ne pas la renseigner** (réservée au poste de développement : elle autorise la veille à joindre 127.0.0.1) |
+| `MAILJET_LISTE_ID` | l'identifiant numérique de la liste de contacts Mailjet qui reçoit les inscrits du site (Mailjet › Contacts › la liste › son identifiant). **Vide : les inscrits restent dans Pupitre** (écran « Inscriptions à la lettre »), rien ne part vers Mailjet ; le rattrapage se fait d'un bouton une fois la liste réglée. **Depuis cette version l'inscription est directe** : avec une liste réglée, chaque adresse donnée sur le site y entre aussitôt. En préproduction : la laisser vide, ou viser une liste d'essai |
+| `ESSAIS_RESEAU_LOCAL` | **ne pas la renseigner** (réservée au poste de développement) |
 
 Ne jamais envoyer ce fichier par mail ni le ranger dans ce paquet.
 
@@ -130,9 +136,9 @@ Ne jamais envoyer ce fichier par mail ni le ranger dans ce paquet.
 |---|---|
 | PHP et hébergement | 8.4.x, toutes les extensions chargées, `exec` permis (information) |
 | `.env` | tout « renseignée » ; `MAILJET_LISTE_ID` renseignée ou « vide » (information) |
-| Base de données | connexion établie, MySQL 8.4 ; **« Migrations : {{NB_MIGRATIONS_A_JOUER}} en attente ({{MIGRATIONS_A_JOUER}}) : Pupitre affichera l'écran Base »** et **« Migration du paquet : … n'est pas passée »** — À voir : c'est l'étape 5 ; « Adresse du site : vide » À voir : étape 7 |
-| Droits d'écriture | tout OK (mesuré le {{DATE}}) |
-| Fichiers déposés | « les {{NB_MANIFESTE}} fichiers sont présents et identiques » — sinon le dépôt a été interrompu : renvoyer les fichiers nommés |
+| Base de données | connexion établie, MySQL 8.4 ; **« Migrations : {{NB_MIGRATIONS_A_JOUER}} en attente ({{MIGRATIONS_A_JOUER}}) : Pupitre affichera l'écran Base »** et **« Migration du paquet : … n'est pas passée »** — À voir : c'est l'étape 5 |
+| Droits d'écriture | tout OK |
+| Fichiers déposés | d'abord « … identiques sur {{NB_MANIFESTE}}, N différent(s) » : ce sont les fichiers que FTP n'a pas pu écraser (étape 1). Cliquer « **Mettre en place ces N fichier(s)** » (section « Fichiers que le dépôt FTP n'a pas remplacés »), puis « Relancer les contrôles » : « les {{NB_MANIFESTE}} fichiers sont présents et identiques ». **Si le bouton ne paraît pas alors que des fichiers diffèrent** : le dossier `pupitre/deploy/reprise/` n'est pas arrivé en entier, le renvoyer par FTP. **Si la page dit « écriture refusée »** : supprimer par FTP les fichiers nommés, puis les renvoyer depuis `A_DEPOSER/` |
 | Fichiers de l'ancien dépôt | la liste du § 2 (étape 11), ou « aucun » |
 | Protections du web | tout OK |
 
@@ -152,23 +158,31 @@ sauvegarde à l'étape 5 (`pupitre/stockage/sauvegardes/`, hors web) : celle-ci 
 l'écran **« Base de données »** : y lire la liste ({{MIGRATIONS_A_JOUER}}), puis « **Passer les migrations** ». Attendu : « {{MIGRATIONS}}
 migrations passées, aucune en attente ». Retour sur `deploiement.php` › « Relancer les contrôles » : Base de données tout OK.
 
-Ce que fait `018-veille-sources-et-inscriptions` : les tables `veille_sources` (sources suivies par la veille) et `lettre_tentatives`
-(garde-fou du formulaire), des colonnes sur `lettre_inscrits` (jeton, langue, statut, dates, envoi vers Mailjet), quinze libellés du
-site et le nouveau texte du formulaire de la lettre. Rien n'est supprimé ni modifié dans les contenus existants.
+Ce que fait `019-recette-du-2-decembre` : deux colonnes sur `lettre_inscrits` (l'issue du mail de confirmation, sa date), six
+libellés du site (son et galerie des vidéos, lien d'une vidéo, citations de l'ouverture, trop de demandes d'inscription), le texte
+« Merci ! » du formulaire de la lettre (s'il n'avait pas été réécrit), et le réglage « durée des citations » (7 secondes). Rien n'est
+supprimé ni modifié dans les contenus existants ; les inscriptions restées « à confirmer » le restent (bouton « Inscrire » pour les valider).
 
 ### Étape 6 — Publier depuis Pupitre *(indispensable)*
 
 Site internet › **Publication** : l'écran liste des écarts (ce sont les fichiers du poste déposés à l'étape 1, qui ne reflètent pas la
 base en ligne) → « **Publier** ». Pupitre réécrit `data/*.js`, les zones statiques des pages, `css/reglages.css`, copie les médias
 manquants dans `assets/pupitre/` et donne aux pages une nouvelle version (`?v=…`). Relancer l'écran : « aucun écart ». Le site montre
-de nouveau les contenus en ligne, avec les nouveaux libellés (agenda, lettre, pied de page).
+de nouveau les contenus en ligne, avec les nouveaux libellés (vidéos, citations, lettre). **Sans cette publication**, le site garderait
+les contenus du poste, et les citations de l'ouverture tourneraient à la durée par défaut.
 
-### Étape 7 — Réglages
+### Étape 7 — Réglages et contenus de cette version
 
-Administration › **Réglages** : « **Adresse du site** » = `{{DESTINATION}}/` (avec la barre finale). Elle était **vide le {{DATE}}** ;
-la lettre d'information en a besoin (retour du formulaire vers le site, origine admise pour l'envoi). « Racine du site » : laisser `..`.
-Administration › **Base de données** : {{MIGRATIONS}} migrations, aucune en attente. Pilotage › **Inscriptions à la lettre** : l'écran
-existe, vide ; s'il dit « liste Mailjet non réglée », c'est `MAILJET_LISTE_ID` (étape 2).
+- Administration › **Réglages** : « Adresse du site » = `{{DESTINATION}}/` (avec la barre finale ; la lettre d'information en a besoin) ;
+  « Citations de l'ouverture du site : durée d'affichage » (7 secondes au départ, de 3 à 30). Enregistrer, puis publier si elle change.
+- **Citations de l'ouverture** : Presse › la fiche de chaque article voulu › cocher « Publié » et « À la une », avec une « Citation
+  principale ». Sans article « à la une », l'ouverture ne montre que la phrase saisie dans Textes du site (ou rien si elle est vide).
+- **Galerie de vidéos de « Visuel 3 »** : Site internet › Blocs visuels › Visuel 3 › « Ajouter un élément à ce bloc » (plusieurs fichiers
+  MP4 d'un coup), « Publié » sur chacune, puis **monter une vidéo en tête** dans « Ordre des éléments » : le bloc devient une galerie.
+  Titre, lien et crédit de chaque vidéo sur sa fiche. Publier.
+- Pilotage › **Inscriptions à la lettre** : les demandes d'avant cette version restées « à confirmer » s'inscrivent par le bouton
+  « Inscrire » ; s'il dit « liste Mailjet non réglée », c'est `MAILJET_LISTE_ID` (étape 2).
+- Administration › **Base de données** : {{MIGRATIONS}} migrations, aucune en attente.
 
 ### Étape 8 — La médiathèque
 
@@ -179,22 +193,23 @@ existe, vide ; s'il dit « liste Mailjet non réglée », c'est `MAILJET_LISTE_I
 ### Étape 9 — Contrôles en ligne
 
 Voir le § 4. Pour la lettre d'information, **n'essayer qu'avec une adresse de l'équipe** : si `MAILJET_LISTE_ID` vise la vraie liste,
-l'adresse confirmée y entre.
+l'adresse y entre aussitôt. **Si une inscription ne laisse aucune trace** : lire, par FTP, `pupitre/stockage/journaux/lettre.log` (chaque
+demande écartée y est notée avec sa raison, sans l'adresse) et `mails.log` (ce que Mailjet a répondu).
 
 ### Étape 10 — Les tâches de fond
 
 Le tour (publications préparées par les règles, textes de l'IA, relevé Metricool, contrôle des parutions, **veille des sources suivies**,
 courrier, aperçus expirés, alertes de la nuit) doit être appelé **toutes les cinq minutes** : `{{DESTINATION_PUPITRE}}/cron.php?cle=LA_CLE`
-(la valeur de `CRON_CLE` du `.env`). Le {{DATE}}, le dernier tour datait du 30/11 à 22h32 : **le service d'appel n'est pas en place**.
-Le régler (cron-job.org, EasyCron, UptimeRobot « heartbeat »… : GET toutes les 5 min, délai 60 s au moins), puis vérifier dans
+(la valeur de `CRON_CLE` du `.env`). La page de contrôle dit quand a eu lieu le dernier tour : s'il date, **le service d'appel n'est pas
+en place**. Le régler (cron-job.org, EasyCron, UptimeRobot « heartbeat »… : GET toutes les 5 min, délai 60 s au moins), puis vérifier dans
 Réglages › « Ce poste » que « dernier tour » se met à jour. Un appel sans clé répond 403, c'est voulu.
 
 ### Étape 11 — Effacer l'outillage
 
 Retourner sur `pupitre/deploiement.php`, relancer les contrôles une dernière fois (KO = 0), puis « **Effacer cet outillage** » :
-`deploiement.php` et le dossier `deploy/` disparaissent — **y compris le script de base du dépôt du 30/11** resté en ligne. Contrôler
-que `{{DESTINATION_PUPITRE}}/deploiement.php` répond **404**. *(Sur un autre projet, ce fichier est resté en ligne trois fois de suite ;
-ici il l'était depuis le 30/11.)*
+`deploiement.php` et le dossier `deploy/` disparaissent, **copies de `deploy/reprise/` comprises**. Contrôler que
+`{{DESTINATION_PUPITRE}}/deploiement.php` répond **404**. Si la page dit que des fichiers restent, les supprimer par FTP.
+*(Sur un autre projet, ce fichier est resté en ligne trois fois de suite.)*
 
 ---
 
@@ -202,18 +217,24 @@ ici il l'était depuis le 30/11.)*
 
 | Adresse ou geste | Attendu |
 |---|---|
-| `{{DESTINATION}}/` | l'accueil, la nuée (ou sa vidéo sur une machine sans WebGL2), la bascule FR / EN, l'agenda : le titre d'un concert ou « Find out more » **déplie la fiche sur place** |
-| `{{DESTINATION}}/?lite=1` puis `?lite=0` | mode allégé (défilement natif, apparitions instantanées, vidéo de la nuée) puis retour ; bouton « Version allégée » dans le pied de page |
-| `{{DESTINATION}}/?nuee=0` | la boucle vidéo de la nuée dans l'ouverture (`assets/media/nuee-boucle.mp4`, 3,3 Mo) |
-| `{{DESTINATION}}/diagnostic.html` | la page de diagnostic : « Palier estimé : A — plein » sur une machine récente ; bouton « Copier le rapport ». Titre « Diagnostic du navigateur », pas réécrit par la publication |
-| `{{DESTINATION}}/css/polices.css`, `/js/lib/lenis-1.1.14.min.js`, `/assets/polices/` | 200 : polices et bibliothèques servies par le site (plus de CDN) |
-| Formulaire de la lettre (pied de l'accueil), avec une adresse de l'équipe | « Merci ! Un e-mail… » sans quitter la page ; le mail de confirmation arrive ; son lien ramène sur le site avec « Inscription confirmée » ; Pupitre › Inscriptions à la lettre : la ligne passe « Confirmée », « Mailjet » coché si la liste est réglée |
-| `{{DESTINATION}}/concerts.html`, `presse.html`, `mentions-legales.html`, `confidentialite.html` | 200 ; en-tête `x-robots-tag: noindex, nofollow` ; la page de confidentialité décrit la lettre (double consentement, Mailjet), les polices et bibliothèques hébergées |
+| `{{DESTINATION}}/` | l'accueil, la nuée, la bascule FR / EN. **La page ne défile plus d'elle-même** quand on s'arrête entre deux sections ; le bouton « Scroll » mène à la section suivante, alignée en haut |
+| L'ouverture | avec des articles « à la une » : leurs citations tournent, dans leur langue, avec auteur, **journal** et année dessous ; sinon la phrase saisie, ou rien |
+| Une section vidéo, musique en marche | la musique se tait, la vidéo se fait entendre ; sur l'image, en bas à gauche : **lecture / pause** et **son / muet** de la vidéo ; le bouton de la barre du haut ne commande que la musique (l'actionner ramène la musique, la vidéo se tait) ; en quittant la section, la musique reprend |
+| Une galerie (plusieurs vidéos publiées, une vidéo en tête) | pleine largeur ; flèches à gauche et à droite ; points en bas au milieu ; titre, lien et crédit en bas à droite |
+| **Sur un téléphone, tenu debout** (à faire sur de vrais appareils, iPhone et Android) | la vidéo s'affiche entière, dans toute la largeur ; la musique se tait sur une vidéo qui a du son et reprend ensuite ; un appui sur le bouton de musique la lance du premier coup |
+| « En savoir plus » d'un album, d'un article, d'un concert | le panneau s'ouvre dans la page, sans défilement à l'intérieur |
+| `{{DESTINATION}}/presse.html` | les liens « En savoir plus » et « Lire l'article » l'un sous l'autre |
+| Formulaire de la lettre (pied de l'accueil), avec une adresse de l'équipe | « Merci ! Votre inscription est enregistrée… » sans quitter la page ; **le mail de confirmation arrive, sans lien à cliquer** ; Pupitre › Inscriptions à la lettre : la ligne est « confirmée », « mail envoyé », « dans la liste » si la liste Mailjet est réglée |
+| `{{DESTINATION}}/confidentialite.html` | décrit l'inscription directe (plus de « double consentement ») |
+| `{{DESTINATION}}/diagnostic.html`, `/css/polices.css`, `/js/lib/lenis-1.1.14.min.js` | 200 ; la page de diagnostic n'est pas réécrite par la publication |
+| Pupitre › menu | « Presse » au premier niveau, « Distinctions » sous « Albums » ; au pied du menu, « Nouveautés » : les notes de version, 1.3 en tête |
+| Pupitre › Tableau de bord › Actions à réaliser | cocher plusieurs lignes, « Valider » ou « Refuser » : les compteurs baissent sans rechargement |
+| Pupitre › Presse | un clic sur « Média » ou « Date » trie la collection ; l'entonnoir d'« État » la filtre |
+| Pupitre › Aperçus et validations | un nouvel aperçu se charge sans script manquant |
 | `{{DESTINATION_PUPITRE}}/.env`, `/stockage/.htaccess`, `/inclus/amorce.php` | **403** |
 | `{{DESTINATION_PUPITRE}}/cron.php` (sans clé) | **403** ; avec la clé : du texte, « fin du tour » en dernière ligne |
 | `{{DESTINATION_PUPITRE}}/deploiement.php` | **404** (après l'étape 11) |
-| Pupitre › Veille › carte « Sources suivies » | ajouter un flux RSS d'essai ; après un tour de `cron.php`, « relevé le … » renseigné |
-| Pupitre › Aide | le mode d'emploi décrit les sources suivies et les inscriptions à la lettre |
+| Pupitre › Aide | le mode d'emploi décrit la galerie de vidéos, les citations de l'ouverture, les actions en masse, l'inscription directe |
 
 ---
 
@@ -230,8 +251,10 @@ qu'elle ne connaît pas. Pour la ramener aussi en arrière : la sauvegarde de l'
 
 - **Deux bases qui divergent.** Le poste a sa base, le serveur la sienne (comptes, publications, contenus saisis en ligne). Tant que la
   préproduction sert d'essai, décider où l'on saisit ; `php pupitre/sql/mise-a-jour.php` sait rapatrier une base vers l'autre poste.
-- **Mailjet** : la confirmation d'inscription part par le vrai Mailjet (clés du `.env` en ligne). Avec `MAILJET_LISTE_ID`, chaque adresse
-  confirmée entre dans cette liste : en préproduction, viser une liste d'essai ou laisser vide.
+- **Mailjet** : le mail qui confirme une inscription part par le vrai Mailjet (clés du `.env` en ligne). Avec `MAILJET_LISTE_ID`, chaque
+  adresse donnée sur le site entre aussitôt dans cette liste : en préproduction, viser une liste d'essai ou laisser vide.
+- **Son sur téléphone** : rien n'émule un vrai téléphone. Le partage du son entre la musique et les vidéos (iPhone : volume non réglable
+  par le site, donc arrêt net et non fondu ; Android) est à éprouver sur les appareils où le défaut avait été vu.
 - **Metricool est en mode test** dans la base ; le contrôle des parutions n'a été éprouvé que sur un faux Metricool.
 - **Tâches de fond par adresse** : la clé passe dans l'adresse, donc dans les journaux du serveur et du service d'appel ; la changer dans
   `.env` suffit à la révoquer.

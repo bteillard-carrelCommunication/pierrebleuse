@@ -80,6 +80,12 @@ EXCLUS_PUPITRE = {
     'pupitre/sql/structure.php': 'outil de développement (réécrit sql/installation/)',
     'pupitre/sql/mise-a-jour.php': 'outil de développement (mise à jour de la base d\'un autre poste)',
 }
+# Ce que la publication de Pupitre réécrit sur le serveur : ces fichiers y appartiennent alors à PHP, et le dépôt FTP ne peut
+# plus les écraser. Une mise à jour en dépose donc une copie dans pupitre/deploy/reprise/, que la page de contrôle met en place.
+def reecrit_par_la_publication(rel):
+    return rel in SITE_PAGES or rel == 'css/reglages.css' or (rel.startswith('data/') and rel.endswith(('.js', '.json')))
+
+
 NOMS_IGNORES = {'.DS_Store', '__pycache__', '.git', '.gitkeep'}
 OUTILLAGE = {'pupitre/deploiement.php', 'pupitre/deploy/_manifeste.php', 'pupitre/deploy/installation.sql', 'pupitre/deploy/.htaccess'}
 GENERES = {'.htaccess', 'pupitre/deploy/.htaccess'}                                 # écrits par ce script pour l'environnement, sans source dans le dépôt
@@ -535,6 +541,19 @@ def main():
         nouveaux.append('.htaccess')
 
     print('5/8  outillage de déploiement (page de contrôle, manifeste)…')
+    # mise à jour : une copie de ce que la publication en ligne a pu réécrire, pour que la page de contrôle le mette en place
+    reprise = []
+    if args.mise_a_jour:
+        for rel in liste:
+            if not reecrit_par_la_publication(rel):
+                continue
+            dst = a_deposer / 'pupitre' / 'deploy' / 'reprise' / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(a_deposer / rel, dst)
+            os.chmod(dst, 0o644)
+            reprise.append(rel)
+        for d in [p for p in (a_deposer / 'pupitre' / 'deploy').rglob('*') if p.is_dir()]:
+            os.chmod(d, 0o755)
     cle = secrets.token_hex(12)
     gabarit = (MODELES / 'deploiement.php').read_text(encoding='utf-8')
     gabarit = (gabarit.replace('__PAQUET__', nom).replace('__ENV__', args.env).replace('__EMPREINTE__', hashlib.sha256(cle.encode()).hexdigest())
@@ -597,6 +616,10 @@ def main():
     for f in a_fichiers:
         rel = f.relative_to(a_deposer).as_posix()
         if rel in OUTILLAGE or rel in GENERES:
+            continue
+        if rel.startswith('pupitre/deploy/reprise/'):
+            if sha(f) != sha(a_deposer / rel[len('pupitre/deploy/reprise/'):]):
+                probleme.append(f'copie de reprise différente de son fichier : {rel}')
             continue
         if sha(f) != sha(DEPOT / rel):
             probleme.append(f'différent de sa source : {rel}')
@@ -716,6 +739,10 @@ def main():
         'NB_IDENTIQUES': str(len(identiques)), 'NB_MODIFIES_REF': str(len(modifies)), 'NB_NOUVEAUX': str(len(nouveaux)), 'NB_SUPPRIMES': str(len(supprimes)),
         'FANTOMES_LISTE': liste_fantomes(), 'DELTA_DETAIL': delta_detail(),
         'MIGRATIONS_A_JOUER': ', '.join(f'`{m}`' for m in migrations_a_jouer) if migrations_a_jouer else 'aucune', 'NB_MIGRATIONS_A_JOUER': str(len(migrations_a_jouer)),
+        # les fichiers que le Pupitre en ligne a réécrits appartiennent à PHP (www-data) : le compte FTP ne peut plus les écraser
+        'FICHIERS_PHP': (', '.join(f'`{r}`' for r in releve_resume.get('republie', []) if r in set(liste)) or '_aucun d\'après le relevé_') if releve else '_relevé non fait : inconnu_',
+        'NB_FICHIERS_PHP': str(len([r for r in releve_resume.get('republie', []) if r in set(liste)])) if releve else '?',
+        'NB_REPRISE': str(len(reprise)),
         'ENV_NOUVELLES': ', '.join(f'`{v}`' for v in env_nouvelles) if env_nouvelles else 'rien de nouveau',
         'NOTES': notes, 'ROLLBACK_NOTES': (notes + '\n' if notes else '') + (
             f'- Les copies de `A_REPOSER/` tirées du relevé HTTP ({len(reposes_releve)}) : ' + ', '.join(f'`{r}`' for r in reposes_releve) if reposes_releve else '- Aucune copie tirée du relevé HTTP : toutes viennent de la référence.'),

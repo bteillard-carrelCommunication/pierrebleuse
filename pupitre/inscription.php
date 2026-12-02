@@ -2,10 +2,11 @@
 /**
  * Inscription à la lettre d'information : le point d'entrée public du formulaire du site (inclus/lettre.php).
  *
- *     POST inscription.php            email, langue (fr|en), origine, site_web (piège : vide)
+ *     POST inscription.php            email, langue (fr|en), origine, b7q (piège : vide ; l'ancien nom, site_web, vaut encore)
  *                                     → JSON { ok, code } si le client demande du JSON (le script du site), sinon une
  *                                       page qui dit la même chose et renvoie vers le site
- *     GET  inscription.php?confirmer=<jeton>&lang=fr     le clic du mail : l'inscription est confirmée, retour au site
+ *     GET  inscription.php?confirmer=<jeton>&lang=fr     le lien d'une demande d'avant le 02/12/2026 (double confirmation,
+ *                                                        retirée depuis) : il confirme toujours, puis retour au site
  *     GET  inscription.php?desinscrire=<jeton>&lang=en   le clic de désinscription
  *
  * Rien ici ne demande de session ni de compte. Le site peut être servi d'une autre origine que Pupitre (poste de
@@ -58,10 +59,14 @@ function inscription_repondre(string $etat, string $lang, array $T, bool $json):
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // le piège à robots : un formulaire rempli par un automate a rempli ce champ ; on lui répond oui, et rien ne se passe
-    if (trim(recu('site_web')) !== '') inscription_repondre('ok', $lang, $T, $veut_json);
+    // le piège à robots : un formulaire rempli par un automate a rempli ce champ ; on lui répond oui, et rien ne se passe.
+    // Chaque demande ainsi écartée est consignée (journal « lettre », sans l'adresse) : un piège qui se déclencherait à tort se verrait.
+    if (trim(recu('b7q')) !== '' || trim(recu('site_web')) !== '') {
+        journal_fichier('lettre', 'demande écartée : le champ piège était rempli (' . (trim(recu('b7q')) !== '' ? 'b7q' : 'site_web') . ')');
+        inscription_repondre('ok', $lang, $T, $veut_json);
+    }
     if (!inscriptions_pretes()) inscription_repondre('erreur', $lang, $T, $veut_json);
-    $r = inscription_demander(recu('email'), $lang, recu('origine') ?: 'site', (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+    $r = inscription_demander(recu('email'), $lang, recu('origine') ?: 'site', inscription_ip());
     inscription_repondre($r['ok'] ? 'ok' : $r['code'], $lang, $T, $veut_json);
 }
 

@@ -5,7 +5,7 @@
  *   - « Lecture » : musique, pause de l'animation (WCAG 2.2.2) ;
  *   - un curseur par réglage, groupés : Rendu, Mouvement, Réaction au volume (avec un relevé en
  *     direct du volume, du nombre de points et de la boule, fourni par main.js) ;
- *   - « Commandes » : figure forcée, HUD, animation, aimantation des sections ;
+ *   - « Commandes » : figure forcée, HUD, animation ;
  *   - « Échanger » : copier, coller (JSON), réinitialiser.
  * Mémorisation locale, sans erreur si le stockage est indisponible. Les paramètres d'adresse
  * (?figure=, ?hud=1) s'appliquent sans être mémorisés tant qu'on ne les change pas ici.
@@ -223,8 +223,7 @@
     blocG.append(
       choixGlobal('figure', 'Figure forcée', CHOIX.figure),
       caseGlobal('hud', 'HUD de mesure', 'Cadence, points, horloge, sources, volume, figures.'),
-      caseGlobal('animation', 'Animation', 'Décocher met la nuée en pause (même effet que « Pause de l\'animation »).'),
-      caseGlobal('aimant', 'Aimantation des sections', 'Dès que 10 % d\'une section sont à l\'écran, la page défile seule jusqu\'à elle.')
+      caseGlobal('animation', 'Animation', 'Décocher met la nuée en pause (même effet que « Pause de l\'animation »).')
     );
     const majCaseAnimation = controles.animation.maj;
     controles.animation.maj = () => {

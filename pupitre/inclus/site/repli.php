@@ -163,6 +163,31 @@ function repli_biographie(array $paragraphes, string $langue): array
 }
 
 /**
+ * L'ouverture, pour qui n'a pas de script (et pour un moteur de recherche) : la phrase de l'artiste si elle existe ;
+ * sinon la première citation de presse « à la une », dans sa langue, avec sa source (auteur, média, année) ; sinon
+ * rien. Le site, lui, fait tourner la phrase et toutes ces citations (js/sections.js, rendreCitations), et remplace
+ * ce repli par son diaporama.
+ */
+function repli_citation($champ, array $articles, string $langue): array
+{
+    $l = repli_texte('blockquote', 'ouverture__citation', 'ouverture.citation', $champ, $langue);
+    if ($l) return $l;
+    foreach ($articles as $a) {
+        if (empty($a['une'])) continue;
+        $c = article_citation($a);
+        if (!$c || trim((string) ($c['texte'] ?? '')) === '') continue;
+        $source = [];
+        if (trim((string) ($a['auteur'] ?? '')) !== '') $source[] = '<span>' . site_html((string) $a['auteur']) . '</span>';
+        $media = trim((string) ($a['media'] ?? '')) !== '' ? (string) $a['media'] : site_choisir($a['titre'] ?? '', $langue);
+        if ($media !== '') $source[] = '<span class="citation__media">' . site_html($media) . '</span>';
+        if (preg_match('/^\d{4}/', (string) ($a['date'] ?? ''), $m)) $source[] = '<span>' . $m[0] . '</span>';
+        return ['<figure class="citation est-montree"><blockquote class="ouverture__citation" lang="' . site_attribut((string) (($c['langue'] ?? '') ?: $langue)) . '">' . site_html((string) $c['texte']) . '</blockquote>'
+            . ($source ? '<figcaption class="citation__source">' . implode('', $source) . '</figcaption>' : '') . '</figure>'];
+    }
+    return [];
+}
+
+/**
  * Média de repli d'un bloc à médias : le premier élément que le bloc montre (data/visuels.js),
  * sans animation. Une image, la vidéo avec son image d'attente (rien n'est chargé d'avance), ou une
  * boîte vide pour YouTube.
@@ -516,7 +541,7 @@ function repli_zones(array $exports, ?string $langue = null): array
     $z = [
         'LANGUES' => $site ? repli_langues($site, $langue) : [],
         'DESCRIPTION' => $description !== '' ? ['<meta name="description" content="' . site_attribut($description) . '">'] : [],
-        'CITATION' => repli_texte('blockquote', 'ouverture__citation', 'ouverture.citation', $t['citation'] ?? '', $langue),
+        'CITATION' => repli_citation($t['citation'] ?? '', $d['PRESSE'] ?? [], $langue),
         'BIOGRAPHIE' => repli_biographie($t['biographie'] ?? [], $langue),
         'SAISON' => repli_texte('p', 'mention', 'agenda.mention', $t['saison'] ?? '', $langue),
         'LETTRE' => repli_texte('p', 'texte', 'lettre.texte', $t['lettre'] ?? '', $langue),

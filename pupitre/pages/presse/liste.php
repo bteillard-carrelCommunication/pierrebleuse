@@ -8,6 +8,11 @@
  * changer sa place (ou on emploie ses flèches), on choisit sa largeur ; le rang se déduit de la
  * place et la grille se redessine à chaque geste. Tout s'enregistre au fur et à mesure
  * (ajax/presse.php) ; sans script, « Ajouter » et « Retirer » restent de simples formulaires.
+ *
+ * La collection (02/12/2026) se trie et se filtre par les en-têtes de son tableau, dans la page : un clic sur
+ * « Média », « Article », « Date » ou « Liens » trie ; l'entonnoir d'une colonne en filtre les valeurs ; « Chercher »
+ * cherche dans toutes les colonnes (ressources/js/pupitre.js, data-tableau). Publier ou dépublier un article ne
+ * recharge pas la page (data-vivant) : le tri et les filtres restent en place.
  */
 
 defined('PUPITRE') or exit;
@@ -41,12 +46,12 @@ if (est_post()) {
         message('ok', ($action === 'accueil_ajouter' ? 'Article ajouté à l\'accueil, en dernière place.' : 'Article retiré de l\'accueil.') . ' Le site suivra à la prochaine publication.');
         rediriger(url('presse') . '#accueil');
     }
-    rediriger(url('presse', array_filter(['q' => recu('q'), 'type' => recu('type'), 'etat' => recu('etat')], 'strlen')) . ($a ? '#a-' . $a['id'] : ''));
+    rediriger(url('presse') . ($a ? '#a-' . $a['id'] : ''));
 }
 
-$filtres = ['q' => recu('q'), 'type' => isset(TYPES_ARTICLE[recu('type')]) ? recu('type') : '', 'etat' => recu('etat')];
-$articles = articles_lister($filtres);
+// la collection entière : le tri et les filtres se font dans la page, par les en-têtes du tableau (une adresse d'avant, ?q=, préremplit « Chercher »)
 $tous = articles_lister();
+$articles = $tous;
 $accueil = accueil_articles($tous);
 $hors_accueil = array_values(array_filter($tous, fn($a) => !$a['accueil']));
 $exemples = count(array_filter($tous, fn($a) => $a['exemple']));
@@ -54,7 +59,7 @@ $titre_article = fn(array $a) => preg_replace('/\*/', '', $a['titre_en']) ?: ('(
 $colonnes = 0;
 ?>
 <div class="titre">
-  <h1>Revue de presse</h1><span class="titre__suite">data/presse.js · <?= e(pluriel(count($tous), 'article', 'articles')) ?>, <?= count(array_filter($tous, fn($a) => $a['publie'])) ?> publiés, <?= count($accueil) ?> sur l'accueil</span>
+  <h1>Revue de presse</h1><span class="titre__suite" id="presse-suite">data/presse.js · <?= e(pluriel(count($tous), 'article', 'articles')) ?>, <?= count(array_filter($tous, fn($a) => $a['publie'])) ?> publiés, <?= count($accueil) ?> sur l'accueil</span>
   <div class="titre__actions">
     <a class="bouton" href="<?= e(url('article', ['id' => 'nouveau', 'import' => '1'])) ?>">Importer depuis une adresse</a>
     <a class="bouton bouton--plein" href="<?= e(url('article', ['id' => 'nouveau'])) ?>">Nouvel article</a>
@@ -110,38 +115,36 @@ $colonnes = 0;
   </details>
 </section>
 
-<form method="get" class="filtres">
-  <input type="hidden" name="page" value="presse">
-  <?= champ('q', 'Chercher', $filtres['q'], ['type' => 'search', 'indication' => 'média, titre, auteur, citation']) ?>
-  <?= champ_choix('type', 'Type', TYPES_ARTICLE, $filtres['type'], ['vide' => 'Tous']) ?>
-  <?= champ_choix('etat', 'État', ['publies' => 'Publiés', 'depublies' => 'Dépubliés', 'accueil' => 'Sur l\'accueil', 'exemples' => 'Exemples de maquette'], $filtres['etat'], ['vide' => 'Tous']) ?>
-  <button type="submit" class="bouton">Filtrer</button>
-</form>
-
-<?php if (!$articles): ?><div class="carte vide"><p>Aucun article pour ces filtres.</p></div><?php else: ?>
-<div class="carte">
-  <h2>La collection <span class="discret">dans l'ordre de la page Presse</span></h2>
-  <div class="tableau-defile"><table class="tableau tableau--large">
-    <thead><tr><th>Média</th><th>Article</th><th>Date</th><th>Liens</th><th>État</th><th><span class="sr">Agir</span></th></tr></thead>
+<?php if (!$articles): ?><div class="carte vide"><p>Aucun article dans la collection.</p></div><?php else: ?>
+<?php /* data-vivant : publier, dépublier, monter, descendre se font sans recharger la page ; le tableau garde son tri et ses filtres */ ?>
+<div class="carte" id="collection" data-vivant="#presse-suite, #collection">
+  <div class="carte__tete"><h2>La collection <span class="discret">dans l'ordre de la page Presse</span></h2></div>
+  <div class="tableau-outils">
+    <div class="champ"><label for="chercher-articles">Chercher</label>
+      <input type="search" id="chercher-articles" data-tableau-chercher="#t-articles" value="<?= e(recu('q')) ?>" placeholder="média, titre, auteur, citation" autocomplete="off"></div>
+    <p class="aide" data-tableau-bilan="#t-articles" role="status" aria-live="polite"></p>
+  </div>
+  <p class="aide aide--haut">Cliquez sur un en-tête pour trier (croissant, décroissant, puis l'ordre de la page Presse) ; l'entonnoir d'une colonne filtre ses valeurs. Les flèches ↑ ↓, qui règlent l'ordre de la page Presse, ne paraissent que sans tri ni filtre.</p>
+  <div class="tableau-defile"><table class="tableau tableau--large" id="t-articles" data-tableau="articles">
+    <thead><tr><th data-tri="texte" data-filtre="liste">Média</th><th data-tri="texte" data-filtre="texte">Article</th><th data-filtre="liste">Type</th><th data-tri="date" data-filtre="liste">Date</th><th data-tri="nombre">Liens</th><th data-filtre="liste">État</th><th><span class="sr">Agir</span></th></tr></thead>
     <tbody>
-    <?php foreach ($articles as $i => $a): $nc = (int) bd_valeur('SELECT COUNT(*) FROM articles_concerts WHERE article_id = ?', [$a['id']]); $nd = (int) bd_valeur('SELECT COUNT(*) FROM articles_disques WHERE article_id = ?', [$a['id']]); ?>
+    <?php foreach ($articles as $i => $a): $nc = (int) bd_valeur('SELECT COUNT(*) FROM articles_concerts WHERE article_id = ?', [$a['id']]); $nd = (int) bd_valeur('SELECT COUNT(*) FROM articles_disques WHERE article_id = ?', [$a['id']]);
+        $etats = array_filter([$a['publie'] ? 'publié' : 'dépublié', $a['accueil'] ? 'accueil' : '', $a['une'] ? 'à la une' : '', $a['exemple'] ? 'exemple' : '']);
+        $annee = preg_match('/^\d{4}/', (string) $a['date_article'], $an) ? $an[0] : ''; ?>
       <tr id="a-<?= (int) $a['id'] ?>"<?= $a['publie'] ? '' : ' class="passee"' ?>>
-        <td><?= e($a['media'] ?? '—') ?></td>
-        <th scope="row"><a href="<?= e(url('article', ['id' => $a['id']])) ?>"><?= e($titre_article($a)) ?></a>
-          <?php if ($a['type'] !== ''): ?> <span class="puce"><?= e(TYPES_ARTICLE[$a['type']] ?? $a['type']) ?></span><?php endif; ?>
+        <td data-v="<?= e($a['media'] ?? '') ?>"><?= e($a['media'] ?? '—') ?></td>
+        <th scope="row" class="tableau__principal" data-v="<?= e($titre_article($a)) ?>"><a href="<?= e(url('article', ['id' => $a['id']])) ?>"><?= e($titre_article($a)) ?></a>
           <?php if (trim((string) $a['citation']) !== ''): ?><br><span class="discret"><?= e(couper((string) $a['citation'], 110)) ?></span><?php endif; ?>
           <?php if ($a['auteur'] !== ''): ?><br><span class="discret"><?= e($a['auteur']) ?></span><?php endif; ?></th>
-        <td class="date"><?= e($a['date_article']) ?: '<span class="discret">—</span>' ?></td>
-        <td class="discret"><?= $nc ? e(pluriel($nc, 'concert', 'concerts')) : '' ?><?= $nc && $nd ? ', ' : '' ?><?= $nd ? e(pluriel($nd, 'album', 'albums')) : '' ?><?= $a['lien'] !== '' ? '' : (($nc || $nd) ? '<br>' : '') . 'sans adresse' ?></td>
-        <td class="tableau__etats"><?= $a['publie'] ? '<span class="puce puce--ok">publié</span>' : '<span class="puce puce--alerte">dépublié</span>' ?>
+        <td data-f="<?= e($a['type'] !== '' ? (TYPES_ARTICLE[$a['type']] ?? $a['type']) : '') ?>"><?= $a['type'] !== '' ? '<span class="puce">' . e(TYPES_ARTICLE[$a['type']] ?? $a['type']) . '</span>' : '<span class="discret">—</span>' ?></td>
+        <td class="date" data-v="<?= e((string) $a['date_article']) ?>" data-f="<?= e($annee) ?>"><?= e($a['date_article']) ?: '<span class="discret">—</span>' ?></td>
+        <td class="discret" data-v="<?= $nc + $nd ?>"><?= $nc ? e(pluriel($nc, 'concert', 'concerts')) : '' ?><?= $nc && $nd ? ', ' : '' ?><?= $nd ? e(pluriel($nd, 'album', 'albums')) : '' ?><?= $a['lien'] !== '' ? '' : (($nc || $nd) ? '<br>' : '') . 'sans adresse' ?></td>
+        <td class="tableau__etats" data-f="<?= e(implode('|', $etats)) ?>"><?= $a['publie'] ? '<span class="puce puce--ok">publié</span>' : '<span class="puce puce--alerte">dépublié</span>' ?>
           <?= $a['accueil'] ? '<span class="puce puce--accent">accueil</span>' : '' ?><?= $a['une'] ? ' <span class="puce puce--accent">à la une</span>' : '' ?><?= $a['exemple'] ? ' <span class="puce puce--erreur">exemple</span>' : '' ?></td>
         <td class="tableau__actions">
           <form method="post" class="en-ligne"><?= champ_csrf() ?><input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
-            <?php foreach ($filtres as $k => $v): ?><input type="hidden" name="<?= e($k) ?>" value="<?= e($v) ?>"><?php endforeach; ?>
-            <?php if (!array_filter($filtres)): ?>
-            <button type="submit" name="action" value="monter" class="outil" title="Monter" aria-label="Monter cet article"<?= $i === 0 ? ' disabled' : '' ?>>↑</button>
-            <button type="submit" name="action" value="descendre" class="outil" title="Descendre" aria-label="Descendre cet article"<?= $i === count($articles) - 1 ? ' disabled' : '' ?>>↓</button>
-            <?php endif; ?>
+            <button type="submit" name="action" value="monter" class="outil outil--ordre" title="Monter dans la page Presse" aria-label="Monter cet article"<?= $i === 0 ? ' disabled' : '' ?>>↑</button>
+            <button type="submit" name="action" value="descendre" class="outil outil--ordre" title="Descendre dans la page Presse" aria-label="Descendre cet article"<?= $i === count($articles) - 1 ? ' disabled' : '' ?>>↓</button>
             <button type="submit" name="action" value="<?= $a['publie'] ? 'depublier' : 'publier' ?>" class="bouton bouton--petit"><?= $a['publie'] ? 'Dépublier' : 'Publier' ?></button>
           </form>
         </td>

@@ -147,19 +147,19 @@ def cadre():
         print('   ', e)
         verifier(e['ouvertes'] == [] and e['active'].strip() == 'Concerts' and 'Concerts' in e['fil'], 'menu : « Concerts » est au premier niveau, actif sur l\'agenda ; le fil d\'Ariane dit où l\'on est')
         ordre = c.js('Array.prototype.map.call(document.querySelectorAll(".menu__liste > li > .menu__lien .menu__libelle, .menu__liste > li > details > summary .menu__libelle"), function(x){return x.textContent.trim()})')
-        verifier(ordre == ['Tableau de bord', 'Pilotage de la communication', 'Concerts', 'Albums', 'Carrière', 'Site internet', 'Médiathèque', 'Administration'], 'menu : huit entrées, dans l\'ordre voulu, concerts et albums à part (%s)' % ' · '.join(ordre))
+        verifier(ordre == ['Tableau de bord', 'Pilotage de la communication', 'Concerts', 'Albums', 'Presse', 'Carrière', 'Site internet', 'Médiathèque', 'Administration'], 'menu : neuf entrées, dans l\'ordre voulu, concerts, albums et presse à part (%s)' % ' · '.join(ordre))
         aller(c, 'disques')
         e = json.loads(c.js('''JSON.stringify({active: (document.querySelector('.menu [aria-current="page"]') || {}).textContent, ouvertes: Array.prototype.map.call(document.querySelectorAll(".menu__section[open]"), function(d){return d.getAttribute("data-section")}), h1: document.querySelector("h1").textContent})'''))
-        verifier(e['active'].strip() == 'Albums' and e['h1'].strip() == 'Albums' and e['ouvertes'] == [], 'menu : « Albums » est un écran à part, actif sur la liste des albums')
+        verifier(e['active'].strip() == 'Albums' and e['h1'].strip() == 'Albums' and e['ouvertes'] == ['albums'], 'menu : « Albums » a sa section (albums, distinctions), ouverte et active sur la liste des albums')
         aller(c, 'presse')
         e = json.loads(c.js('''JSON.stringify({ouvertes: Array.prototype.map.call(document.querySelectorAll(".menu__section[open]"), function(d){return d.getAttribute("data-section")}),
             active: (document.querySelector('.menu [aria-current="page"]') || {}).textContent, fil: document.querySelector(".fil-ariane").innerText.replace(/\\n/g, " > "),
             burger: getComputedStyle(document.querySelector("[data-ouvrir-menu]")).display})'''))
-        verifier(e['ouvertes'] == ['site'] and e['active'].strip() == 'Presse' and 'Presse' in e['fil'] and 'Données' in e['fil'], 'menu : sur la presse, la section « Site internet » est ouverte, « Presse » est active')
+        verifier(e['ouvertes'] == [] and e['active'].strip() == 'Presse' and e['fil'].strip() == 'Presse', 'menu : « Presse » est au premier niveau (02/12/2026), active sur la revue de presse ; aucune section ouverte')
         verifier(e['burger'] == 'none', 'écran large : pas de bouton de menu, le menu est en place')
         # ouvrir une autre section : retenue à la page suivante
         c.js('document.querySelector(\'[data-section="carriere"] > summary\').click()'); c.attendre(0.3)
-        aller(c, 'presse')
+        aller(c, 'blocs')
         o = json.loads(c.js('JSON.stringify(Array.prototype.map.call(document.querySelectorAll(".menu__section[open]"), function(d){return d.getAttribute("data-section")}))'))
         verifier('carriere' in o and 'site' in o, 'une section ouverte à la main le reste d\'une page à l\'autre : %s' % o)
         c.js('document.querySelector(\'[data-section="carriere"] > summary\').click()'); c.attendre(0.3)

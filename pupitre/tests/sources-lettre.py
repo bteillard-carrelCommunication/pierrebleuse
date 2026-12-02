@@ -15,9 +15,11 @@ Ce qui est vérifié, sur tests/faux-services.py lancé ici même :
   - adresse annoncée : « pas encore en ligne » sans compter d'échec, puis la parution : signalement, source fermée,
     alerte « Source suivie » de niveau action ;
   - la tâche de fond, le tour du cron ;
-  - inscriptions : demande (jeton, mail de confirmation dans le journal des mails), confirmation, « déjà confirmée »,
-    désinscription, adresse invalide, limite par adresse IP ; le point d'entrée HTTP (JSON, piège à robots, lien de
-    confirmation qui renvoie vers le site) si l'adresse du site servi est donnée ;
+  - inscriptions (directes depuis le 02/12/2026, sans double confirmation) : demande inscrite aussitôt (jeton, mail de
+    confirmation consigné, issue du mail notée), « déjà inscrite », ancienne demande en attente confirmée par son lien,
+    désinscription puis réinscription, adresse invalide, limite par adresse IP ; le point d'entrée HTTP (JSON, piège à
+    robots sous ses deux noms et consigné, liens de désinscription et d'ancienne confirmation qui renvoient vers le
+    site) si l'adresse du site servi est donnée ;
   - l'export du site : lienNature sur les concerts qui ont un lien, l'adresse d'inscription dans data/site.js.
 """
 import json, os, subprocess, sys, time, urllib.error, urllib.request
@@ -130,24 +132,38 @@ def main():
         r = phpj("echo json_encode(inscription_demander('Essai-1@Essai.Pupitre.test', 'fr', 'essai', '10.9.9.9'));")
         verifier('demande acceptée', r['ok'], r)
         i = phpj("echo json_encode(bd_ligne(\"SELECT * FROM lettre_inscrits WHERE email = 'essai-1@essai.pupitre.test'\"));")
-        verifier('adresse en minuscules, « à confirmer », jeton, langue', i and i['statut'] == 'a_confirmer' and len(i['jeton']) == 64 and i['langue'] == 'fr' and i['source'] == 'essai', i)
-        journal = open(os.path.join(RACINE, 'pupitre', 'stockage', 'journaux', 'mails.log'), encoding='utf-8', errors='replace').read()
-        verifier('le mail de confirmation est consigné, non envoyé (adresse d\'essai), avec le lien', 'Confirmez votre inscription' in journal and ('confirmer=' + i['jeton']) in journal and 'adresse d\'essai' in journal.split('Confirmez votre inscription')[-1][:0] + journal, journal[-500:])
+        verifier('adresse en minuscules, inscrite aussitôt (« confirmée »), jeton, langue', i and i['statut'] == 'confirmee' and i['confirme_le'] and len(i['jeton']) == 64 and i['langue'] == 'fr' and i['source'] == 'essai', i)
+        verifier('l\'issue du mail est notée sur l\'inscription (adresse d\'essai : « non envoyé »)', i and i.get('mail_etat') == 'non_envoye' and i.get('mail_le'), i and (i.get('mail_etat'), i.get('mail_le')))
+        lire_mails = lambda: open(os.path.join(RACINE, 'pupitre', 'stockage', 'journaux', 'mails.log'), encoding='utf-8', errors='replace').read()
+        journal = lire_mails()
+        verifier('le mail de confirmation est consigné, non envoyé (adresse d\'essai), avec le lien de désinscription et sans lien à confirmer',
+                 'Votre inscription à la lettre' in journal and ('desinscrire=' + i['jeton']) in journal and ('confirmer=' + i['jeton']) not in journal, journal[-500:])
         r = phpj("echo json_encode(inscription_confirmer('%s'));" % i['jeton'])
-        verifier('confirmation', r == 'confirmee', r)
-        r = phpj("echo json_encode(inscription_confirmer('%s'));" % i['jeton'])
-        verifier('seconde confirmation : « déjà »', r == 'deja', r)
+        verifier('un ancien lien de confirmation sur une adresse inscrite : « déjà »', r == 'deja', r)
         r = phpj("echo json_encode(inscription_demander('essai-1@essai.pupitre.test', 'en', 'essai', '10.9.9.9'));")
-        verifier('redemande d\'une adresse confirmée : même réponse, un mot « déjà inscrit »', r['ok'] and 'already subscribed' in open(os.path.join(RACINE, 'pupitre', 'stockage', 'journaux', 'mails.log'), encoding='utf-8', errors='replace').read(), r)
+        verifier('redemande d\'une adresse inscrite : même réponse, un mot « déjà inscrit »', r['ok'] and 'already subscribed' in lire_mails(), r)
         d = phpj("echo json_encode(inscriptions_decompte());")
         verifier('décompte : une confirmée, en attente de Mailjet (liste non réglée)', d['confirmee'] == 1 and d['mailjet'] == 0, d)
         r = phpj("echo json_encode(inscription_desinscrire('%s'));" % i['jeton'])
         s = phpj("echo json_encode(bd_valeur(\"SELECT statut FROM lettre_inscrits WHERE email = 'essai-1@essai.pupitre.test'\"));")
         verifier('désinscription', r is True and s == 'desinscrite', (r, s))
+        r = phpj("echo json_encode(inscription_demander('essai-1@essai.pupitre.test', 'fr', 'essai', '10.9.9.9'));")
+        l = phpj("echo json_encode(bd_ligne(\"SELECT statut, jeton, desinscrit_le FROM lettre_inscrits WHERE email = 'essai-1@essai.pupitre.test'\"));")
+        verifier('réinscription d\'une adresse désinscrite : inscrite de nouveau, même jeton', r['ok'] and l['statut'] == 'confirmee' and l['jeton'] == i['jeton'] and l['desinscrit_le'] is None, (r, l))
+        # une demande d'avant le 02/12 restée en attente : son lien confirme toujours
+        ancien = 'a' * 64
+        php("bd_inserer('lettre_inscrits', ['email' => 'essai-ancien@essai.pupitre.test', 'langue' => 'fr', 'statut' => 'a_confirmer', 'jeton' => '%s', 'source' => 'essai', 'demande_le' => date('Y-m-d H:i:s')]);" % ancien)
+        r = phpj("echo json_encode(inscription_confirmer('%s'));" % ancien)
+        verifier('ancienne demande en attente : son lien la confirme', r == 'confirmee', r)
         r = phpj("echo json_encode(inscription_confirmer('0000000000000000000000000000000000000000000000000000000000000000'));")
         verifier('jeton inconnu', r == 'inconnu', r)
-        codes = [phpj("echo json_encode(inscription_demander('essai-%d@essai.pupitre.test', 'fr', 'essai', '10.9.9.8')['code']);" % k) for k in range(2, 10)]
-        verifier('limite : la septième demande d\'une même adresse IP dans l\'heure est refusée', codes[:6] == ['ok'] * 6 and codes[6] == 'trop', codes)
+        codes = [phpj("echo json_encode(inscription_demander('essai-%d@essai.pupitre.test', 'fr', 'essai', '10.9.9.8')['code']);" % k) for k in range(2, 14)]
+        verifier('limite : la onzième demande d\'une même adresse IP dans l\'heure est refusée', codes[:10] == ['ok'] * 10 and codes[10] == 'trop', codes)
+        lettre_log = os.path.join(RACINE, 'pupitre', 'stockage', 'journaux', 'lettre.log')
+        verifier('… et le refus est consigné dans le journal « lettre », sans l\'adresse', os.path.isfile(lettre_log) and 'demande refusée' in open(lettre_log, encoding='utf-8', errors='replace').read() and 'essai-1' not in open(lettre_log, encoding='utf-8', errors='replace').read())
+        ips = phpj("$t = function (array $s) { $_SERVER = $s + $_SERVER; return inscription_ip(); };"
+                   "echo json_encode([$t(['REMOTE_ADDR' => '203.0.113.7', 'HTTP_X_FORWARDED_FOR' => '198.51.100.1']), $t(['REMOTE_ADDR' => '172.18.0.3', 'HTTP_X_REAL_IP' => '', 'HTTP_X_FORWARDED_FOR' => '10.0.0.1, 198.51.100.9']), $t(['REMOTE_ADDR' => '172.18.0.3', 'HTTP_X_REAL_IP' => '198.51.100.4', 'HTTP_X_FORWARDED_FOR' => '1.2.3.4'])]);")
+        verifier('adresse du visiteur : la vraie quand elle est publique ; derrière un serveur frontal, celle qu\'il transmet', ips == ['203.0.113.7', '198.51.100.9', '198.51.100.4'], ips)
 
         if SITE:
             print('\n== point d\'entrée HTTP (' + SITE + ')')
@@ -157,23 +173,32 @@ def main():
                     with urllib.request.urlopen(req, timeout=15) as rep: return rep.status, rep.read().decode('utf-8', 'replace'), dict(rep.headers)
                 except urllib.error.HTTPError as e: return e.code, e.read().decode('utf-8', 'replace'), dict(e.headers)
             import urllib.parse
-            code, corps, _ = poster({'email': 'essai-http@essai.pupitre.test', 'langue': 'en', 'origine': 'site', 'site_web': ''})
+            code, corps, _ = poster({'email': 'essai-http@essai.pupitre.test', 'langue': 'en', 'origine': 'site', 'b7q': ''})
             verifier('POST JSON : ok', code == 200 and json.loads(corps).get('ok') is True, (code, corps[:200]))
-            code, corps, _ = poster({'email': 'robot@essai.pupitre.test', 'langue': 'en', 'site_web': 'x'})
-            n_robot = phpj("echo json_encode(bd_valeur(\"SELECT COUNT(*) FROM lettre_inscrits WHERE email = 'robot@essai.pupitre.test'\"));")
-            verifier('piège à robots : « ok » et rien d\'écrit', code == 200 and json.loads(corps).get('ok') is True and n_robot == 0, (code, corps[:100], n_robot))
-            jeton = phpj("echo json_encode(bd_valeur(\"SELECT jeton FROM lettre_inscrits WHERE email = 'essai-http@essai.pupitre.test'\"));")
+            l = phpj("echo json_encode(bd_ligne(\"SELECT statut, jeton, langue FROM lettre_inscrits WHERE email = 'essai-http@essai.pupitre.test'\"));")
+            verifier('… l\'adresse est inscrite aussitôt, en anglais', l and l['statut'] == 'confirmee' and l['langue'] == 'en', l)
+            verifier('… et son mail de confirmation est consigné, en anglais', 'Your subscription to' in lire_mails(), lire_mails()[-300:])
+            for nom in ('b7q', 'site_web'):
+                code, corps, _ = poster({'email': 'robot-%s@essai.pupitre.test' % nom.replace('_', ''), 'langue': 'en', nom: 'x'})
+                n_robot = phpj("echo json_encode(bd_valeur(\"SELECT COUNT(*) FROM lettre_inscrits WHERE email LIKE 'robot-%@essai.pupitre.test'\"));")
+                verifier('piège à robots (champ %s) : « ok » et rien d\'écrit' % nom, code == 200 and json.loads(corps).get('ok') is True and n_robot == 0, (code, corps[:100], n_robot))
+            trace = open(lettre_log, encoding='utf-8', errors='replace').read() if os.path.isfile(lettre_log) else ''
+            verifier('… chaque demande écartée par le piège est consignée (journal « lettre »), sans l\'adresse', '(b7q)' in trace and '(site_web)' in trace and 'robot-' not in trace, trace[-300:])
+            jeton = l['jeton']
             class SansRedirection(urllib.request.HTTPRedirectHandler):
                 def redirect_request(self, *a, **k): return None
             ouvreur = urllib.request.build_opener(SansRedirection)
-            try:
-                rep = ouvreur.open(SITE + 'pupitre/inscription.php?confirmer=' + jeton + '&lang=en', timeout=15)
-                code, ou = rep.status, rep.headers.get('Location', '')
-            except urllib.error.HTTPError as e:
-                code, ou = e.code, e.headers.get('Location', '')
-            verifier('le lien de confirmation renvoie vers le site (?lettre=confirmee)', code in (301, 302, 303) and 'lettre=confirmee' in ou, (code, ou))
+            def suivre(q):
+                try:
+                    rep = ouvreur.open(SITE + 'pupitre/inscription.php?' + q, timeout=15)
+                    return rep.status, rep.headers.get('Location', '')
+                except urllib.error.HTTPError as e:
+                    return e.code, e.headers.get('Location', '')
+            code, ou = suivre('confirmer=' + jeton + '&lang=en')
+            verifier('un ancien lien de confirmation renvoie vers le site (?lettre=deja_confirmee)', code in (301, 302, 303) and 'lettre=deja_confirmee' in ou, (code, ou))
+            code, ou = suivre('desinscrire=' + jeton + '&lang=en')
             s = phpj("echo json_encode(bd_valeur(\"SELECT statut FROM lettre_inscrits WHERE email = 'essai-http@essai.pupitre.test'\"));")
-            verifier('… et l\'inscription est confirmée', s == 'confirmee', s)
+            verifier('le lien de désinscription renvoie vers le site (?lettre=desinscrite), l\'adresse est désinscrite', code in (301, 302, 303) and 'lettre=desinscrite' in ou and s == 'desinscrite', (code, ou, s))
 
         print('\n== export du site')
         ex = phpj("$a = export_agenda(); $avec = array_values(array_filter($a['evenements'], fn($e) => $e['lien'] !== '')); echo json_encode(['n' => count($avec), 'natures' => array_values(array_unique(array_map(fn($e) => $e['lienNature'] ?? '', $avec))), 'sans' => count(array_filter($a['evenements'], fn($e) => $e['lien'] === '' && isset($e['lienNature'])))]);")

@@ -2,16 +2,18 @@
 /**
  * Navigation de Pupitre : le menu latéral, le fil d'Ariane de la barre du haut, la recherche.
  *
- * Huit entrées de premier niveau, dans cet ordre :
+ * Neuf entrées de premier niveau, dans cet ordre :
  *   Tableau de bord                l'accueil : ce qui arrive, ce qui attend, ce qui cloche ;
  *   Pilotage de la communication   le calendrier éditorial, les réseaux, la lettre, les règles de préparation ;
  *   Concerts                       les concerts, leurs dates et leurs statuts, l'import de l'extrait de l'agence ;
- *   Albums                         les albums : fiche, liens d'écoute et de commande, distinctions, critiques, sortie ;
+ *   Albums                         les albums (fiche, liens d'écoute et de commande, critiques, sortie) et leurs distinctions ;
+ *   Presse                         la revue de presse : articles, citations, composition de l'accueil (02/12/2026 : au premier niveau) ;
  *   Carrière                       le parcours, les orchestres dirigés, la carte du monde, le carnet d'adresses ;
  *   Site internet                  les textes et les blocs de la page, les données qu'elle affiche, leurs traductions, la mise en ligne ;
  *   Médiathèque                    les fichiers, communs au site et à la communication ;
  *   Administration                 comptes, réglages, base, journal.
- * Le mode d'emploi (page « aide ») s'ouvre depuis le pied du menu et le menu du compte.
+ * Le mode d'emploi (page « aide ») et les notes de version (page « versions ») s'ouvrent depuis le pied du menu
+ * et le menu du compte.
  *
  * Une section est une liste d'entrées. Une entrée : [libellé, page, paramètres, droit, pages qui
  * l'allument, pictogramme]. Une ligne ['@' => 'Données'] pose un intertitre dans la section. Les
@@ -37,7 +39,11 @@ const NAVIGATION = [
         ['Images des concerts', 'depots', [], 'communication', ['depots', 'depot'], 'depot'],
     ]],
     'concerts' => ['libelle' => 'Concerts', 'icone' => 'concerts', 'entree' => ['Concerts', 'agenda', [], 'agenda', ['agenda', 'concert', 'imports', 'import'], 'concerts']],
-    'albums' => ['libelle' => 'Albums', 'icone' => 'disques', 'entree' => ['Albums', 'disques', [], 'contenus', ['disques', 'disque', 'concert:disque'], 'disques']],
+    'albums' => ['libelle' => 'Albums', 'icone' => 'disques', 'entrees' => [
+        ['Albums', 'disques', [], 'contenus', ['disques', 'disque', 'concert:disque'], 'disques'],
+        ['Distinctions', 'distinctions', [], 'contenus', ['distinctions'], 'distinctions'],
+    ]],
+    'presse' => ['libelle' => 'Presse', 'icone' => 'presse', 'entree' => ['Presse', 'presse', [], 'contenus', ['presse', 'article'], 'presse']],
     'carriere' => ['libelle' => 'Carrière', 'icone' => 'carriere', 'entrees' => [
         ['Parcours', 'parcours', [], 'contenus', ['parcours'], 'parcours'],
         ['Orchestres du monde', 'orchestres', [], 'contenus', ['orchestres'], 'orchestres'],
@@ -48,8 +54,6 @@ const NAVIGATION = [
         ['Textes du site', 'blocs', [], 'contenus', ['blocs', 'bloc', 'textes'], 'textes'],
         ['Blocs visuels', 'visuels', [], 'contenus', ['visuels'], 'visuels'],
         ['@' => 'Données'],
-        ['Presse', 'presse', [], 'contenus', ['presse', 'article'], 'presse'],
-        ['Distinctions', 'distinctions', [], 'contenus', ['distinctions'], 'distinctions'],
         ['Playlist', 'musiques', [], 'contenus', ['musiques'], 'playlist'],
         ['Téléchargements', 'contenu', ['type' => 'telechargements'], 'contenus', ['contenu:telechargements'], 'telechargements'],
         ['Contacts et réseaux', 'contenu', ['type' => 'contacts'], 'contenus', ['contenu:contacts'], 'contacts'],

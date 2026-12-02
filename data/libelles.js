@@ -499,16 +499,16 @@ window.LIBELLES = {
     "fr": "Le site est en musique : un clic pour l'entendre"
   },
   "lettre.piege": {
-    "en": "Leave this field empty",
-    "fr": "Ne pas remplir ce champ"
+    "en": "Leave empty",
+    "fr": "Ne pas remplir"
   },
   "lettre.envoi": {
     "en": "Sending…",
     "fr": "Envoi en cours…"
   },
   "lettre.merci": {
-    "en": "Thank you! An email is on its way: click its link to confirm your subscription.",
-    "fr": "Merci ! Un e-mail vient de vous être envoyé : cliquez sur son lien pour confirmer votre inscription."
+    "en": "Thank you! Your subscription is recorded. A confirmation email is on its way.",
+    "fr": "Merci ! Votre inscription est enregistrée. Un e-mail de confirmation vient de vous être envoyé."
   },
   "lettre.invalide": {
     "en": "Please check the email address.",
@@ -541,5 +541,29 @@ window.LIBELLES = {
   "pied.complete": {
     "en": "Full version",
     "fr": "Version complète"
+  },
+  "video.son": {
+    "en": "Turn the video sound on",
+    "fr": "Activer le son de la vidéo"
+  },
+  "video.muet": {
+    "en": "Mute the video",
+    "fr": "Couper le son de la vidéo"
+  },
+  "video.galerie": {
+    "en": "Choose a video",
+    "fr": "Choisir une vidéo"
+  },
+  "video.lien": {
+    "en": "Find out more",
+    "fr": "En savoir plus"
+  },
+  "ouverture.citations": {
+    "en": "Quotes",
+    "fr": "Citations"
+  },
+  "lettre.trop": {
+    "en": "Too many requests from this connection. Please try again in an hour.",
+    "fr": "Trop de demandes depuis cette connexion. Réessayez dans une heure."
   }
 };

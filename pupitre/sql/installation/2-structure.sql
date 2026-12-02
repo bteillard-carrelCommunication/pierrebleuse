@@ -1,5 +1,5 @@
--- Pupitre : structure complète de la base, écrite par sql/structure.php le 29/11/2026.
--- 61 tables, après les migrations 001-langues-traductions à 017-modeles-de-publication-et-de-lettre.
+-- Pupitre : structure complète de la base, écrite par sql/structure.php le 02/12/2026.
+-- 63 tables, après les migrations 001-langues-traductions à 019-recette-du-2-decembre.
 -- Structure seule : aucune donnée n'est exportée. Fichier de référence : une installation se fait en
 -- restaurant une sauvegarde complète (php pupitre/sql/restaurer.php), qui porte aussi les langues,
 -- les blocs et les libellés posés par les migrations.
@@ -523,9 +523,29 @@ CREATE TABLE IF NOT EXISTS `lettre_inscrits` (
   `email` varchar(190) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `langue` char(2) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'fr',
   `statut` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'a_confirmer',
+  `jeton` char(64) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'lien de confirmation et de désinscription',
+  `source` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'site' COMMENT 'site, pupitre, reprise',
+  `demande_le` datetime DEFAULT NULL COMMENT 'dernière demande d''inscription (le lien vaut 30 jours)',
+  `confirme_le` datetime DEFAULT NULL,
+  `desinscrit_le` datetime DEFAULT NULL,
+  `mailjet_id` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'identifiant du contact dans la liste Mailjet',
+  `mailjet_le` datetime DEFAULT NULL COMMENT 'quand l''adresse a été ajoutée à la liste Mailjet',
+  `erreur` varchar(300) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'dernier refus de Mailjet, à réessayer',
+  `mail_etat` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'mail de confirmation : envoye, echec, non_envoye',
+  `mail_le` datetime DEFAULT NULL COMMENT 'quand le mail de confirmation est parti (ou a échoué)',
   `cree_le` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `email` (`email`)
+  UNIQUE KEY `email` (`email`),
+  KEY `jeton` (`jeton`),
+  KEY `statut` (`statut`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `lettre_tentatives` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `empreinte` char(40) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'empreinte salée de l''adresse IP : jamais l''adresse',
+  `cree_le` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `empreinte` (`empreinte`,`cree_le`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `libelles` (
@@ -934,6 +954,33 @@ CREATE TABLE IF NOT EXISTS `veille` (
   PRIMARY KEY (`id`),
   KEY `empreinte` (`empreinte`),
   KEY `statut` (`statut`,`paru_le`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `veille_sources` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `type` enum('flux','page','adresse') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'flux' COMMENT 'un flux RSS ou Atom, une page à surveiller, une adresse annoncée',
+  `adresse` varchar(1000) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `libelle` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `mots_cles` text COLLATE utf8mb4_unicode_ci COMMENT 'un par ligne ; vide : le nom de l''artiste pour une page, tout pour un flux',
+  `frequence` int unsigned NOT NULL DEFAULT '180' COMMENT 'minutes entre deux relevés',
+  `actif` tinyint(1) NOT NULL DEFAULT '1',
+  `echeance` date DEFAULT NULL COMMENT 'adresse annoncée : date de parution attendue',
+  `prevenir` int unsigned DEFAULT NULL COMMENT 'compte à prévenir par mail quand une adresse annoncée paraît',
+  `dernier_releve` datetime DEFAULT NULL,
+  `prochain_releve` datetime DEFAULT NULL,
+  `dernier_etat` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `echecs` int unsigned NOT NULL DEFAULT '0' COMMENT 'échecs de suite : l''intervalle double jusqu''à 24 h',
+  `etag` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `modifie` varchar(80) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'Last-Modified du dernier relevé',
+  `empreinte` char(40) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '' COMMENT 'empreinte des liens de la page au dernier relevé',
+  `liens_vus` mediumtext COLLATE utf8mb4_unicode_ci COMMENT 'page à surveiller : les adresses déjà vues (JSON)',
+  `parue_le` datetime DEFAULT NULL COMMENT 'adresse annoncée : quand elle a paru',
+  `vue_le` datetime DEFAULT NULL COMMENT 'parution vue par l''équipe : l''alerte se tait',
+  `signalements` int unsigned NOT NULL DEFAULT '0',
+  `cree_par` int unsigned DEFAULT NULL,
+  `cree_le` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `actif` (`actif`,`prochain_releve`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `visuels` (

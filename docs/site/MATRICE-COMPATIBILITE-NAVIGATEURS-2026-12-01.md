@@ -4,6 +4,11 @@
 sujet 5 compris). Cette matrice remplace le § 6.2 du rapport `RAPPORT-EVOLUTIONS-ET-ROBUSTESSE-2026-11-30.md`, écrit avant les
 correctifs.
 
+**Depuis le 02/12/2026** (version 1.3, non reprise dans les tableaux ci-dessous) : l'aimantation des sections est retirée (la
+ligne « aimantation » des paliers ne vaut plus) ; les blocs vidéo ont leurs commandes (lecture / pause, son / muet), une galerie
+(flèches, points) et, sur écran en hauteur, s'affichent en entier (`aspect-ratio: auto 16 / 9` réserve la place ; sans lui,
+Safari < 15, la vidéo prend ses proportions une fois ses métadonnées lues) ; l'ouverture fait tourner des citations (grille CSS, transitions d'opacité : rien de nouveau pour les navigateurs).
+
 Convention : **[C]** lu dans le code (motif trouvé, garde vérifiée) · **[D]** seuil d'après les tables de compatibilité
 (MDN, caniuse ; quatre points vérifiés en ligne le 01/12, § 7) · **[M]** mesuré sur une vraie machine · **[H]** hypothèse.
 À ce jour, **rien n'est encore [M] sur Safari 13–14, iOS ou Android** : c'est l'objet du § 6.

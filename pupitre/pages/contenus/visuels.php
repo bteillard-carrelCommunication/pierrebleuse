@@ -7,6 +7,11 @@
  * animée par un module du registre (inclus/animations.php), vidéo. Le premier élément publié décide
  * de ce que le site montre : une image, ou la suite des vidéos publiées. Les autres restent en
  * réserve, réutilisables, et se déplacent d'un bloc à l'autre.
+ *
+ * Galerie de vidéos (02/12/2026) : un bloc dont le premier élément publié est une vidéo montre toutes ses
+ * vidéos publiées, que le visiteur parcourt par des flèches et des points. On dépose plusieurs fichiers à la
+ * fois ; l'ordre se règle dans la liste du bloc, en faisant glisser les lignes (enregistré aussitôt,
+ * ajax/visuels.php) ; chaque vidéo a son titre, son lien et son crédit, montrés dans son cartel.
  */
 
 defined('PUPITRE') or exit;
@@ -24,6 +29,22 @@ if (est_post()) {
 
     // --- ajouter un élément à un bloc : un média de la médiathèque, un fichier déposé, ou une adresse
     if ($action === 'ajouter' && isset(BLOCS_A_MEDIAS[$bloc])) {
+        // plusieurs fichiers à la fois (une galerie de vidéos se remplit d'un geste) : un élément par fichier, à la suite
+        $fichiers = [];
+        foreach ((array) ($_FILES['fichiers']['name'] ?? []) as $k => $nom) {
+            if ((string) $nom === '' || (int) ($_FILES['fichiers']['error'][$k] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) continue;
+            $fichiers[] = ['name' => $nom, 'type' => $_FILES['fichiers']['type'][$k] ?? '', 'tmp_name' => $_FILES['fichiers']['tmp_name'][$k] ?? '', 'error' => $_FILES['fichiers']['error'][$k] ?? UPLOAD_ERR_NO_FILE, 'size' => $_FILES['fichiers']['size'][$k] ?? 0];
+        }
+        if ($fichiers) {
+            $crees = [];
+            foreach ($fichiers as $f) {
+                $media = media_deposer($f, ['credit' => recu('credit')], BLOCS_A_MEDIAS[$bloc] === 'fond' ? ['image'] : ['image', 'video']);
+                if (is_string($media)) { message('erreur', '« ' . $f['name'] . ' » : ' . $media); continue; }
+                $crees[] = element_creer($bloc, (int) $media);
+            }
+            if ($crees) message('ok', ucfirst(pluriel(count($crees), 'élément ajouté', 'éléments ajoutés')) . ' à la fin du bloc « ' . $nom_bloc($bloc) . ' ». Réglez ' . (count($crees) > 1 ? 'leur ordre dans la liste du bloc, puis chacun ci-dessous.' : 'le ci-dessous.'));
+            rediriger(url('visuels') . '#' . ($crees ? 'e-' . $crees[0] : $bloc));
+        }
         $media = null;
         if (!empty($_FILES['fichier']['name'])) {
             $media = media_deposer($_FILES['fichier'], ['credit' => recu('credit')], ['image', 'video']);
@@ -109,8 +130,9 @@ if (est_post()) {
         $p = $e['p'];
         foreach (['position' => ['position_x', 'position_y'], 'mobile' => ['mobile_x', 'mobile_y']] as $cle => [$cx, $cy]) {
             $x = $pourcent($cx); $y = $pourcent($cy);
-            if (($x === null) !== ($y === null)) $erreurs[] = 'Le point de cadrage demande ses deux valeurs, de 0 à 100.';
-            if ($x !== null && $y !== null) $p[$cle] = [$x, $y]; else unset($p[$cle]);
+            if (($t($cx) !== '' && $x === null) || ($t($cy) !== '' && $y === null)) $erreurs[] = 'Le cadrage se donne en pourcentage, de 0 à 100.';
+            // une seule valeur suffit (02/12/2026) : l'autre axe reste au centre. Avant, une valeur seule était refusée, et rien ne changeait.
+            if ($x !== null || $y !== null) $p[$cle] = [$x ?? 50, $y ?? 50]; else unset($p[$cle]);
         }
         unset($p['animation']);
         if ($nature === 'animation') {
@@ -120,10 +142,13 @@ if (est_post()) {
             else $p['animation'] = $animation;
         }
         if ($nature === 'video') {
+            // le lien du cartel de la vidéo, sur le site : une adresse complète, ou rien
+            unset($p['lien'], $p['mobile']);                   // sur téléphone, une vidéo s'affiche en entier : pas de cadrage propre
+            if ($t('lien') !== '') { if (adresse_valide($t('lien'))) $p['lien'] = mb_substr($t('lien'), 0, 500); else $erreurs[] = 'Le lien de la vidéo doit être une adresse complète (https://…).'; }
             $p['son'] = !empty($r['son']);
             if ($media_id !== (int) $e['media_id'] || !$p['son']) unset($p['piste']);     // autre vidéo, ou plus de son : l'analyse ne vaut plus
         } else {
-            unset($p['son'], $p['piste']);
+            unset($p['son'], $p['piste'], $p['lien']);
         }
         $d = [
             'media_id' => $media_id,
@@ -165,12 +190,35 @@ $tache_element = $tache_ia && $tache_ia['type'] === 'visuel_completer' ? (int) (
     <h2><?= e($nom_bloc($bloc)) ?></h2>
     <span class="titre__suite">
       <?php if (bloc_visible($bloc)): ?><span class="puce puce--ok">bloc affiché</span><?php else: ?><span class="puce puce--alerte">bloc masqué</span><?php endif; ?>
-      montre <?= e(bloc_visuel_resume($bloc)) ?>
+      <span id="resume-<?= e($bloc) ?>">montre <?= e(bloc_visuel_resume($bloc)) ?></span>
     </span>
     <div class="titre__actions"><a class="bouton bouton--petit" href="<?= e(url('bloc', ['cle' => $bloc])) ?>">Visibilité et textes du bloc</a></div>
   </div>
   <?php if ($role === 'fond'): ?><p class="aide aide--haut">Photographie de fond du bloc : une image fixe, derrière le texte.</p><?php endif; ?>
   <?php if (!$elements): ?><p class="rien">Aucun élément. <?= $role === 'plein' ? 'Un bloc visuel sans élément ne s\'affiche pas sur le site.' : '' ?></p><?php endif; ?>
+  <?php if (count($elements) > 1): ?>
+  <div class="carte">
+    <div class="carte__tete"><h3>Ordre des éléments</h3><span class="carte__suite discret" data-ordre-etat="ordre-<?= e($bloc) ?>" role="status" aria-live="polite"></span></div>
+    <p class="aide aide--haut">Faites glisser une ligne par sa poignée, ou employez ses flèches : l'ordre s'enregistre aussitôt. Le premier élément publié décide de ce que le bloc montre ; si c'est une vidéo, toutes les vidéos publiées forment une galerie, dans cet ordre.</p>
+    <ol class="elements-liste" id="ordre-<?= e($bloc) ?>" data-glisser="elements-<?= e($bloc) ?>" data-ordre="/ajax/visuels.php" data-ordre-cle="<?= e($bloc) ?>" data-ordre-cartes="e-" data-ordre-resume="resume-<?= e($bloc) ?>">
+      <?php foreach ($elements as $i => $el): $m = $el['media']; $affiche = medias_par_id()[(int) $el['affiche_id']] ?? null; [$classe_etat, $libelle_etat] = element_etat($el, array_map('intval', $affiches)); ?>
+      <li class="elements-liste__ligne" data-glisser-element data-id="<?= (int) $el['id'] ?>">
+        <span class="poignee" data-poignee title="Faire glisser cet élément"><?= icone('poignee') ?></span>
+        <span class="elements-liste__rang" data-rang><?= $i + 1 ?></span>
+        <span class="elements-liste__vignette"><?php if ($m && $m['type'] === 'image'): ?><img src="<?= e(media_adresse((int) $m['id'])) ?>" alt="" loading="lazy"><?php elseif ($affiche): ?><img src="<?= e(media_adresse((int) $affiche['id'])) ?>" alt="" loading="lazy"><?php else: ?><?= icone('visuels') ?><?php endif; ?></span>
+        <span class="elements-liste__nom"><strong><?= e(trim((string) $el['titre_en']) !== '' ? $el['titre_en'] : ($m ? couper(media_nom($m), 60) : 'élément')) ?></strong>
+          <span class="discret"><?= e(NATURES_ELEMENT[$el['nature']] ?? $el['nature']) ?><?= trim((string) $el['credit']) !== '' ? ' · ' . e($el['credit']) : '' ?></span></span>
+        <span class="puce <?= e($classe_etat) ?>" data-element-etat="<?= (int) $el['id'] ?>"><?= e(couper($libelle_etat, 28)) ?></span>
+        <span class="elements-liste__outils">
+          <button type="button" class="outil" data-glisser-avant title="Monter" aria-label="Monter l'élément <?= $i + 1 ?>"><?= icone('monter') ?></button>
+          <button type="button" class="outil" data-glisser-apres title="Descendre" aria-label="Descendre l'élément <?= $i + 1 ?>"><?= icone('descendre') ?></button>
+          <a class="bouton bouton--petit" href="#e-<?= (int) $el['id'] ?>">Régler</a>
+        </span>
+      </li>
+      <?php endforeach; ?>
+    </ol>
+  </div>
+  <?php endif; ?>
 
   <?php foreach ($elements as $i => $el): $m = $el['media']; $p = 'e[' . $el['id'] . ']'; $pp = $el['p'];
       $saisi = ($fautif === (int) $el['id'] && is_array($_POST['e'][$el['id']] ?? null)) ? $_POST['e'][$el['id']] : null;
@@ -182,15 +230,15 @@ $tache_element = $tache_ia && $tache_ia['type'] === 'visuel_completer' ? (int) (
   <form method="post" class="carte element<?= $el['publie'] ? '' : ' element--reserve' ?>" id="e-<?= (int) $el['id'] ?>">
     <?= champ_csrf() ?><input type="hidden" name="id" value="<?= (int) $el['id'] ?>">
     <div class="element__tete">
-      <h3>Élément <?= $i + 1 ?> · <?= e(NATURES_ELEMENT[$el['nature']] ?? $el['nature']) ?></h3>
-      <?php if ($montre): ?><span class="puce puce--ok">sur le site</span>
-      <?php elseif (!$el['publie']): ?><span class="puce">non publié</span>
-      <?php elseif (!media_publiable($m)): ?><span class="puce puce--alerte">média indisponible ou droits à confirmer</span>
-      <?php else: ?><span class="puce">en réserve : le premier élément publié décide</span><?php endif; ?>
+      <?php [$classe_etat, $libelle_etat] = element_etat($el, array_map('intval', $affiches)); ?>
+      <h3>Élément <span data-rang><?= $i + 1 ?></span> · <?= e(NATURES_ELEMENT[$el['nature']] ?? $el['nature']) ?></h3>
+      <span class="puce <?= e($classe_etat) ?>" data-element-etat="<?= (int) $el['id'] ?>"><?= e($libelle_etat) ?></span>
+      <?php if (count($elements) < 2): ?>
       <span class="ligne__outils">
         <button type="submit" name="action" value="monter" class="outil" aria-label="Monter cet élément" title="Monter"<?= $i === 0 ? ' disabled' : '' ?>>↑</button>
         <button type="submit" name="action" value="descendre" class="outil" aria-label="Descendre cet élément" title="Descendre"<?= $i === count($elements) - 1 ? ' disabled' : '' ?>>↓</button>
       </span>
+      <?php endif; ?>
     </div>
     <?php if ($tache_element === (int) $el['id']): ?><?= suivi_tache($tache_ia) ?><?php endif; ?>
     <?php if ($prop = visuel_proposition((int) $el['id'])): ?>
@@ -248,7 +296,8 @@ $tache_element = $tache_ia && $tache_ia['type'] === 'visuel_completer' ? (int) (
           <?php else: ?>
             <p class="aide">Vidéo YouTube : rien n'est chargé sur le site avant l'accord du visiteur ; la musique se tait quand il la lance.</p>
           <?php endif; ?>
-          <?= champ_tr('titre', 'Titre (facultatif)', $v('titre_en', $el['titre_en']), ['prefixe' => $p] + $langues_o('titre')) ?>
+          <?= champ_tr('titre', 'Titre (facultatif)', $v('titre_en', $el['titre_en']), ['prefixe' => $p, 'aide' => 'Montré dans le cartel de la vidéo, en bas à droite, avec son lien et son crédit.'] + $langues_o('titre')) ?>
+          <?= champ('lien', 'Lien (facultatif)', $v('lien', $pp['lien'] ?? ''), ['prefixe' => $p, 'type' => 'url', 'max' => 500, 'indication' => 'https://…', 'aide' => 'Une adresse complète : le cartel de la vidéo y mène (« En savoir plus »).']) ?>
           <?= champ_tr('description', 'Description (facultative)', $v('description_en', $el['description_en']), ['prefixe' => $p, 'texte' => true] + $langues_o('description')) ?>
         <?php endif; ?>
         <?php if (!$m || media_youtube($m) === ''): ?>
@@ -256,10 +305,14 @@ $tache_element = $tache_ia && $tache_ia['type'] === 'visuel_completer' ? (int) (
           <?= champ('position_x', 'Cadrage : horizontal (%)', $v('position_x', $pp['position'][0] ?? ''), ['prefixe' => $p, 'type' => 'number', 'max' => 3]) ?>
           <?= champ('position_y', 'Cadrage : vertical (%)', $v('position_y', $pp['position'][1] ?? ''), ['prefixe' => $p, 'type' => 'number', 'max' => 3]) ?>
         </div>
+        <?php if ($m && $m['type'] === 'video'): ?>
+          <p class="aide">Sur un écran d'ordinateur, la vidéo remplit l'écran : elle n'est rognée que sur un axe à la fois. Fenêtre plus large que la vidéo : le haut et le bas sont rognés, c'est « vertical » qui joue (0 : on garde le haut, 100 : le bas). Fenêtre plus étroite : les côtés sont rognés, c'est « horizontal ». Une seule valeur suffit ; vide : le centre. Sur téléphone, la vidéo s'affiche en entier, dans toute la largeur : il n'y a rien à cadrer.</p>
+        <?php else: ?>
         <div class="colonnes">
           <?= champ('mobile_x', 'Téléphone : horizontal (%)', $v('mobile_x', $pp['mobile'][0] ?? ''), ['prefixe' => $p, 'type' => 'number', 'max' => 3]) ?>
           <?= champ('mobile_y', 'Téléphone : vertical (%)', $v('mobile_y', $pp['mobile'][1] ?? ''), ['prefixe' => $p, 'type' => 'number', 'max' => 3]) ?>
         </div>
+        <?php endif; ?>
         <?php endif; ?>
         <?= champ_tr('alt', 'Texte alternatif', $v('alt_en', $el['alt_en']), ['prefixe' => $p, 'aide' => 'Ce que montre le média, pour qui ne le voit pas. Vide : celui de la fiche du média.'] + $langues_o('alt')) ?>
         <?= champ('credit', 'Crédit', $v('credit', $el['credit']), ['prefixe' => $p, 'max' => 255, 'aide' => 'Vide : celui de la fiche du média' . ($m && $m['credit'] !== '' ? ' (« ' . $m['credit'] . ' »)' : '') . '.']) ?>
@@ -290,9 +343,9 @@ $tache_element = $tache_ia && $tache_ia['type'] === 'visuel_completer' ? (int) (
           <?php if ($role === 'plein'): ?><optgroup label="Vidéos"><?php foreach ($videos as $id => $n): ?><option value="<?= (int) $id ?>"><?= e($n) ?></option><?php endforeach; ?></optgroup><?php endif; ?>
         </select>
       </div>
-      <div class="champ"><label for="fichier-<?= e($bloc) ?>">ou un fichier à déposer</label>
-        <input type="file" id="fichier-<?= e($bloc) ?>" name="fichier" accept="<?= $role === 'plein' ? 'image/*,video/mp4' : 'image/*' ?>">
-        <p class="aide">Image jusqu'à <?= e(taille_lisible(taille_max('image'))) ?><?= $role === 'plein' ? ', vidéo MP4 jusqu\'à ' . e(taille_lisible(taille_max('video'))) : '' ?>.</p>
+      <div class="champ"><label for="fichier-<?= e($bloc) ?>">ou <?= $role === 'plein' ? 'un ou plusieurs fichiers' : 'un fichier' ?> à déposer</label>
+        <input type="file" id="fichier-<?= e($bloc) ?>" name="fichiers[]"<?= $role === 'plein' ? ' multiple' : '' ?> accept="<?= $role === 'plein' ? 'image/*,video/mp4' : 'image/*' ?>">
+        <p class="aide">Image jusqu'à <?= e(taille_lisible(taille_max('image'))) ?><?= $role === 'plein' ? ', vidéo MP4 jusqu\'à ' . e(taille_lisible(taille_max('video'))) . '. Plusieurs vidéos d\'un coup : chacune devient un élément, à la suite (l\'envoi entier ne doit pas dépasser ' . e(ini_get('post_max_size')) . ')' : '' ?>.</p>
       </div>
       <div class="champ"><label for="adresse-<?= e($bloc) ?>">ou une adresse externe</label>
         <input type="url" id="adresse-<?= e($bloc) ?>" name="adresse" placeholder="https://…">

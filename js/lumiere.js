@@ -23,7 +23,7 @@
  * haut ou vers le bas, et reviennent quand on y retourne, d'où qu'on vienne (13/11/2026 :
  * auparavant, la lumière restait levée une fois la section dépassée vers le bas).
  * La progression ne rejoint jamais sa cible plus vite que VITESSE par seconde : après un
- * défilement automatique vers la section (aimantation, js/main.js), la lumière finit de se lever
+ * défilement vers la section (bouton Scroll, lien du menu : js/main.js), la lumière finit de se lever
  * sur l'image arrêtée.
  * Chaque phase a un retard et une durée et passe par anac() (anacrouse, puis résolution longue).
  * Seule la respiration vit en temps réel (8 images/s, section à l'écran, onglet visible).

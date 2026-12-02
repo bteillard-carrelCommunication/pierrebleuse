@@ -223,7 +223,7 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
     <div class="colonnes">
       <?= champ_choix('maison_id', 'Maison', $maisons, $v('maison_id'), ['vide' => '— aucune —']) ?>
       <div class="champ"><span class="sr">Mise en avant</span><?= champ_case('temps_fort', 'À la une', !empty($f['temps_fort'])) ?>
-        <p class="aide">Marque éditoriale, indépendante de la publication.</p></div>
+        <p class="aide">Marque éditoriale, indépendante de la publication : un concert « à la une » entre dans les « Grandes dates à venir » des lettres (les douze mois qui suivent) et porte sa puce dans la liste des concerts. Sur le site, rien ne le distingue aujourd'hui : c'est le statut « annoncée » de ses dates qui le fait paraître.</p></div>
     </div>
     <?= champ_tr('titre', 'Titre', $v('titre_en'), ['requis' => true] + $lgc('titre')) ?>
     <?= champ_tr('ensemble', 'Orchestre ou ensemble', $v('ensemble_en'), ['liste' => 'liste-ensembles', 'aide' => 'Tel qu\'il s\'affiche sur le site. Choisi dans la collection Orchestres, il est associé au concert de lui-même.'] + $lgc('ensemble')) ?>

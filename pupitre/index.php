@@ -62,6 +62,7 @@ const PAGES = [
     'recherche' => ['recherche.php', 'bord'],
     'interface' => ['reglages/interface.php', 'reglages'],
     'aide' => ['aide/aide.php', 'bord'],
+    'versions' => ['aide/versions.php', 'bord'],
     'avenir' => ['avenir.php', 'bord'],
 ];
 

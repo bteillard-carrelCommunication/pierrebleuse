@@ -88,8 +88,7 @@
   var GLOBAUX = {
     figure: 'auto',               // 'auto' | 'traine' | 'masse' | 'voile' | 'fil'
     hud: false,
-    animation: true,              // pause de l'animation (WCAG 2.2.2)
-    aimant: true                  // aimantation des sections au défilement (js/main.js)
+    animation: true               // pause de l'animation (WCAG 2.2.2)
   };
 
   // Plafonds par classe d'appareil (le moteur compense l'alpha quand il réduit N).

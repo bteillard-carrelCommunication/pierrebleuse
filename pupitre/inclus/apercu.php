@@ -216,6 +216,9 @@ function apercu_creer(string $titre, string $note, int $jours): array
         // les feuilles de style et les scripts du moment, puis les données du site, puis ce que Pupitre écrirait
         apercu_copier($racine . '/css', $dossier . '/css', fn($nom, $t) => str_ends_with($nom, '.css') ? apercu_chemins($t, 'css', $nouveaux) : $t);
         apercu_copier($racine . '/js', $dossier . '/js', fn($nom, $t) => str_ends_with($nom, '.js') ? apercu_chemins($t, 'js', $nouveaux) : $t);
+        // les bibliothèques servies par le site (js/lib/, depuis le 30/11/2026) : apercu_copier ne descend pas dans les sous-dossiers,
+        // et sans elles l'aperçu demandait deux scripts introuvables (défilement adouci et animations absents de la copie)
+        if (is_dir($racine . '/js/lib')) apercu_copier($racine . '/js/lib', $dossier . '/js/lib');
         apercu_copier($racine . '/data', $dossier . '/data', fn($nom, $t) => preg_match('/\.(js|json)$/', $nom) ? apercu_chemins($t, 'donnees', $nouveaux) : $t);
         $bandeau = apercu_bandeau($a);
         foreach ($etat['fichiers'] as $chemin => $f) {

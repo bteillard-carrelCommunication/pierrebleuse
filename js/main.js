@@ -25,30 +25,29 @@
  * retour, dans la même session, la musique reprend où elle en était.
  *
  * Vidéos des blocs visuels (data/visuels.js) : la vidéo d'un bloc part quand la section occupe la
- * moitié de la fenêtre. Avec son (son: true), elle prend le relais de la musique en FONDU_VIDEO
- * (jamais les deux sons ensemble) ; la nuée suit alors sa bande-son. Quand on quitte la section, la
- * vidéo s'arrête et la musique reprend où elle en était, si elle jouait avant ; si le visiteur
- * l'avait mise en pause, elle ne repart pas. Le bouton Play / Pause de la musique reste le maître
- * du son : musique en pause, la vidéo joue muette. Si le navigateur refuse le son de la vidéo, elle
- * joue muette et la musique continue. Chaque bloc vidéo a son petit bouton lecture / pause ; un
- * bloc de plusieurs vidéos, deux flèches et une position : une seule vidéo est chargée à la fois.
- * Une vidéo YouTube ne se charge qu'à la demande du visiteur ; la musique se tait alors.
+ * moitié de la fenêtre, et s'arrête quand on la quitte. Depuis le 02/12/2026, DEUX COMMANDES DISTINCTES,
+ * deux sons qui ne se mêlent jamais : le lecteur de la barre du haut (et de l'ouverture) ne commande
+ * que la musique ; chaque bloc vidéo a ses propres pictogrammes, lecture / pause et son / muet. Sur une
+ * vidéo qui a du son (son: true), la musique se tait toujours : elle s'efface en FONDU_VIDEO et reprend
+ * où elle en était quand on quitte la section, si le visiteur ne l'avait pas arrêtée. La vidéo part
+ * avec son son si le navigateur l'accepte, si la musique jouait et si le visiteur n'a pas coupé le son
+ * d'une vidéo ; sinon elle part muette, et son pictogramme de son le montre : un appui le rend. Demander
+ * la musique pendant une vidéo (bouton de la barre) la ramène et coupe le son de la vidéo : la dernière
+ * demande l'emporte. Un bloc de plusieurs vidéos est une galerie : deux flèches sur les côtés, des points
+ * en bas au centre, un cartel (titre, lien, crédit) en bas à droite ; une seule vidéo est chargée à la
+ * fois. Une vidéo YouTube ne se charge qu'à la demande du visiteur ; la musique se tait alors.
  *
  * Images animées des blocs visuels : une scène par section [data-animation], créée par le registre
  * des modules (js/animations.js), mesurée et rendue ici. Aujourd'hui un module : « lumiere » (les
  * découpes, js/lumiere.js).
  *
- * Bouton Scroll : fixe, en bas au centre. Il mène à la section suivante (les blocs masqués ne sont
- * plus dans la page), et s'efface sur la dernière.
- *
- * Aimantation des sections (réglage « aimant », à travailler) : dès que 10 % d'une section sont
- * à l'écran dans le sens du défilement, la page défile seule jusqu'à elle. Avec Lenis, au moment
- * où le seuil est franchi (défilement verrouillé le temps du trajet) ; en défilement natif
- * (tactile), à l'arrêt du geste. Suspendue pendant les trajets programmés (menu, logo, retour en
- * haut : événement pb:trajet de contenu.js), après Tab, en mouvement réduit.
+ * Bouton Scroll : fixe, en bas au centre. Il mène de section en section (les blocs masqués ne sont
+ * plus dans la page), et s'efface sur la dernière. C'est le seul défilement que la page fait d'elle-même
+ * avec les liens du menu : l'aimantation des sections (un alignement automatique à l'arrêt du
+ * défilement) a été retirée le 02/12/2026, à la demande du client : la page ne bouge jamais seule.
  *
  * API de test (window.__h4) : geler(t), degeler(), figure(nom), titre(i), ecouter(), etat(),
- * relayout() ; paramètres d'adresse : figure, hud, t, nolenis, reduit, panneau, muet, aimant.
+ * relayout() ; paramètres d'adresse : figure, hud, t, nolenis, reduit, panneau, muet.
  *
  * Chaque module est optionnel : sans Nuee la page reste lisible, sans Sync ou sans Musique la
  * nuée vole en mode autonome, sans Reglages les valeurs par défaut s'appliquent. Le drapeau
@@ -92,8 +91,6 @@
   const FONDU = 2.5;                        // s : musique ↔ programme autonome
   const FONDU_TITRE = 2;                    // s : ancien titre → nouveau
   const FONDU_VIDEO = 1.5;                  // s : musique ↔ son de la vidéo d'un bloc visuel
-  const AIMANT_BANDE = 0.18;                // part de la hauteur d'écran : à moins de ça d'une frontière, à l'arrêt, la page s'aligne
-  const AIMANT_REPOS = 160;                 // ms sans mouvement avant de tenir le défilement pour arrêté
   const IPS_MIN = 30;                       // images par seconde : en dessous trois secondes de suite, le site passe en mode allégé
   const FIGURES = ['auto', 'traine', 'masse', 'voile', 'fil'];
   const PLAYLIST = Array.isArray(window.PLAYLIST) ? window.PLAYLIST : [];
@@ -156,10 +153,9 @@
   const forces = {};
   if (FIGURES.indexOf(url.get('figure')) >= 0) forces.figure = url.get('figure');
   if (url.get('hud') === '1') forces.hud = true;
-  if (url.get('aimant') === '0') forces.aimant = false;
   const secours = {
     valeurs: P ? P.defauts() : null,
-    globaux: Object.assign({ figure: 'auto', hud: false, animation: true, aimant: true }, P ? P.GLOBAUX : {}, forces),
+    globaux: Object.assign({ figure: 'auto', hud: false, animation: true }, P ? P.GLOBAUX : {}, forces),
   };
   let panneau = null;
   const G = () => (panneau ? panneau.globaux : secours.globaux);
@@ -224,7 +220,15 @@
   let m = 0;                       // 0 : programme autonome, 1 : musique (glisse en FONDU)
   let sortant = null;              // { piste, t, x } : titre qu'on quitte, x de 1 à 0 en FONDU_TITRE
   let attenteLecture = 0;
+  let enRelais = false;            // la musique s'est tue pour une vidéo : elle reprendra quand on quittera sa section
+  let duck = 0;                    // 0 : musique à son volume, 1 : effacée devant une vidéo (glisse en FONDU_VIDEO)
+  let attenteVue = null;           // dernier état « on attend que le son sorte » montré par les boutons
+  let prefSonVideo = null;         // son des vidéos : null tant que le visiteur n'a rien demandé (il suit alors la musique), puis son choix
   const horloge = { t: 0, source: 'virtuelle', enLecture: false };
+  // Certains appareils ne laissent pas régler le volume d'un média (iPhone, iPad) : pas de fondu possible,
+  // les relais entre musique et vidéo se font alors net, sans chevauchement.
+  let volumeFixe = false;
+  if (audio) sur('réglage du volume', () => { const v0 = audio.volume; audio.volume = 0.5; volumeFixe = Math.abs(audio.volume - 0.5) > 0.01; audio.volume = v0; });
 
   function chargerPiste(T) {
     if (!T || T.charge || !T.d.piste || !M || typeof M.chargerPiste !== 'function') return;
@@ -289,11 +293,11 @@
     ecoute = true;
     attenteLecture = 0;
     majLecteur();
-    // sur une vidéo avec son : c'est elle qui prend le son, la musique attend qu'on la quitte
-    if (scene && scene.actif && scene.sonore && !scene.youtube) { scene.pauseVoulue = false; sonVideo(scene, true); return; }
+    // une vidéo qui a du son tient l'écran : la musique est voulue, mais elle attend qu'on quitte la vidéo
+    if (couvrante()) { enRelais = true; return; }
     Promise.resolve(sur('lecteur.ecouter', () => l.ecouter(), 'virtuelle')).then((r) => {
       if (lecteur !== l || !ecoute || r !== 'virtuelle') return;
-      // lecture refusée : l'horloge revient au début du titre et attend
+      // lecture refusée : l'horloge revient au début du titre et attend ; le prochain geste retentera
       ecoute = false;
       sur('lecteur.pause', () => l.pause());
       if (auto) armerGeste();
@@ -302,13 +306,24 @@
   }
   function arreter() {
     ecoute = false;
+    enRelais = false;
     if (lecteur) sur('lecteur.pause', () => lecteur.pause());
-    if (!REDUIT) for (const S of scenes) if (S.son || S.relais) sonVideo(S, false);   // la vidéo continue, muette
     majLecteur();
   }
-  // Bouton Play / Pause : un geste du visiteur. Son choix est mémorisé pour la session.
+  // Bouton Play / Pause : un geste du visiteur, qui ne commande que la MUSIQUE. Son choix est mémorisé
+  // pour la session. Sur une vidéo qui a du son, la musique est couverte : la demander la ramène, et
+  // c'est la vidéo qui se tait (la dernière demande l'emporte, jamais deux sons ensemble).
   function basculerEcoute() {
     desarmerGeste();
+    const S = couvrante();
+    if (S) {
+      S.musiqueVoulue = true;
+      if (S.youtube) { retirerYouTube(S); S.relaisYt = false; } else sonVideo(S, false);
+      enRelais = false;
+      lire(false);
+      memoire.ecrire(CLE_MUSIQUE, null);
+      return;
+    }
     if (ecoute) { arreter(); memoire.ecrire(CLE_MUSIQUE, '0'); }
     else { lire(false); memoire.ecrire(CLE_MUSIQUE, null); }
   }
@@ -352,6 +367,9 @@
     if (!attenteGeste) return;
     if (e.type === 'keydown' && (TOUCHES_MUETTES.indexOf(e.key) >= 0 || estSaisie(e.target))) return;
     if ((e.type === 'pointerdown' || e.type === 'mousedown' || e.type === 'pointerup') && e.button !== 0) return;
+    // au doigt ou au stylet, l'appui ne vaut pas geste pour le navigateur (il refuserait le son, et le bouton
+    // dirait « lecture » un instant pour rien) : c'est la fin du tap qui compte (pointerup, touchend, click)
+    if (e.type === 'pointerdown' && e.pointerType && e.pointerType !== 'mouse') return;
     const c = e.target && e.target.closest ? e.target : null;
     if (c && (c.closest('[data-lecteur]') || c.closest('.reglages'))) return;
     inviteVue = true;
@@ -390,12 +408,19 @@
       }
     }
   }
+  // Les boutons disent ce qu'on ENTEND, pas ce qu'on a demandé : « lecture » quand la musique sort (ou va
+  // sortir : le morceau se charge, marque est-en-attente), « arrêt » sinon, y compris quand elle est
+  // couverte par une vidéo (un appui la ramène alors).
   function majLecteur() {
-    const lib = ecoute ? t('lecteur.pause', 'Pause') : t('lecteur.play', 'Play');
+    const audible = ecoute && !couvrante();
+    const lib = audible ? t('lecteur.pause', 'Pause') : t('lecteur.play', 'Play');
+    const attend = audible && !(horloge.enLecture && horloge.source !== 'virtuelle');
+    attenteVue = attend;
     for (const b of boutonsEcouter) {
-      b.setAttribute('data-etat', ecoute ? 'lecture' : 'arret');
+      b.setAttribute('data-etat', audible ? 'lecture' : 'arret');
       b.setAttribute('aria-label', lib);
-      b.setAttribute('aria-pressed', ecoute ? 'true' : 'false');
+      b.setAttribute('aria-pressed', audible ? 'true' : 'false');
+      b.classList.toggle('est-en-attente', attend);
       const s = b.querySelector('[data-ecouter-libelle]');
       if (s && s.textContent !== lib) s.textContent = lib;
     }
@@ -408,7 +433,8 @@
       }
     }
     if (T) for (const n of titresCourants) { const h = enHtml(texte(T.d.titre)); if (n.innerHTML !== h) n.innerHTML = h; }
-    racineDoc.classList.toggle('musique-en-cours', ecoute);
+    racineDoc.classList.toggle('musique-en-cours', audible);
+    racineDoc.classList.toggle('musique-couverte', ecoute && !audible);
   }
   // Liste des titres : un volet par lecteur, un seul ouvert à la fois.
   function ouvrirPlaylist(p, ouvrir) {
@@ -429,29 +455,40 @@
     });
   }
 
-  /* ---------- vidéos des blocs visuels : lecture, commandes, relais de la musique ---------- */
+  /* ---------- vidéos des blocs visuels : lecture, commandes propres, partage du son avec la musique ---------- */
   // Une scène par bloc vidéo (js/sections.js les recense : SiteSections.videos). Dans une scène :
   // liste : les vidéos du bloc ; i : celle qui est chargée ; v : l'élément <video> (un seul par bloc) ;
-  // x : part de la vidéo dans le son et dans la conduite de la nuée (0 → 1 en FONDU_VIDEO, quand elle
-  // joue vraiment) ; sonore : la vidéo chargée a du son ; son : elle porte le son en ce moment ;
-  // relais : la musique s'est tue pour elle et reprendra quand on quittera la section ; pauseVoulue :
-  // le visiteur a mis la vidéo en pause ; youtube : la vidéo chargée est un lecteur YouTube.
+  // cadre : la boîte qui porte le média et ses commandes ; x : part de la vidéo dans le son et dans la
+  // conduite de la nuée (0 → 1 en FONDU_VIDEO, quand elle joue vraiment) ; sonore : la vidéo chargée a du
+  // son ; son : elle le donne en ce moment (elle n'est pas muette) ; musiqueVoulue : sur cette vidéo, le
+  // visiteur a redemandé la musique (la vidéo reste muette tant qu'on est là) ; pauseVoulue : il a mis la
+  // vidéo en pause ; youtube : la vidéo chargée est un lecteur YouTube ; relaisYt : il l'a chargé (la musique
+  // se tait jusqu'à ce qu'on quitte la section).
   const SV = (window.SiteSections && window.SiteSections.videos) || {};
   const scenes = Object.keys(SV).map((id) => {
     const d = SV[id], el = d.section;
     const v = el.querySelector('video[data-video-bloc]');
-    const cmd = el.querySelector('[data-video-commandes]');
+    const q = (sel) => el.querySelector(sel);
     return {
-      el, v, liste: d.elements, i: 0, outils: d, piste: null, pistes: {}, haut: 0, h: 0, actif: false, x: 0, vue: 0,
-      sonore: !!(d.elements[0] && d.elements[0].son), son: false, relais: false, pauseVoulue: false,
-      youtube: !!(d.elements[0] && d.elements[0].type === 'youtube'), boiteYt: v ? null : el.querySelector('.visuel__yt'),
-      cmd: cmd ? {
-        boite: cmd, lecture: cmd.querySelector('[data-video-lecture]'), precedente: cmd.querySelector('[data-video-precedente]'),
-        suivante: cmd.querySelector('[data-video-suivante]'), position: cmd.querySelector('[data-video-position]'), legende: cmd.querySelector('[data-video-legende]'),
-      } : null,
+      el, v, cadre: q('.visuel__scene') || el, liste: d.elements, i: 0, outils: d, piste: null, pistes: {}, haut: 0, h: 0, actif: false, x: 0, vue: 0,
+      sonore: !!(d.elements[0] && d.elements[0].son && d.elements[0].type !== 'youtube'), son: false, tSon: 0, musiqueVoulue: false, pauseVoulue: false, relaisYt: false,
+      youtube: !!(d.elements[0] && d.elements[0].type === 'youtube'), boiteYt: v ? null : q('.visuel__yt'),
+      cmd: {
+        lecture: q('button[data-video-lecture]'), son: q('button[data-video-son]'), precedente: q('button[data-video-precedente]'), suivante: q('button[data-video-suivante]'),
+        points: Array.from(el.querySelectorAll('[data-video-point]')), cartel: q('[data-video-cartel]'),
+      },
     };
   });
   let scene = null;                // la scène qui a la main : celle qu'on regarde, ou celle qu'on vient de quitter tant que son fondu dure
+  // La scène devant laquelle la musique se tait : une vidéo qui a du son (ou un lecteur YouTube chargé) tient
+  // la moitié de l'écran, et le visiteur n'y a pas redemandé la musique.
+  function couvrante() {
+    for (const S of scenes) if (S.actif && !S.musiqueVoulue && ((S.sonore && !S.youtube) || S.relaisYt)) return S;
+    return null;
+  }
+  // La vidéo doit-elle partir avec son son ? Tant que le visiteur n'a pas touché au son d'une vidéo, elle
+  // suit la musique : qui écoute la musique entend la vidéo, qui l'a coupée garde le silence.
+  const veutSon = (S) => S.sonore && !S.youtube && !S.musiqueVoulue && (prefSonVideo === null ? ecoute : prefSonVideo);
   function chargerPisteVideo(S) {
     const adresse = S.sonore && S.liste[S.i] ? S.liste[S.i].piste : null;
     S.piste = adresse ? (S.pistes[adresse] || null) : null;
@@ -468,37 +505,41 @@
     try { p = S.v.play(); } catch (e) { p = Promise.reject(e); }
     return Promise.resolve(p);
   }
-  // Donner ou retirer le son à la vidéo. Refusé hors d'un geste : elle joue muette et la musique
-  // continue (ou reprend).
+  // Donner ou retirer le son de la vidéo. Refusé par le navigateur hors d'un geste : elle joue muette, et
+  // son pictogramme le montre (un appui, qui est un geste, le rendra).
   function sonVideo(S, oui) {
     const v = S.v;
     if (!v) return;
-    if (!oui) { v.muted = true; S.son = false; S.relais = false; return; }
+    if (!oui) { v.muted = true; S.son = false; majCommandes(S); return; }
     v.muted = false;
-    v.volume = Math.max(0.001, lisse(S.x));
+    v.volume = volumeFixe ? 1 : Math.max(0.001, lisse(S.x));
     S.son = true;
-    jouerVideo(S).then(() => {}, () => {
+    S.tSon = performance.now();
+    if (S.pauseVoulue || !S.actif) { majCommandes(S); return; }       // en pause, ou hors champ : le son est prêt pour la reprise
+    jouerVideo(S).then(() => majCommandes(S), () => {
       if (!S.son) return;
-      v.muted = true; S.son = false;
+      v.muted = true; S.son = false;                                    // son refusé : muette, et l'image repart
       jouerVideo(S).then(() => {}, () => {});
-      if (S.relais) { S.relais = false; reprendreMusique(); }
+      majCommandes(S);
     });
+    majCommandes(S);
   }
   function reprendreMusique() {
     if (!ecoute || !lecteur) return;
-    if (audio) audio.volume = Math.max(0.001, 1 - lisse(scene ? scene.x : 0));
+    if (audio && !volumeFixe) audio.volume = Math.max(0.001, 1 - lisse(duck));
     const l = lecteur;
     Promise.resolve(sur('lecteur.ecouter', () => l.ecouter(), 'virtuelle')).then((r) => {
       if (lecteur !== l || !ecoute || r !== 'virtuelle') return;
-      ecoute = false;                                // reprise refusée : le bouton revient à Play
+      ecoute = false;                                // reprise refusée : le bouton revient à Play, le prochain geste relancera
       sur('lecteur.pause', () => l.pause());
+      armerGeste();
       majLecteur();
     }, () => {});
   }
-  // Lance la vidéo chargée : avec son si la musique jouait (elle lui cède la place), muette sinon.
+  // Lance la vidéo chargée : avec son son si c'est voulu (veutSon), muette sinon.
   function lancerVideo(S) {
     if (!S.v || S.youtube) return;
-    if (ecoute && S.sonore) sonVideo(S, true);
+    if (veutSon(S)) sonVideo(S, true);
     else { S.v.muted = true; S.son = false; jouerVideo(S).then(() => {}, () => {}); }
   }
   // Arrêt net d'une scène (une autre prend la main, ou la vidéo change) : plus de son, plus d'image qui tourne.
@@ -515,17 +556,22 @@
     S.boiteYt = neuve;
   }
   function entrerScene(S) {
-    if (scene && scene !== S) { const relais = scene.relais; couperScene(scene); scene.relais = false; S.relais = false; if (relais && !S.sonore) reprendreMusique(); }
+    if (scene && scene !== S) couperScene(scene);
     scene = S;
     S.pauseVoulue = false;
+    S.musiqueVoulue = false;
     lancerVideo(S);
     majCommandes(S);
+    majLecteur();
   }
   function quitterScene(S) {
     retirerYouTube(S);
     S.pauseVoulue = false;
-    if (S.relais) { S.relais = false; reprendreMusique(); }
+    S.musiqueVoulue = false;
+    S.relaisYt = false;
+    if (volumeFixe && S.v && S.son) { S.v.muted = true; S.son = false; }     // pas de fondu possible : le son de la vidéo s'arrête net, la musique revient
     majCommandes(S);
+    majLecteur();
   }
   // Charge une autre vidéo du bloc dans le même lecteur ; elle part si on regarde la section.
   function changerVideo(S, i) {
@@ -534,20 +580,18 @@
     i = ((i % n) + n) % n;
     if (i === S.i) return;
     const e = S.liste[i];
-    const avaitSon = S.son || S.relais;
     retirerYouTube(S);
     S.i = i;
     S.youtube = e.type === 'youtube';
     S.sonore = !!e.son && !S.youtube;
     S.pauseVoulue = false;
+    S.relaisYt = false;
     if (S.youtube) {
       if (S.v) { couperScene(S); S.v.hidden = true; }
       const boite = S.outils.mediaYouTube(e, S.el);
       boite.classList.add('visuel__media');
-      if (S.boiteYt) S.boiteYt.parentNode.replaceChild(boite, S.boiteYt); else S.el.insertBefore(boite, S.el.firstChild);
+      if (S.boiteYt) S.boiteYt.parentNode.replaceChild(boite, S.boiteYt); else S.cadre.insertBefore(boite, S.cadre.firstChild);
       S.boiteYt = boite;
-      // la musique reprend si elle s'était tue pour la vidéo précédente : rien ne joue tant que YouTube n'est pas chargé
-      if (S.relais) { S.relais = false; reprendreMusique(); }
     } else {
       if (S.boiteYt) { S.boiteYt.parentNode.removeChild(S.boiteYt); S.boiteYt = null; }
       if (!S.v) {
@@ -557,56 +601,64 @@
         v.muted = true; v.defaultMuted = true; v.playsInline = true;
         v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('disablepictureinpicture', ''); v.setAttribute('data-video-bloc', '');
         v.preload = 'metadata';
-        S.el.insertBefore(v, S.el.firstChild);
+        S.cadre.insertBefore(v, S.cadre.firstChild);
         S.v = v;
         armerVideo(S);
       }
       S.v.hidden = false;
       S.v.pause();
+      S.son = false;
       S.outils.poserVideo(S.v, e);
       sur('video.load', () => S.v.load());
       chargerPisteVideo(S);
-      if (S.actif && !REDUIT) {
-        // le son suit : si la vidéo précédente le portait, la nouvelle le reprend ; sinon la règle commune
-        if (avaitSon && S.sonore) { S.x = Math.min(S.x, 0.999); sonVideo(S, true); }
-        else {
-          if (avaitSon) { S.son = false; if (S.relais) { S.relais = false; reprendreMusique(); } }     // la nouvelle vidéo n'a pas de son : la musique revient
-          lancerVideo(S);
-        }
-      }
+      if (S.actif && !REDUIT) { S.x = Math.min(S.x, 0.999); lancerVideo(S); }     // le son suit la règle commune (veutSon)
     }
     S.el.classList.toggle('visuel--youtube', S.youtube);
     S.el.classList.toggle('visuel--video', !S.youtube);
     majCommandes(S);
+    majLecteur();
   }
-  // Commandes du bloc : état du bouton lecture / pause, position, titre et description de la vidéo chargée.
+  // Commandes du bloc : lecture / pause et son / muet de la vidéo chargée, point courant de la galerie,
+  // cartel (titre, lien, crédit).
   function majCommandes(S) {
-    const c = S.cmd;
-    if (!c) return;
-    const joue = !!S.v && !S.youtube && !S.v.paused && !S.v.ended;
+    const c = S.cmd, v = S.v;
+    const joue = !!v && !S.youtube && !v.paused && !v.ended;
     if (c.lecture) {
-      c.lecture.hidden = S.youtube || REDUIT;              // YouTube et mouvement réduit : les commandes du lecteur lui-même
+      c.lecture.hidden = S.youtube || REDUIT;               // YouTube et mouvement réduit : les commandes du lecteur lui-même
       c.lecture.setAttribute('data-etat', joue ? 'lecture' : 'arret');
-      c.lecture.setAttribute('aria-label', brut(joue ? t('video.pause', 'Pause') : t('video.lire', 'Play')));
+      c.lecture.setAttribute('aria-label', brut(joue ? t('video.pause', 'Pause the video') : t('video.lire', 'Play the video')));
     }
-    if (c.position) {
-      const lib = (S.i + 1) + ' / ' + S.liste.length;
-      if (c.position.textContent !== lib) c.position.textContent = lib;
-      c.position.setAttribute('aria-label', brut((C && C.t('video.position', { n: S.i + 1, total: S.liste.length })) || lib));
+    if (c.son) {
+      const muette = !v || v.muted;
+      c.son.hidden = S.youtube || REDUIT || !S.sonore;      // une vidéo sans son n'a pas de bouton de son
+      c.son.setAttribute('data-etat', muette ? 'muet' : 'son');
+      c.son.setAttribute('aria-pressed', muette ? 'false' : 'true');
+      c.son.setAttribute('aria-label', brut(muette ? t('video.son', 'Turn the video sound on') : t('video.muet', 'Mute the video')));
     }
-    if (c.legende) {
+    c.points.forEach((b, k) => {
+      const on = k === S.i;
+      if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    });
+    if (c.cartel) {
       const e = S.liste[S.i] || {};
-      const titre = texte(e.titre), description = texte(e.description);
-      const h = (titre ? '<span class="visuel__titre">' + enHtml(titre) + '</span>' : '') + (description ? '<span class="visuel__description">' + enHtml(description) + '</span>' : '');
-      if (c.legende.innerHTML !== h) c.legende.innerHTML = h;
-      c.legende.hidden = !h;
+      const h = S.outils.cartel ? S.outils.cartel(e, S.i, S.liste.length) : '';
+      if (c.cartel.innerHTML !== h) { c.cartel.innerHTML = h; if (C && h) sur('liens du cartel', () => C.liensSortants(c.cartel)); }
+      c.cartel.hidden = !h;
     }
   }
   function armerVideo(S) {
     const v = S.v;
     v.loop = S.liste.length < 2;                       // une seule vidéo : en boucle ; plusieurs : la suivante à la fin
     v.addEventListener('ended', () => { if (S.liste.length > 1 && S.actif) changerVideo(S, S.i + 1); });
-    for (const ev of ['play', 'pause', 'playing']) v.addEventListener(ev, () => majCommandes(S));
+    for (const ev of ['play', 'playing', 'volumechange']) v.addEventListener(ev, () => majCommandes(S));
+    v.addEventListener('pause', () => {
+      // certains navigateurs mettent en pause une vidéo à qui l'on rend le son hors d'un geste, au lieu de refuser : muette, elle repart
+      if (S.actif && S.son && !S.pauseVoulue && !v.ended && !REDUIT && performance.now() - S.tSon < 1500) {
+        v.muted = true; S.son = false;
+        jouerVideo(S).then(() => {}, () => {});
+      }
+      majCommandes(S);
+    });
     if (REDUIT) {
       // mouvement réduit : pas de lecture automatique ; le visiteur lance la vidéo lui-même, avec
       // les commandes du navigateur, et la musique se tait à ce moment-là
@@ -625,23 +677,30 @@
     if (S.v) armerVideo(S);
     chargerPisteVideo(S);
     const c = S.cmd;
-    if (c && c.lecture) {
-      // bouton lecture / pause de la vidéo : un geste du visiteur
+    if (c.lecture) {
+      // lecture / pause de la VIDÉO : un geste du visiteur, qui ne touche pas à la musique
       c.lecture.addEventListener('click', () => {
         if (!S.v || S.youtube) return;
-        if (S.v.paused) { S.pauseVoulue = false; if (!S.actif) { S.v.muted = true; S.son = false; jouerVideo(S).then(() => {}, () => {}); } else lancerVideo(S); }
+        if (S.v.paused) { S.pauseVoulue = false; jouerVideo(S).then(() => majCommandes(S), () => majCommandes(S)); }
         else { S.pauseVoulue = true; S.v.pause(); }
         majCommandes(S);
       });
     }
-    if (c && c.precedente) c.precedente.addEventListener('click', () => changerVideo(S, S.i - 1));
-    if (c && c.suivante) c.suivante.addEventListener('click', () => changerVideo(S, S.i + 1));
+    if (c.son) {
+      // son / muet de la VIDÉO : rendre le son à la vidéo fait taire la musique ; le couper ne la ramène pas
+      // tant qu'on regarde la vidéo (le bouton de la barre du haut le fait)
+      c.son.addEventListener('click', () => {
+        if (!S.v || S.youtube) return;
+        if (S.v.muted) { prefSonVideo = true; S.musiqueVoulue = false; sonVideo(S, true); }
+        else { prefSonVideo = false; sonVideo(S, false); }
+        majLecteur();
+      });
+    }
+    if (c.precedente) c.precedente.addEventListener('click', () => changerVideo(S, S.i - 1));
+    if (c.suivante) c.suivante.addEventListener('click', () => changerVideo(S, S.i + 1));
+    c.points.forEach((b, k) => b.addEventListener('click', () => changerVideo(S, k)));
     // lecteur YouTube chargé par le visiteur : la musique se tait, elle reprendra quand on quittera la section
-    S.el.addEventListener('pb:youtube', () => {
-      if (!ecoute || S.relais) return;
-      S.relais = true;
-      if (lecteur) sur('lecteur.pause', () => lecteur.pause());
-    });
+    S.el.addEventListener('pb:youtube', () => { S.relaisYt = true; S.musiqueVoulue = false; majLecteur(); });
     majCommandes(S);
   }
   function majScene(S, dt, y) {
@@ -659,21 +718,29 @@
     const joue = !v.paused && !v.ended && v.readyState >= 2;
     const cible = S.actif && joue ? 1 : 0;
     if (S.x !== cible) S.x = cible > S.x ? Math.min(1, S.x + dt / FONDU_VIDEO) : Math.max(0, S.x - dt / FONDU_VIDEO);
-    const k = lisse(S.x);
-    if (S.son) {
-      // fondu croisé : la musique descend pendant que la vidéo monte, puis se met en pause
-      const vol = Math.max(0, Math.min(1, k));
+    if (S.son && !volumeFixe) {                          // le son de la vidéo monte et descend avec elle
+      const vol = Math.max(0, Math.min(1, lisse(S.x)));
       if (Math.abs(v.volume - vol) > 0.004) v.volume = vol;
-      if (audio && scene === S) { const va = Math.max(0, Math.min(1, 1 - k)); if (Math.abs(audio.volume - va) > 0.004) audio.volume = va; }
-      if (S.actif && S.x >= 1 && !S.relais && ecoute) {
-        S.relais = true;
-        if (lecteur) sur('lecteur.pause', () => lecteur.pause());
-      }
-    } else if (audio && scene === S && audio.volume !== 1 && !S.relais) audio.volume = 1;
+    }
     if (!S.actif && S.x <= 0) {
-      if (!v.paused) v.pause();                      // sortie terminée : la vidéo s'arrête
+      if (!v.paused) v.pause();                          // sortie terminée : la vidéo s'arrête
       if (S.son) { S.son = false; v.muted = true; }
-      if (audio && scene === S && audio.volume !== 1) audio.volume = 1;
+    }
+  }
+  // Partage du son : devant une vidéo qui a du son, la musique s'efface (FONDU_VIDEO) puis se met en pause ;
+  // quand plus aucune vidéo ne la couvre, elle reprend où elle en était, si le visiteur la veut toujours.
+  function majPartage(dt) {
+    const S = couvrante();
+    const cible = S ? 1 : 0;
+    if (duck !== cible) duck = cible > duck ? Math.min(1, duck + dt / FONDU_VIDEO) : Math.max(0, duck - dt / FONDU_VIDEO);
+    if (S && volumeFixe) duck = 1;                       // pas de fondu possible : la musique s'arrête net
+    if (audio && !volumeFixe) { const va = Math.max(0, Math.min(1, 1 - lisse(duck))); if (Math.abs(audio.volume - va) > 0.004) audio.volume = va; }
+    if (S && duck >= 1 && ecoute && !enRelais) {
+      enRelais = true;
+      if (lecteur) sur('lecteur.pause', () => lecteur.pause());
+    } else if (!S && enRelais) {
+      enRelais = false;
+      reprendreMusique();
     }
   }
 
@@ -696,89 +763,14 @@
   }
   if (!AN && $('[data-animation]')) avertir('animations.js absent : images animées en image seule');
 
-  /* ---------- aimantation des sections ---------- */
-  // Une zone par section de la page, pied compris. Depuis le 30/11/2026, l'aimantation est de
-  // PROXIMITÉ, à l'arrêt, jamais verrouillée : pendant que le visiteur défile, rien ne bouge. Quand
-  // le défilement s'arrête (plus de mouvement depuis AIMANT_REPOS ms, Lenis au repos), si une
-  // frontière de section est proche (à moins d'AIMANT_BANDE de la hauteur de l'écran), la page glisse
-  // jusqu'à elle en moins d'une seconde, et tout geste l'interrompt. Loin d'une frontière : rien.
-  // Suspendue pendant les trajets programmés (menu, logo, retour en haut : pb:trajet de contenu.js),
-  // 1,5 s après Tab, pendant qu'on tient l'ascenseur ou l'écran (tactile), un court instant après un
-  // geste qui a interrompu un glissement, en mouvement réduit et en mode allégé.
+  /* ---------- sections de la page (bouton Scroll) ---------- */
+  // Une zone par section de la page, pied compris : le bouton Scroll mène de l'une à la suivante. La page ne
+  // défile jamais d'elle-même : l'aimantation des sections (alignement automatique à l'arrêt du défilement)
+  // a été retirée le 02/12/2026.
   const zones = $$('main > section, footer.pied').map((el) => ({ el, haut: 0, h: 0 }));
-  const aimant = { auto: null, trajet: null, dir: 0, y: null, aVoir: false, repos: 0, pause: 0, doigt: false, ascenseur: false, n: 0 };
-  const aimantActif = () => G().aimant !== false && !REDUIT && !ALLEGE && !gel && zones.length > 1;
-  // La frontière de section la plus proche de y, si elle est dans la bande : le haut d'une section
-  // (on s'aligne dessus) ou, pour une section plus haute que l'écran, son bas (on y arrive par la fin).
-  function cibleProche(y) {
-    const vh = L.vh, max = Math.max(0, racineDoc.scrollHeight - vh), bande = AIMANT_BANDE * vh;
-    let meilleure = null, ecart = bande + 1;
-    for (const z of zones) {
-      const candidats = [Math.min(z.haut, max)];
-      if (z.h > vh + 1) candidats.push(Math.max(0, Math.min(z.haut + z.h - vh, max)));
-      for (const c of candidats) {
-        const d = Math.abs(c - y);
-        if (d > 1.5 && d <= bande && d < ecart) { ecart = d; meilleure = c; }
-      }
-    }
-    return meilleure;
-  }
-  function finAimant() { aimant.auto = null; aimant.dir = 0; aimant.aVoir = false; }
-  // Un geste pendant un glissement : le visiteur reprend la main, et l'aimantation se tait un instant.
-  function interrompreAimant() {
-    if (!aimant.auto) return;
-    finAimant();
-    aimant.pause = performance.now() + 700;
-  }
-  function lancerAimant(cible, y, now) {
-    const duree = Math.min(0.9, 0.55 + Math.abs(cible - y) / 2500);
-    aimant.auto = { cible, fin: now + duree * 1000 + 300 };
-    aimant.n++;
-    if (lenis) {
-      // sans verrou : un cran de molette remplace l'animation (Lenis le fait de lui-même)
-      sur('lenis.scrollTo', () => lenis.scrollTo(cible, { duration: duree, easing: (x) => 1 - Math.pow(1 - x, 3), lock: false, force: true, onComplete: finAimant }));
-    } else {
-      window.scrollTo({ top: cible, behavior: 'smooth' });
-    }
-  }
-  function majAimant(y, now) {
-    const A = aimant;
-    const dy = A.y === null ? 0 : y - A.y;
-    A.y = y;
-    if (A.trajet) {                                  // trajet programmé : on attend qu'il soit arrivé
-      if (Math.abs(y - A.trajet.cible) < 2 || now > A.trajet.fin) { A.trajet = null; A.dir = 0; A.aVoir = false; }
-      return;
-    }
-    if (A.auto) {                                    // glissement en cours : fini quand on y est, ou quand le temps est passé
-      if (now > A.auto.fin || Math.abs(y - A.auto.cible) < 1.5) finAimant();
-      return;
-    }
-    if (!aimantActif() || now < A.pause || A.ascenseur || A.doigt) { A.dir = 0; A.aVoir = false; return; }
-    if (dy !== 0) { A.dir = dy > 0 ? 1 : -1; A.aVoir = true; A.repos = now; return; }   // en mouvement : on ne touche à rien
-    if (!A.aVoir || now - A.repos < AIMANT_REPOS) return;
-    if (lenis && typeof lenis.velocity === 'number' && Math.abs(lenis.velocity) > 0.5) return;   // Lenis finit son lissage
-    A.aVoir = false;
-    const c = cibleProche(y);
-    if (c !== null) lancerAimant(c, y, now);
-  }
-  if (zones.length > 1) {
-    addEventListener('wheel', interrompreAimant, { passive: true, capture: true });
-    addEventListener('touchstart', () => { aimant.doigt = true; interrompreAimant(); }, { passive: true, capture: true });
-    for (const ev of ['touchend', 'touchcancel']) addEventListener(ev, (e) => { aimant.doigt = !!(e.touches && e.touches.length); aimant.repos = performance.now(); }, { passive: true, capture: true });
-    // ascenseur tenu à la souris : on ne le lui arrache pas
-    addEventListener('mousedown', (e) => { if (e.target === racineDoc) { aimant.ascenseur = true; interrompreAimant(); } }, true);
-    addEventListener('mouseup', () => { aimant.ascenseur = false; }, true);
-    // navigation au clavier : par Tab, le navigateur amène l'élément actif à l'écran ; par les touches de défilement, le visiteur conduit
-    addEventListener('keydown', (e) => { if (e.key === 'Tab') aimant.pause = performance.now() + 1500; else if (aimant.auto && !estSaisie(e.target)) interrompreAimant(); }, true);
-    addEventListener('pb:trajet', (e) => {
-      const d = (e && e.detail) || {};
-      aimant.trajet = { cible: Number(d.y) || 0, fin: performance.now() + (Number(d.duree) || 0) * 1000 + 500 };
-      aimant.auto = null;
-    });
-  }
 
   /* ---------- mode allégé ---------- */
-  // Le palier « allégé » du site : pas de défilement lissé, pas d'aimantation, apparitions sans flou,
+  // Le palier « allégé » du site : pas de défilement lissé, apparitions sans flou,
   // nuée à moitié de densité (ou absente : la vidéo de l'ouverture la remplace, voir demarrerNueeVideo).
   // Choisi au chargement (?lite=1, préférence « Version allégée » du pied de page, nuée indisponible,
   // ?nuee=0) ou en cours de route par le gouverneur : moins de IPS_MIN images par seconde pendant
@@ -789,7 +781,6 @@
     raisonAllege = raison;
     racineDoc.classList.add('allege');
     if (lenis) { sur('lenis.destroy', () => lenis.destroy()); lenis = null; }
-    finAimant();
     for (const r of revelations) { r.el.style.transform = ''; r.el.style.filter = ''; }
     sale = true;
     avertir('mode allégé (' + raison + ')');
@@ -797,8 +788,8 @@
 
   /* ---------- apparitions (blocs sous l'ouverture) ---------- */
   // Un bloc apparaît avec le défilement (fonction de scrollY) ; une fois entré dans la fenêtre, il
-  // finit d'apparaître tout seul en une seconde environ : avec l'aimantation, la page s'arrête
-  // sur une section et le bas de l'écran ne doit pas rester à demi révélé.
+  // finit d'apparaître tout seul en une seconde environ : quand la page s'arrête sur une section (bouton
+  // Scroll, lien du menu), le bas de l'écran ne doit pas rester à demi révélé.
   const revelations = $$('[data-revele]')
     .filter((el) => !hero || !hero.contains(el))
     .map((el) => {
@@ -882,7 +873,6 @@
   function surGlobal(id) {
     if (id === 'hud') { appliquerHud(); planifier(); }
     else if (id === 'animation') appliquerAnimation();
-    else if (id === 'aimant') { aimant.dir = 0; aimant.aVoir = false; }
     sale = true;
   }
   function surOuverture(ouvert) {
@@ -1001,12 +991,11 @@
       }
     }
     majRevelations(y, false, dt);
-    sur('aimantation', () => majAimant(y, now));
     for (const s of lumieres) sur('lumière', () => { s.maj(y, dt); if (G().animation !== false) s.respirer(now); });
 
     // musique : un média joue vraiment → la nuée glisse vers lui ; sinon vers le programme autonome
     lireHorloge();
-    const musique = horloge.enLecture && horloge.source !== 'virtuelle';
+    const musique = horloge.enLecture && horloge.source !== 'virtuelle' && !(audio && audio.muted);     // un média muet ne s'entend pas
     const cible = musique ? 1 : 0;
     if (m !== cible) m = cible > m ? Math.min(1, m + dt / FONDU) : Math.max(0, m - dt / FONDU);
     if (sortant) {
@@ -1015,12 +1004,22 @@
       if (sortant.x <= 0 || m <= 0) sortant = null;
     }
     for (const S of scenes) sur('vidéo', () => majScene(S, dt, y));
-    if (scene && !scene.actif && scene.x <= 0 && !scene.relais) scene = null;      // plus personne n'a la main
-    const relais = scenes.some((S) => S.relais || (S.actif && S.son));             // une vidéo porte le son à la place de la musique
-    if (ecoute && !musique && !relais) {   // lecture qui ne démarre pas ou s'arrête d'elle-même : on rend la main
+    if (scene && !scene.actif && scene.x <= 0) scene = null;                       // plus personne n'a la main
+    sur('partage du son', () => majPartage(dt));
+    // Le bouton ne ment pas : si la musique est voulue mais que rien ne sort (lecture refusée, média resté
+    // muet, pause imposée par le navigateur), il revient à Play au bout d'une seconde et demie, et le
+    // prochain geste relancera. Tant que le morceau se télécharge, on patiente (marque est-en-attente).
+    if (ecoute && !musique && !enRelais && !couvrante()) {
       attenteLecture += dt;
-      if (attenteLecture > 8) { ecoute = false; majLecteur(); }
+      const charge = !!audio && !audio.error && audio.networkState === 2 && audio.readyState < 3;
+      if (attenteLecture > (charge ? 12 : 1.5)) {
+        ecoute = false;
+        if (lecteur) sur('lecteur.pause', () => lecteur.pause());
+        armerGeste();
+        majLecteur();
+      }
     } else attenteLecture = 0;
+    if (attenteVue !== (ecoute && !couvrante() && !musique)) majLecteur();
 
     // calque : opacité CSS = réglage « Opacité globale », fixe ; à 0 le canvas n'est plus composé
     const params = V() ? Object.assign({}, V()) : null;
@@ -1082,8 +1081,8 @@
       'figures ' + fig,
       'opacité globale ' + Math.round(dern.opacite * 100) + ' %  v ' + f(dern.v, 0) + ' px/s  barre ' + f(dern.barre) + (nueeOk() ? '' : '  nuée inactive') + (ALLEGE ? '  allégé (' + raisonAllege + ')' : '') +
         (figureForcee() ? '  figure ' + figureForcee() : '') + (attenteGeste ? '  lecture auto en attente d\'un geste' : ''),
-      'vidéo ' + ((scene || scenes[0]) ? ((scene || scenes[0]).actif ? 'active' : 'hors champ') + '  part ' + f(lisse((scene || scenes[0]).x)) + ((scene || scenes[0]).son ? '  son' : '  muette') + ((scene || scenes[0]).relais ? '  relais de la musique' : '') : '—') +
-        '   aimant ' + (aimantActif() ? (aimant.auto ? 'trajet → ' + Math.round(aimant.auto.cible) : aimant.trajet ? 'suspendu (trajet programmé)' : 'prêt') : 'coupé') +
+      'vidéo ' + ((scene || scenes[0]) ? ((scene || scenes[0]).actif ? 'active' : 'hors champ') + '  part ' + f(lisse((scene || scenes[0]).x)) + ((scene || scenes[0]).son ? '  son' : '  muette') + (enRelais ? '  la musique attend' : '') : '—') +
+        '   musique effacée ' + f(lisse(duck)) + (volumeFixe ? ' (volume fixe)' : '') +
         '   lumière ' + (lumieres.length ? lumieres.map((s) => f(s.p < 0 ? 0 : s.p)).join(' ') : '—'),
     ].join('\n');
   }
@@ -1092,8 +1091,8 @@
   function etatScene(S) {
     if (!S) return null;
     const v = S.v;
-    return { id: S.el.id, actif: S.actif, vue: S.vue, x: S.x, son: S.son, relais: S.relais, sonore: S.sonore, youtube: S.youtube, n: S.liste.length, i: S.i,
-      pauseVoulue: S.pauseVoulue, muette: v ? v.muted : null, enPause: v ? v.paused : null, t: v ? v.currentTime : 0, volume: v ? v.volume : 0, src: v ? v.getAttribute('src') : null, piste: !!S.piste };
+    return { id: S.el.id, actif: S.actif, vue: S.vue, x: S.x, son: S.son, relais: enRelais && couvrante() === S, couvre: couvrante() === S, sonore: S.sonore, youtube: S.youtube, n: S.liste.length, i: S.i,
+      pauseVoulue: S.pauseVoulue, musiqueVoulue: S.musiqueVoulue, muette: v ? v.muted : null, enPause: v ? v.paused : null, t: v ? v.currentTime : 0, volume: v ? v.volume : 0, src: v ? v.getAttribute('src') : null, piste: !!S.piste };
   }
   function etat() {
     const st = nuee ? sur('nuee.stats', () => nuee.stats(), null) : null;
@@ -1112,8 +1111,9 @@
       nueeVideo: nueeVideo ? { visible: !nueeVideo.hidden, joue: !nueeVideo.paused && !nueeVideo.ended } : null,
       video: etatScene(scene || scenes[0] || null),
       videos: scenes.map(etatScene),
-      volumeMusique: audio ? audio.volume : null,
-      aimant: { actif: aimantActif(), auto: aimant.auto ? aimant.auto.cible : null, trajet: aimant.trajet ? aimant.trajet.cible : null, dir: aimant.dir, n: aimant.n, zones: zones.map((z) => ({ id: z.el.id, haut: Math.round(z.haut), h: Math.round(z.h) })) },
+      volumeMusique: audio ? audio.volume : null, musiqueMuette: audio ? audio.muted : null, musiqueEnPause: audio ? audio.paused : null,
+      audible: ecoute && !couvrante(), enRelais, duck, volumeFixe, prefSonVideo,
+      sections: zones.map((z) => ({ id: z.el.id, haut: Math.round(z.haut), h: Math.round(z.h) })),
       lumieres: lumieres.map((s) => ({ id: s.section.id, preset: s.nom, pret: s.pret, p: s.p, cible: s.cible, visible: s.visible, composition: s.cle })),
     };
   }
@@ -1146,6 +1146,7 @@
     get video() { return scene || scenes[0] || null; },
     get videos() { return scenes; },
     videoSuivante(id) { const S = scenes.find((x) => x.el.id === id) || scenes[0]; if (S) changerVideo(S, S.i + 1); return S ? S.i : -1; },
+    videoAller(id, i) { const S = scenes.find((x) => x.el.id === id) || scenes[0]; if (S) changerVideo(S, Number(i)); return S ? S.i : -1; },
   };
 
   /* ---------- amorçage ---------- */

@@ -10,11 +10,11 @@
   <meta name="robots" content="noindex">
   <link rel="icon" href="data:,">
 
-  <link rel="stylesheet" href="css/polices.css?v=20261201a">
+  <link rel="stylesheet" href="css/polices.css?v=20261202b">
 
-  <link rel="stylesheet" href="css/etourneaux.css?v=20261201a">
-  <link rel="stylesheet" href="css/site.css?v=20261201a">
-  <link rel="stylesheet" href="css/reglages.css?v=20261201a">
+  <link rel="stylesheet" href="css/etourneaux.css?v=20261202b">
+  <link rel="stylesheet" href="css/site.css?v=20261202b">
+  <link rel="stylesheet" href="css/reglages.css?v=20261202b">
 
   <script>
     document.documentElement.classList.add('js');
@@ -26,10 +26,10 @@
   </script>
   <!-- Réglages du site (data/site.js : langues, blocs visibles ; la couleur de fond est dans css/reglages.css), libellés de l'interface (data/libelles.js)
        et textes éditables (data/textes.js), puis langue et dictionnaire : avant tout le reste (pose <html lang>, prépare le menu) -->
-  <script src="data/site.js?v=20261201a"></script>
-  <script src="data/libelles.js?v=20261201a"></script>
-  <script src="data/textes.js?v=20261201a"></script>
-  <script src="js/contenu.js?v=20261201a"></script>
+  <script src="data/site.js?v=20261202b"></script>
+  <script src="data/libelles.js?v=20261202b"></script>
+  <script src="data/textes.js?v=20261202b"></script>
+  <script src="js/contenu.js?v=20261202b"></script>
 </head>
 <body>
 
@@ -357,14 +357,14 @@
             <!-- LETTRE-STATIQUE:DEBUT (repli sans JavaScript, généré par Pupitre, ne pas modifier à la main) -->
             <p class="texte" data-t="lettre.texte">The month's concerts and news, once a month.</p>
             <!-- LETTRE-STATIQUE:FIN -->
-            <!-- Inscription à la lettre : l'adresse part à Pupitre (pupitre/inscription.php), qui envoie un e-mail de
-                 confirmation ; l'inscription n'est effective qu'après ce clic (js/sections.js, installerLettre). Le
-                 champ « site_web » est un piège à robots : il reste vide. Sans script, Pupitre répond par une page.
+            <!-- Inscription à la lettre : l'adresse part à Pupitre (pupitre/inscription.php), qui l'inscrit aussitôt
+                 et envoie un e-mail qui le confirme (02/12/2026 : plus de lien à cliquer ; js/sections.js,
+                 installerLettre). Le champ « b7q » est un piège à robots : il reste vide. Sans script, Pupitre répond par une page.
                  Les réseaux : des pictogrammes de la hauteur du bouton (Instagram, Facebook, YouTube, LinkedIn). -->
             <form class="lettre" action="pupitre/inscription.php" method="post" data-lettre>
               <input type="hidden" name="langue" value="en">
               <input type="hidden" name="origine" value="site">
-              <div class="lettre__piege" aria-hidden="true"><label for="lettre-site" data-t="lettre.piege">Leave this field empty</label><input type="text" id="lettre-site" name="site_web" tabindex="-1" autocomplete="off"></div>
+              <div class="lettre__piege" aria-hidden="true"><label for="lettre-b7q" data-t="lettre.piege">Leave empty</label><input type="text" id="lettre-b7q" name="b7q" tabindex="-1" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other"></div>
               <label class="sr-only" for="lettre-mail" data-t="lettre.champ">Email address</label>
               <input class="champ" id="lettre-mail" type="email" name="email" autocomplete="email" placeholder="Email address" data-t-attr="placeholder:lettre.champ" required>
               <div class="lettre__rang">
@@ -448,19 +448,19 @@
   <audio data-audio preload="none"></audio>
 
   <!-- Données, puis rendu synchrone, avant le moteur qui recense les [data-revele] à son chargement -->
-  <script src="data/agenda.js?v=20261201a"></script>
-  <script src="data/playlist.js?v=20261201a"></script>
-  <script src="data/visuels.js?v=20261201a"></script>
-  <script src="data/disques.js?v=20261201a"></script>
-  <script src="data/presse.js?v=20261201a"></script>
-  <script src="data/orchestres.js?v=20261201a"></script>
-  <script src="data/cartes.js?v=20261201a"></script>
-  <script src="data/parcours.js?v=20261201a"></script>
-  <script src="data/telechargements.js?v=20261201a"></script>
-  <script src="data/contacts.js?v=20261201a"></script>
-  <script src="data/reseaux.js?v=20261201a"></script>
-  <script src="js/agenda.js?v=20261201a"></script>
-  <script src="js/sections.js?v=20261201a"></script>
+  <script src="data/agenda.js?v=20261202b"></script>
+  <script src="data/playlist.js?v=20261202b"></script>
+  <script src="data/visuels.js?v=20261202b"></script>
+  <script src="data/disques.js?v=20261202b"></script>
+  <script src="data/presse.js?v=20261202b"></script>
+  <script src="data/orchestres.js?v=20261202b"></script>
+  <script src="data/cartes.js?v=20261202b"></script>
+  <script src="data/parcours.js?v=20261202b"></script>
+  <script src="data/telechargements.js?v=20261202b"></script>
+  <script src="data/contacts.js?v=20261202b"></script>
+  <script src="data/reseaux.js?v=20261202b"></script>
+  <script src="js/agenda.js?v=20261202b"></script>
+  <script src="js/sections.js?v=20261202b"></script>
   <script>
     try { window.SiteContenu.appliquer(document); }
     catch (e) { document.documentElement.classList.remove('i18n-attente'); console.error(e); }
@@ -470,17 +470,17 @@
   </script>
 
   <!-- Bibliothèques : versions figées, servies par le site (js/lib/) -->
-  <script src="js/lib/lenis-1.1.14.min.js?v=20261201a"></script>
-  <script src="js/lib/gsap-3.12.5.min.js?v=20261201a"></script>
+  <script src="js/lib/lenis-1.1.14.min.js?v=20261202b"></script>
+  <script src="js/lib/gsap-3.12.5.min.js?v=20261202b"></script>
 
   <!-- Moteur de la nuée, animations des blocs visuels (registre et modules) et lecteur de musique -->
-  <script src="js/lumiere.js?v=20261201a"></script>
-  <script src="js/animations.js?v=20261201a"></script>
-  <script src="js/parametres.js?v=20261201a"></script>
-  <script src="js/musique.js?v=20261201a"></script>
-  <script src="js/sync.js?v=20261201a"></script>
-  <script src="js/nuee.js?v=20261201a"></script>
-  <script src="js/reglages.js?v=20261201a"></script>
-  <script src="js/main.js?v=20261201a"></script>
+  <script src="js/lumiere.js?v=20261202b"></script>
+  <script src="js/animations.js?v=20261202b"></script>
+  <script src="js/parametres.js?v=20261202b"></script>
+  <script src="js/musique.js?v=20261202b"></script>
+  <script src="js/sync.js?v=20261202b"></script>
+  <script src="js/nuee.js?v=20261202b"></script>
+  <script src="js/reglages.js?v=20261202b"></script>
+  <script src="js/main.js?v=20261202b"></script>
 </body>
 </html>
