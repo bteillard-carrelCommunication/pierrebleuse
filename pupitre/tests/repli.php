@@ -16,6 +16,7 @@ require __DIR__ . '/../inclus/config.php';
 require RACINE . '/inclus/fonctions.php';
 require RACINE . '/inclus/site/export.php';
 require RACINE . '/inclus/site/repli.php';
+require RACINE . '/inclus/pages_site.php';      // repli_zones() y prend les zones des pages de texte (aucune ici : sans base, elles restent telles quelles)
 
 $racine = realpath($argv[1] ?? RACINE . '/..');
 $exports = [];

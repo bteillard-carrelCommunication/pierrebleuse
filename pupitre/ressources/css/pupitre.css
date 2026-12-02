@@ -1447,3 +1447,24 @@ th.est-filtree .entete__filtre { opacity: 1; color: var(--primaire-encre, var(--
 .version__listes h3 { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.6rem; }
 .version__liste { margin: 0; padding: 0 0 0 1.1rem; display: grid; gap: 0.5rem; line-height: 1.5; }
 .version__liste li::marker { color: var(--texte-doux); }
+
+/* ---------- Pages légales (Site internet › Pages légales) : rédaction en texte simple, aperçu du rendu ---------- */
+.champ--page textarea { font: 0.875rem/1.55 var(--mono); min-height: 18rem; }
+.memo { display: grid; gap: 0.15rem; margin: 0 0 1rem; }
+.memo dt { margin-top: 0.7rem; font-weight: 600; font-size: var(--t-sm); color: var(--texte); }
+.memo dt:first-child { margin-top: 0; }
+.memo dd { margin: 0; font-size: var(--t-sm); color: var(--texte-doux); line-height: 1.5; }
+.rendu { margin: -0.4rem 0 1.5rem; }
+.rendu__page { padding: 1.2rem 1.3rem; background: var(--sombre); color: #ece7dd; border-radius: var(--r-md); font-size: var(--t-base); line-height: 1.6; overflow-wrap: anywhere; }
+.rendu__page > :first-child { margin-top: 0; }
+.rendu__page h2 { font: 500 1.15rem var(--police); letter-spacing: 0; color: #fff; margin: 1.6rem 0 0.6rem; }
+.rendu__page p { margin: 0 0 0.7rem; }
+.rendu__page a { color: #c5cdd6; }
+.rendu__page ul { margin: 0 0 0.7rem; padding-left: 1.1rem; }
+.rendu__page li { margin-bottom: 0.3rem; }
+.rendu__page dl { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: 0.4rem 1.2rem; margin: 0 0 0.7rem; }
+.rendu__page dt { font-size: var(--t-xs); letter-spacing: var(--approche-libelle); text-transform: uppercase; color: #a8a297; padding-top: 0.2rem; }
+.rendu__page dd { margin: 0; }
+.rendu__page mark, .rendu__page .a-completer { background: none; color: #ffb38a; border-bottom: 1px dotted currentColor; }
+.rendu__page .legal__maj { margin-top: 1.4rem; font-size: var(--t-sm); color: #a8a297; }
+@media (max-width: 720px) { .rendu__page dl { display: block; } .rendu__page dd { margin-bottom: 0.7rem; } }

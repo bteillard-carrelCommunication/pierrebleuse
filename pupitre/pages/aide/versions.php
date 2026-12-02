@@ -13,6 +13,19 @@
 defined('PUPITRE') or exit;
 
 const NOTES_DE_VERSION = [
+    '1.4' => [
+        'date' => '2026-12-02',
+        'titre' => 'Retour de préproduction',
+        'evolutions' => [
+            'Site internet › Pages légales : les mentions légales, la confidentialité et les crédits se rédigent dans Pupitre, une fois par langue, en texte simple.',
+            'Pages légales : les passages « à compléter » se comptent page par page, pour ne pas les oublier avant l\'ouverture.',
+            'Site, musique : une réglette de volume dans le lecteur de la barre du haut.',
+            'Site, vidéos : une réglette de volume dans les commandes des vidéos, commune à « Visuel 2 » et « Visuel 3 ».',
+            'Site, crédits : la direction artistique de l\'identité visuelle est nommée, avec son lien.',
+            'Site, pied de page : « Pause de l\'animation », « Réglages de la nuée » et « Version allégée » ne paraissent plus. Ils reviennent en ajoutant ?debug à l\'adresse du site.',
+        ],
+        'corrections' => [],
+    ],
     '1.3' => [
         'date' => '2026-12-02',
         'titre' => 'Retours de recette et du client',

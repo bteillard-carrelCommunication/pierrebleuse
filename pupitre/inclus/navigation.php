@@ -53,6 +53,7 @@ const NAVIGATION = [
     'site' => ['libelle' => 'Site internet', 'icone' => 'site', 'entrees' => [
         ['Textes du site', 'blocs', [], 'contenus', ['blocs', 'bloc', 'textes'], 'textes'],
         ['Blocs visuels', 'visuels', [], 'contenus', ['visuels'], 'visuels'],
+        ['Pages légales', 'pages_site', [], 'contenus', ['pages_site'], 'textes'],
         ['@' => 'Données'],
         ['Playlist', 'musiques', [], 'contenus', ['musiques'], 'playlist'],
         ['Téléchargements', 'contenu', ['type' => 'telechargements'], 'contenus', ['contenu:telechargements'], 'telechargements'],

@@ -338,9 +338,15 @@ def preflight(c):
     if noindex:
         p.append(('decision', f'{len(noindex)} page(s) en noindex : le site ne sera pas indexé tant que la balise reste', ', '.join(noindex),
                   'Volontaire tant que le site n\'est pas ouvert. À retirer le jour de l\'ouverture (6 fichiers), puis refabriquer.'))
-    if re.search(r'js/reglages\.js', lire('index.html')):
-        p.append(('decision', 'Panneau de réglages de la nuée, rouage et paramètres de mise au point encore dans la page d\'accueil',
-                  'index.html charge js/reglages.js', 'Le mode d\'emploi du site prévoit de les retirer avant le lancement en gardant la pause de l\'animation.'))
+    # depuis le 02/12/2026, le panneau de réglages et ses liens du pied ne se chargent qu'en mode debug (?debug, #debug) :
+    # seule une balise écrite en dur dans la page serait une erreur
+    if re.search(r'(?m)^\s*<script src="js/reglages\.js', lire('index.html')):
+        p.append(('decision', 'Panneau de réglages de la nuée chargé pour tous les visiteurs',
+                  'index.html charge js/reglages.js hors du mode debug', 'Il ne doit être écrit que par le script du mode debug (?debug).'))
+    elif 'data-pause-animation' not in lire('index.html'):
+        p.append(('decision', 'La pause de l\'animation n\'est plus offerte au visiteur (elle ne paraît qu\'avec ?debug)',
+                  'critère d\'accessibilité WCAG 2.2.2 : seul le réglage « réduire les animations » du système arrête la nuée',
+                  'Retour de préproduction du 02/12/2026 : choix assumé. À revoir si un audit d\'accessibilité est demandé.'))
     return p
 
 
@@ -676,7 +682,7 @@ def main():
 
     # ---- ce que la mise à jour demande en ligne : migrations à passer, variables d'environnement nouvelles ----
     arbre_ref = ref.arbre() if ref else set()
-    migrations_a_jouer = sorted(Path(m).stem for m in liste if m.startswith('pupitre/sql/migrations/') and re.search(r'/\d{3}-', m) and m not in arbre_ref)
+    migrations_a_jouer = sorted(Path(m).stem for m in liste if re.fullmatch(r'pupitre/sql/migrations/\d{3}-[^/]+\.php', m) and m not in arbre_ref)      # les fichiers de migration seuls, pas leurs données (donnees/020-pages/…)
     env_ref = ref.fichier('pupitre/.env.exemple') if ref else None
     env_nouvelles = sorted(variables_env(lire('pupitre/.env.exemple')) - variables_env(env_ref.decode('utf-8', 'ignore') if env_ref else ''))
 

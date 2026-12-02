@@ -16,6 +16,35 @@ qu'elle était après les retours du 13/11/2026 ; ce qui n'est pas repris dans �
 27/11/2026 » n'a pas changé (nuée, moteur, matrice, barre du haut, aimantation, musique, lumière,
 pages légales), et là où les deux se contredisent, c'est la section du 27/11 qui dit vrai.
 
+## Intervention du 02/12/2026, retour de préproduction : ce qui a changé sur le site
+
+Là où cette section et les suivantes se contredisent, c'est celle-ci qui dit vrai. Version 1.4 des notes de version de Pupitre.
+
+- **Outils de mise au point : seulement en mode debug.** « Pause de l'animation », « Réglages de la nuée » et « Version
+  allégée » ne sont plus dans le pied de page. Ils n'existent qu'avec `?debug` (ou `?debug=1`) dans l'adresse, ou `#debug` ;
+  `?debug=0` vaut « hors debug ». Hors de ce mode, rien n'est chargé : le `<p class="pied__outils">` n'est plus dans
+  `index.html`, `js/reglages.js` n'est écrit que par le petit script en ligne qui précède `js/main.js` (`window.__debug`,
+  `document.write` pour garder l'ordre de chargement), la touche `P` et `?panneau=1` ne font rien, et un réglage de nuée
+  mémorisé dans le navigateur (`pb-nuee-reglages-v1`) n'est plus lu. En debug, `js/main.js` construit les trois liens dans
+  `.pied__credit` et tout marche comme avant. La nuée a exactement les mêmes paramètres avec ou sans le panneau.
+  `?lite=1`, `?lite=0`, `?hud=1`, le gouverneur d'images par seconde et le mouvement réduit sont inchangés.
+  **Conséquence d'accessibilité** : la pause de l'animation (WCAG 2.2.2) n'est plus offerte au visiteur ; seul le réglage
+  « réduire les animations » de son système arrête la nuée. Choix du retour de préproduction, signalé par le paquet.
+- **Deux réglettes de volume** (`input type="range"`, classe `.volume`, construites par `js/main.js`). Celle de la musique
+  est dans le lecteur de la barre du haut (`.mini__volume`, préférence `pb-volume-musique`) ; celle des vidéos est dans
+  les commandes de chaque bloc vidéo, à droite du bouton de son (`.visuel__volume`, préférence `pb-volume-video`, une seule
+  valeur pour « Visuel 2 » et « Visuel 3 »). Ce sont des niveaux maîtres, de 0 à 1, gardés en `localStorage` : ils multiplient
+  les volumes des fondus et du relais musique ↔ vidéo, sans changer cette logique. Réglette vidéo à zéro n'est pas « muet » :
+  le bouton de son garde son rôle. Là où le navigateur ne laisse pas régler le volume par script (iPhone, iPad :
+  `volumeFixe`), aucune réglette n'est construite ; sous 720 px elles sont masquées (les touches de l'appareil). Libellés
+  `lecteur.volume` et `video.volume`. `__h4.etat()` expose `niveauMusique` et `niveauVideo`.
+- **Pages légales rédigées dans Pupitre.** `mentions-legales.html`, `confidentialite.html` et `credits.html` portent des
+  repères `PAGE-MENTIONS-STATIQUE`, `PAGE-CONFIDENTIALITE-STATIQUE`, `PAGE-CREDITS-STATIQUE` : leur texte est écrit par la
+  publication, depuis Pupitre › Site internet › Pages légales (voir `pupitre/LISEZ-MOI.md`). Ne plus les modifier à la main.
+  Les crédits nomment la direction artistique de l'identité visuelle ; la confidentialité dit que le volume choisi est gardé
+  dans le navigateur.
+- **Essais** : `outils/tests-site.py` gagne les parties `volume` et `debug` (189 contrôles).
+
 ## Intervention du 02/12/2026 (recette et retour client) : ce qui a changé sur le site
 
 Là où cette section et les suivantes se contredisent, c'est celle-ci qui dit vrai. Les mêmes changements, dits
@@ -730,8 +759,10 @@ dossier avant la mise en ligne.
 Trois pages, liées depuis le pied de page de toutes les pages : `mentions-legales.html`,
 `confidentialite.html`, `credits.html`. Chacune est rédigée en entier en français et en anglais
 (un bloc `data-langue-bloc` par langue, `js/contenu.js` affiche celui de la langue courante).
+**Depuis le 02/12/2026, leur texte se rédige dans Pupitre** (Site internet › Pages légales) et la publication
+l'écrit entre les repères `PAGE-…-STATIQUE` de chaque page : ne plus le modifier dans le fichier.
 
-Les passages à fournir sont balisés `<mark class="a-completer">` et s'affichent en ambre :
+Les passages à fournir sont balisés `<mark class="a-completer">` (dans Pupitre : `==passage==`) et s'affichent en ambre :
 
 | Page | À compléter |
 |---|---|
@@ -746,7 +777,7 @@ d'Ortus Creatio »). Données lues dans l'annuaire public des entreprises (Pappe
 automatique) ; le capital n'y figure pas. TVA calculée depuis le SIREN.
 
 La page de confidentialité décrit ce que fait le site aujourd'hui : pas de cookie, les préférences
-dans le navigateur (langue, musique en pause, version allégée), polices et bibliothèques servies par
+dans le navigateur (langue, volume de la musique et des vidéos, musique en pause, version allégée), polices et bibliothèques servies par
 le site, et la lettre d'information (adresse e-mail, inscription directe confirmée par un mail, Mailjet, désinscription). La
 tenir à jour si un outil de mesure ou un service tiers est ajouté.
 
@@ -766,7 +797,8 @@ de la langue de référence (le français). Voir « Intervention du 27/11/2026 �
 | `?lang=fr`, `?lang=en` | langue |
 | `?date=AAAA-MM-JJ` | date de référence de l'agenda |
 | `?muet=1` | pas de lecture automatique |
-| `?panneau=1` | ouvre le panneau de réglages |
+| `?debug`, `?debug=1`, `#debug` | mode debug : les trois outils du pied de page (pause de l'animation, réglages de la nuée, version allégée) et le panneau de réglages sont chargés |
+| `?panneau=1` | en mode debug seulement : ouvre le panneau de réglages |
 | `?hud=1` | affiche le HUD (cadence, sources, volume, boule, vidéo, musique effacée, lumière) |
 | `?figure=traine`, `masse`, `voile`, `fil` | impose une figure |
 | `?t=104` | fige la nuée à 104 s du titre en cours |
@@ -904,8 +936,8 @@ rien n'en dépend).
 
 ## À retirer ou à faire avant la mise en ligne
 
-- Retirer le lien « Réglages de la nuée » du pied de page, la touche `P`, le HUD, les paramètres
-  d'adresse de mise au point (`?panneau=1`, `?hud=1`, `?figure=`, `?t=`).
+- Fait le 02/12/2026 : le lien « Réglages de la nuée », la touche `P` et `?panneau=1` ne vivent plus qu'en mode
+  debug (`?debug`). Restent le HUD et les paramètres d'adresse de mise au point (`?hud=1`, `?figure=`, `?t=`).
 - Retirer la mention « Site en construction » du pied de page et `<meta name="robots" content="noindex">`.
 - Héberger sur le site les polices (Google Fonts) et les bibliothèques (Lenis, GSAP), ou garder
   les mentions correspondantes de la page de confidentialité.
@@ -914,7 +946,7 @@ rien n'en dépend).
   faux articles »), publier, puis retirer `data/presse-exemples.js` et `assets/presse/exemples/`.
 - `_archives/`, `_sources/`, `docs/` et `pupitre/` ne se déploient pas avec le site statique.
 
-À garder : « Pause de l'animation » dans le pied de page.
+« Pause de l'animation » : retirée du pied de page le 02/12/2026 (retour de préproduction), elle ne paraît plus qu'en mode debug.
 
 ## Vérifications du 13/11/2026 (Chrome headless, rendu Metal)
 

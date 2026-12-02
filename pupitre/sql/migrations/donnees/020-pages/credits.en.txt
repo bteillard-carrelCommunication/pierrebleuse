@@ -1,0 +1,31 @@
+## Photographs
+
+Pierre Bleuse conducting the orchestra :: ==Photographer to be completed==
+Pierre Bleuse, open hands :: ==Photographer to be completed==
+Pierre Bleuse on stage, beside the harpsichord :: ==Photographer to be completed==
+
+## Music
+
+Tchaikovsky, Symphony No. 6, “Pathétique”, IV :: Excerpt. Musopen recording, public domain.
+Berlioz, *Symphonie fantastique* :: Pierre Bleuse, SWR Symphonieorchester. Filmed by ARD Klassik. ==Permission to be confirmed==
+*The Centenary of Pierre Boulez* :: Ensemble intercontemporain & Friends. Filmed by ARTE Concert. ==Permission to be confirmed==
+
+## Video
+
+Filmed concert :: Pablo Casals Festival, Prades, 2022 (edited excerpts), with D. Müller-Schott and Pierre Bleuse. © Festival Pablo Casals de Prades. ==Source and permission to be confirmed==
+
+## Map
+
+Base map: Natural Earth, public domain.
+
+## Typefaces
+
+Inria Serif (Black[Foundry], for Inria) and Inter (Rasmus Andersson), under the SIL Open Font License.
+
+## Design and development
+
+Carrel Communication, [carrel-communication.com](https://carrel-communication.com/): design, development and hosting.
+
+Art direction of the visual identity: [Philippe Pouyfourcat](https://www.linkedin.com/in/philippe-pouyfourcat/).
+
+Animation: GSAP (GreenSock) and Lenis (darkroom.engineering) libraries.

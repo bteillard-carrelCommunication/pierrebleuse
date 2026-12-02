@@ -17,6 +17,7 @@ Parties (toutes par défaut) :
   visuels    éléments d'un bloc : ordre par la liste (flèches, enregistré aussitôt), lien d'une vidéo, cadrage sur un seul axe
   citations  réglage de la durée, export (data/site.js), zone de repli de l'ouverture
   lettre     inscription sans double confirmation : confirmée d'emblée, mail de bienvenue consigné, piège renommé
+  pages      les pages légales : écran, rédaction, aperçu, publication, rendu sur le site
   versions   la page « Nouveautés » : versions, évolutions et corrections ; lien du menu
 """
 import json, os, secrets, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
@@ -480,6 +481,94 @@ def partie_lettre(c):
     php("bd_requete(\"DELETE FROM lettre_inscrits WHERE email LIKE 'recette-%@essai.pupitre.test'\"); bd_requete('DELETE FROM lettre_tentatives');")
 
 
+# ------------------------------------------------------------------ pages légales (mentions, confidentialité, crédits)
+pages_avant = None
+
+
+def b64(valeur):
+    import base64
+    return base64.b64encode(json.dumps(valeur).encode()).decode()
+
+
+def partie_pages(c):
+    global pages_avant
+    print('\n== pages légales : rédaction dans Pupitre, publication')
+    pages_avant = phpj('$p = pages_site_lire()["credits"] ?? []; echo json_encode(["fr" => $p["fr"]["texte"] ?? "", "en" => $p["en"]["texte"] ?? ""]);')
+    aller(c, 'pages_site')
+    saine(c, 'pages légales')
+    lignes = c.js('''Array.prototype.map.call(document.querySelectorAll('table.tableau tbody tr'), function (tr) {
+      return { nom: tr.querySelector('th').textContent.trim(), langues: tr.children[1].textContent.trim(), manques: tr.children[2].textContent.trim() }; })''')
+    verifier('trois pages : mentions légales, confidentialité, crédits', [x['nom'] for x in lignes] == ['Mentions légales', 'Confidentialité', 'Crédits'], lignes)
+    verifier('chacune est rédigée en français et en anglais (textes repris des pages du site)', all(x['langues'] == 'FR, EN' for x in lignes), lignes)
+    verifier('les passages « à compléter » sont comptés, page par page', all('passage' in x['manques'] for x in lignes), [x['manques'] for x in lignes])
+    menu = c.js('''(function () { var a = Array.prototype.find.call(document.querySelectorAll('a[href*="page=pages_site"]'), function (a) { return !a.closest('main') && /Pages légales/.test(a.textContent); });
+      return a ? (a.getAttribute('aria-current') || a.className || 'présent') : null; })()''')
+    verifier('« Pages légales » est au menu', menu is not None, menu)
+
+    aller(c, 'pages_site', cle='credits')
+    saine(c, 'rédaction des crédits')
+    zones = c.js('Array.prototype.map.call(document.querySelectorAll("form[data-page-texte] textarea"), function (t) { return t.name; })')
+    verifier('une zone de texte par langue du site, le français d\'abord', zones == ['texte[fr]', 'texte[en]'], zones)
+    verifier('le titre de la page se règle sur le même écran', c.js('!!document.querySelector(\'form[data-page-texte] input[name="lib[legal.credits][texte_en]"]\')'))
+    fr = c.js('document.querySelector(\'textarea[name="texte[fr]"]\').value')
+    verifier('les crédits nomment la direction artistique de l\'identité visuelle, avec son lien', '[Philippe Pouyfourcat](https://www.linkedin.com/in/philippe-pouyfourcat/)' in (fr or ''), (fr or '')[-400:])
+    verifier('le rappel de mise en forme est à côté', (c.js('document.querySelectorAll("aside .memo dt").length') or 0) >= 7)
+
+    # une modification : un titre, un lien, un passage à compléter, et une balise qui ne doit jamais passer
+    essai = "\n\n## Essai de recette\n\nLigne d'essai avec [un lien](https://essai.pupitre.test/x), ==un manque== et <script>window.__pirate = 1</script>."
+    c.js('(function (v) { var t = document.querySelector(\'textarea[name="texte[fr]"]\'); t.value = t.value + v; })(%s)' % json.dumps(essai))
+    c.js('document.querySelector(\'form[data-page-texte] button[type="submit"]\').click()')
+    attendre_page(c)
+    saine(c, 'crédits enregistrés')
+    corps = c.js('document.body.innerText') or ''
+    verifier('« Enregistré », et le site suivra à la publication', 'Enregistré' in corps and 'prochaine publication' in corps, corps[:200])
+    en_base = phpj('echo json_encode(pages_site_lire()["credits"]["fr"]);')
+    verifier('le texte est en base, avec sa date et son auteur', en_base['texte'].endswith('</script>.') and bool(en_base['modifie_le']) and en_base['modifie_par'] != '', {k: str(v)[-60:] for k, v in en_base.items()})
+    rendu = c.js('''(function () { var d = document.querySelector('details.rendu'); d.open = true; var r = d.querySelector('.rendu__page');
+      var h = Array.prototype.map.call(r.querySelectorAll('h2'), function (x) { return x.textContent; });
+      return { titre: h.indexOf('Essai de recette') >= 0, lien: !!r.querySelector('a[href="https://essai.pupitre.test/x"]'),
+               manque: Array.prototype.some.call(r.querySelectorAll('mark.a-completer'), function (m) { return m.textContent === 'un manque'; }),
+               script: r.querySelectorAll('script').length, pirate: typeof window.__pirate, texte: r.textContent.indexOf('<script>window.__pirate = 1</script>') >= 0 }; })()''')
+    verifier('l\'aperçu du rendu compose le titre, le lien et le passage à compléter', bool(rendu) and rendu['titre'] and rendu['lien'] and rendu['manque'], rendu)
+    verifier('une balise saisie s\'affiche comme du texte, elle n\'est jamais exécutée', bool(rendu) and rendu['script'] == 0 and rendu['pirate'] == 'undefined' and rendu['texte'], rendu)
+    journal = phpj('echo json_encode(bd_valeur("SELECT objet_libelle FROM journal WHERE objet_type = \'page\' ORDER BY id DESC LIMIT 1"));')
+    verifier('la modification est au journal', journal == 'Crédits (FR)', journal)
+
+    # la publication : la page du site est réécrite entre ses repères
+    etat = phpj('$e = publication_etat(); $f = $e["fichiers"]["credits.html"]; echo json_encode(["etat" => $f["etat"], "h2" => str_contains($f["apres"], "<h2>Essai de recette</h2>"), '
+                '"script" => str_contains($f["apres"], "<script>window.__pirate"), "echappe" => str_contains($f["apres"], "&lt;script&gt;window.__pirate"), "blocs" => substr_count($f["apres"], "data-langue-bloc=")]);')
+    verifier('l\'écran « Publication » voit la page des crédits modifiée', etat['etat'] == 'modifie' and etat['h2'] and etat['blocs'] == 2, etat)
+    verifier('dans la page publiée aussi, la balise est échappée', etat['echappe'] and not etat['script'], etat)
+    php('publier(true);')
+    for langue, attendu in (('fr', 'Essai de recette'), ('en', None)):
+        c.ouvrir(SITE + 'credits.html?lang=' + langue, 1.2)
+        vu = c.js('''(function () { var b = Array.prototype.filter.call(document.querySelectorAll('[data-langue-bloc]'), function (n) { return !n.hidden; });
+          var a = document.querySelector('.legal:not([hidden]) a[href="https://www.linkedin.com/in/philippe-pouyfourcat/"]');
+          return { blocs: b.map(function (n) { return n.getAttribute('data-langue-bloc'); }), titres: b.length ? Array.prototype.map.call(b[0].querySelectorAll('h2'), function (h) { return h.textContent; }) : [],
+                   lien: a ? { texte: a.textContent, cible: a.target, rel: a.rel } : null, ecarts: window.SiteContenu ? window.SiteContenu.ecarts : null, pirate: typeof window.__pirate }; })()''')
+        verifier('site, crédits en %s : seul le bloc de cette langue est affiché' % langue, bool(vu) and vu['blocs'] == [langue], vu)
+        verifier('… avec le lien de la direction artistique, ouvert dans un nouvel onglet', bool(vu) and bool(vu['lien']) and vu['lien']['texte'] == 'Philippe Pouyfourcat' and vu['lien']['cible'] == '_blank', vu and vu['lien'])
+        if attendu:
+            verifier('… et le texte saisi dans Pupitre', attendu in vu['titres'] and vu['pirate'] == 'undefined', vu['titres'][-3:])
+        verifier('… sans écart entre le HTML statique et les libellés', bool(vu) and vu['ecarts'] == [], vu and vu['ecarts'])
+    erreurs = [e for e in c.erreurs if 'favicon' not in e]
+    c.erreurs.clear()
+    verifier('la page des crédits ne lève aucune erreur', not erreurs, erreurs[:3])
+
+    # un texte vidé : la page n'est plus rédigée dans cette langue, le visiteur lit l'autre
+    php('page_site_enregistrer("credits", ["en" => ""]);')
+    php('publier(true);')
+    c.ouvrir(SITE + 'credits.html?lang=en', 1.2)
+    vu = c.js('Array.prototype.map.call(document.querySelectorAll("[data-langue-bloc]"), function (n) { return [n.getAttribute("data-langue-bloc"), n.hidden]; })')
+    verifier('une page vidée en anglais : le visiteur anglophone lit le français, pas une page blanche', vu == [['fr', False]], vu)
+    c.erreurs.clear()
+    php('page_site_enregistrer("credits", json_decode(base64_decode("%s"), true));' % b64(pages_avant))
+    php('publier(true);')
+    apres = phpj('$p = pages_site_lire()["credits"]; echo json_encode(["fr" => $p["fr"]["texte"], "en" => $p["en"]["texte"]]);')
+    verifier('les textes d\'origine sont remis en place', apres == pages_avant)
+    pages_avant = None
+
+
 # ------------------------------------------------------------------ nouveautés (notes de version)
 def partie_versions(c):
     print('\n== nouveautés : les notes de version')
@@ -488,9 +577,9 @@ def partie_versions(c):
     v = c.js('''Array.prototype.map.call(document.querySelectorAll('section.version'), function (s) {
       var t = Array.prototype.map.call(s.querySelectorAll('h3'), function (h) { return h.textContent.replace(/\\s+/g, ' ').trim(); });
       return { numero: s.querySelector('h2').textContent.trim(), service: /version en service/.test(s.textContent), titres: t, lignes: s.querySelectorAll('.version__liste li').length }; })''')
-    verifier('une section par version, la plus récente d\'abord, depuis la première mise en préproduction', [x['numero'] for x in v] == ['Version 1.3', 'Version 1.2', 'Version 1.1', 'Version 1.0'], [x['numero'] for x in v])
+    verifier('une section par version, la plus récente d\'abord, depuis la première mise en préproduction', [x['numero'] for x in v] == ['Version 1.4', 'Version 1.3', 'Version 1.2', 'Version 1.1', 'Version 1.0'], [x['numero'] for x in v])
     verifier('la version en service est signalée', bool(v) and v[0]['service'] and not any(x['service'] for x in v[1:]), v[:1])
-    verifier('chaque version distingue « Évolutions » et « Corrections »', all(any(t.startswith('Évolutions') for t in x['titres']) for x in v) and all(any(t.startswith('Corrections') for t in x['titres']) for x in v[:3]), [x['titres'] for x in v])
+    verifier('chaque version distingue « Évolutions » et « Corrections »', all(any(t.startswith('Évolutions') for t in x['titres']) for x in v) and all(any(t.startswith('Corrections') for t in x['titres']) for x in v[1:4]), [x['titres'] for x in v])
     verifier('des lignes dans chaque version', all(x['lignes'] >= 5 for x in v), [x['lignes'] for x in v])
     longues = c.js('Array.prototype.filter.call(document.querySelectorAll(".version__liste li"), function (l) { return l.textContent.length > 260; }).length')
     verifier('des formulations courtes : aucune ligne de plus de 260 caractères', longues == 0, longues)
@@ -517,6 +606,8 @@ def nettoyer():
     except Exception as e:  # le reste du nettoyage se fait quand même
         print('  (nettoyage des blocs visuels : %r)' % e)
     php("bd_requete(\"DELETE FROM lettre_inscrits WHERE email LIKE 'recette-%@essai.pupitre.test'\");")
+    if pages_avant:          # la partie « pages » s'est arrêtée en route : les textes d'origine reviennent
+        php('page_site_enregistrer("credits", json_decode(base64_decode("%s"), true));' % b64(pages_avant))
     if alerte_reportee:
         php("alerte_rouvrir(%d);" % alerte_reportee)          # l'alerte reportée par l'essai retrouve sa place
     php("bd_requete(\"DELETE FROM annuaire_comptes WHERE adresse LIKE 'https://essai.pupitre.test/%'\"); bd_requete(\"DELETE FROM annuaire WHERE nom = 'Orchestre d\\'essai (recette)'\");"
@@ -524,7 +615,7 @@ def nettoyer():
 
 
 PARTIES = {'menu': partie_menu, 'bord': partie_bord, 'notifs': partie_notifs, 'veille': partie_veille, 'presse': partie_presse,
-           'visuels': partie_visuels, 'citations': partie_citations, 'lettre': partie_lettre, 'versions': partie_versions}
+           'visuels': partie_visuels, 'citations': partie_citations, 'lettre': partie_lettre, 'pages': partie_pages, 'versions': partie_versions}
 
 
 def main():

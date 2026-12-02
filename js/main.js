@@ -47,7 +47,8 @@
  * défilement) a été retirée le 02/12/2026, à la demande du client : la page ne bouge jamais seule.
  *
  * API de test (window.__h4) : geler(t), degeler(), figure(nom), titre(i), ecouter(), etat(),
- * relayout() ; paramètres d'adresse : figure, hud, t, nolenis, reduit, panneau, muet.
+ * relayout() ; paramètres d'adresse : figure, hud, t, nolenis, reduit, panneau, muet, debug
+ * (mise au point : panneau de la nuée, touche P, liens du pied de page ; « panneau » ne vaut qu'avec lui).
  *
  * Chaque module est optionnel : sans Nuee la page reste lisible, sans Sync ou sans Musique la
  * nuée vole en mode autonome, sans Reglages les valeurs par défaut s'appliquent. Le drapeau
@@ -70,6 +71,10 @@
   const ETROIT = matchMedia('(max-width: 720px)');           // téléphone : la barre du haut est là d'emblée (css/site.css)
   const SANS_LENIS = url.get('nolenis') === '1';
   const NUEE_OFF = url.get('nuee') === '0';                   // pas de nuée, comme sur une machine sans WebGL2 (essais)
+  // Mode de mise au point : adresse chargée avec ?debug (ou ?debug=1) ou #debug. index.html le décide (window.__debug)
+  // et ne charge js/reglages.js que dans ce mode ; hors de lui, ni le panneau de la nuée, ni la touche P, ni les
+  // liens du pied de page (pause de l'animation, réglages de la nuée, version allégée) n'existent.
+  const DEBUG = window.__debug === true;
   // Mode allégé (palier B du site) : demandé par ?lite=1 ou par la préférence « Version allégée » du
   // pied de page (localStorage), imposé quand la nuée est indisponible, ou décidé en cours de route
   // par le gouverneur d'images par seconde (passerEnAllege). ?lite=0 oublie la préférence.
@@ -88,6 +93,8 @@
   const CLE_REGLAGES = 'pb-nuee-reglages-v1';
   const CLE_MUSIQUE = 'pb-musique';         // sessionStorage : '0' si le visiteur a mis la musique en pause
   const CLE_REPRISE = 'pb-musique-reprise'; // sessionStorage : titre et position quand on a quitté la page en musique
+  const CLE_VOLUME_MUSIQUE = 'pb-volume-musique';   // localStorage : niveau de la musique choisi par le visiteur (0 à 1)
+  const CLE_VOLUME_VIDEO = 'pb-volume-video';       // localStorage : niveau du son des vidéos (un seul pour tous les blocs)
   const FONDU = 2.5;                        // s : musique ↔ programme autonome
   const FONDU_TITRE = 2;                    // s : ancien titre → nouveau
   const FONDU_VIDEO = 1.5;                  // s : musique ↔ son de la vidéo d'un bloc visuel
@@ -146,6 +153,21 @@
   const playlists = $$('[data-lecteur]').map((boite) => ({
     boite, bouton: boite.querySelector('[data-playlist]'), volet: boite.querySelector('[data-playlist-volet]'), barre: boite.classList.contains('mini'),
   })).filter((p) => p.bouton && p.volet);
+  // Liens de mise au point du pied de page : construits ici, en mode debug seulement (rien dans le HTML).
+  if (DEBUG) {
+    const boite = $('.pied__credit');
+    if (boite) {
+      const p = document.createElement('p');
+      p.className = 'pied__outils';
+      p.innerHTML =
+        '<button type="button" class="pied__outil" data-pause-animation aria-pressed="false" data-t="pied.pause"></button>' +
+        '<button type="button" class="pied__outil" data-ouvrir-reglages aria-expanded="false" aria-controls="reglages" aria-keyshortcuts="P" data-t="pied.reglages"></button>' +
+        '<button type="button" class="pied__outil" data-allege aria-pressed="false" data-t="pied.allege"></button>';
+      const libelles = [['pied.pause', 'Pause de l\'animation'], ['pied.reglages', 'Réglages de la nuée'], ['pied.allege', 'Version allégée']];
+      Array.from(p.children).forEach((b, k) => { b.textContent = brut(t(libelles[k][0], libelles[k][1])); });
+      boite.appendChild(p);
+    }
+  }
   const boutonsReglages = $$('[data-ouvrir-reglages]');
   const boutonsPause = $$('[data-pause-animation]');
 
@@ -179,7 +201,7 @@
   const L = { vw: innerWidth, vh: innerHeight, cw: innerWidth, ch: innerHeight, dpr: 1, rect: { x: 0, y: 0, w: innerWidth, h: innerHeight } };
   const dern = { v: 0, params: null, opacite: 0, sources: [], barre: 0 };
 
-  if (RG && P) {
+  if (DEBUG && RG && P) {
     panneau = sur('Reglages.creer', () => RG.creer({
       parametres: P, cle: CLE_REGLAGES, forces,
       sousTitre: 'Nuée · un seul mode de vol · touche P',
@@ -229,6 +251,18 @@
   // les relais entre musique et vidéo se font alors net, sans chevauchement.
   let volumeFixe = false;
   if (audio) sur('réglage du volume', () => { const v0 = audio.volume; audio.volume = 0.5; volumeFixe = Math.abs(audio.volume - 0.5) > 0.01; audio.volume = v0; });
+  // Niveaux choisis par le visiteur (réglettes : une pour la musique, dans la barre du haut ; une pour les vidéos,
+  // dans les commandes de chaque bloc vidéo, la même valeur pour tous). Ce sont des niveaux MAÎTRES : ils
+  // multiplient les volumes que les fondus et les relais calculent, sans rien changer à cette logique. Là où le
+  // volume ne se règle pas par script (volumeFixe), il n'y a pas de réglette : ce sont les touches de l'appareil.
+  const lireNiveau = (cle) => { const x = parseFloat(local.lire(cle)); return isFinite(x) ? clamp01(x) : 1; };
+  let niveauMusique = volumeFixe ? 1 : lireNiveau(CLE_VOLUME_MUSIQUE);
+  let niveauVideo = volumeFixe ? 1 : lireNiveau(CLE_VOLUME_VIDEO);
+  // La musique n'est jamais mise à zéro par sa réglette : l'horloge (js/sync.js) remettrait à 1 un volume nul au
+  // moment de lui rendre le son. Réglette à zéro : un millième, inaudible.
+  const PLANCHER = 0.001;
+  const volMusique = () => Math.max(0, Math.min(1, Math.max(PLANCHER, niveauMusique) * (1 - lisse(duck))));
+  const volVideo = (S) => Math.max(0, Math.min(1, niveauVideo * lisse(S.x)));
 
   function chargerPiste(T) {
     if (!T || T.charge || !T.d.piste || !M || typeof M.chargerPiste !== 'function') return;
@@ -455,6 +489,52 @@
     });
   }
 
+  /* ---------- réglettes de volume : musique (barre du haut), vidéos (commandes de chaque bloc vidéo) ---------- */
+  // Construites ici, et seulement là où le volume se règle par script (pas sur iPhone ni iPad : volumeFixe).
+  const reglettesVideo = [];
+  let regletteMusique = null;
+  function montrerNiveau(n, x) {
+    const v = String(Math.round(clamp01(x) * 100));
+    if (n.value !== v) n.value = v;
+    n.style.setProperty('--niveau', v + '%');
+    n.setAttribute('aria-valuetext', v + ' %');
+  }
+  function creerReglette(classe, cle, repli, x, surChoix) {
+    const n = document.createElement('input');
+    n.type = 'range';
+    n.min = '0'; n.max = '100'; n.step = '1';
+    n.className = 'volume ' + classe;
+    const lib = brut(t(cle, repli));
+    n.setAttribute('aria-label', lib);
+    n.title = lib;
+    montrerNiveau(n, x);
+    n.addEventListener('input', () => surChoix(clamp01(Number(n.value) / 100)));
+    return n;
+  }
+  // Le visiteur règle un niveau : il vaut tout de suite (le fondu en cours continue, à ce niveau), et il est mémorisé.
+  function reglerNiveauMusique(x) {
+    niveauMusique = x;
+    local.ecrire(CLE_VOLUME_MUSIQUE, String(Math.round(x * 100) / 100));
+    if (regletteMusique) montrerNiveau(regletteMusique, x);
+    if (audio && !volumeFixe) audio.volume = volMusique();
+  }
+  function reglerNiveauVideo(x) {
+    niveauVideo = x;
+    local.ecrire(CLE_VOLUME_VIDEO, String(Math.round(x * 100) / 100));
+    for (const n of reglettesVideo) montrerNiveau(n, x);
+    for (const S of scenes) if (S.v && S.son && !volumeFixe) S.v.volume = volVideo(S);
+  }
+  if (!volumeFixe && audio) {
+    const barre = playlists.find((p) => p.barre);
+    if (barre) {
+      regletteMusique = creerReglette('mini__volume', 'lecteur.volume', 'Volume de la musique', niveauMusique, reglerNiveauMusique);
+      regletteMusique.setAttribute('data-volume-musique', '');
+      barre.boite.insertBefore(regletteMusique, barre.volet);
+      barre.boite.classList.add('a-volume');
+      racineDoc.classList.add('a-volume-barre');           // css/site.css resserre un peu la barre là où la place manque
+    }
+  }
+
   /* ---------- vidéos des blocs visuels : lecture, commandes propres, partage du son avec la musique ---------- */
   // Une scène par bloc vidéo (js/sections.js les recense : SiteSections.videos). Dans une scène :
   // liste : les vidéos du bloc ; i : celle qui est chargée ; v : l'élément <video> (un seul par bloc) ;
@@ -475,7 +555,7 @@
       youtube: !!(d.elements[0] && d.elements[0].type === 'youtube'), boiteYt: v ? null : q('.visuel__yt'),
       cmd: {
         lecture: q('button[data-video-lecture]'), son: q('button[data-video-son]'), precedente: q('button[data-video-precedente]'), suivante: q('button[data-video-suivante]'),
-        points: Array.from(el.querySelectorAll('[data-video-point]')), cartel: q('[data-video-cartel]'),
+        points: Array.from(el.querySelectorAll('[data-video-point]')), cartel: q('[data-video-cartel]'), boite: q('[data-video-commandes]'), volume: null,
       },
     };
   });
@@ -512,7 +592,7 @@
     if (!v) return;
     if (!oui) { v.muted = true; S.son = false; majCommandes(S); return; }
     v.muted = false;
-    v.volume = volumeFixe ? 1 : Math.max(0.001, lisse(S.x));
+    v.volume = volumeFixe ? 1 : Math.max(PLANCHER, volVideo(S));
     S.son = true;
     S.tSon = performance.now();
     if (S.pauseVoulue || !S.actif) { majCommandes(S); return; }       // en pause, ou hors champ : le son est prêt pour la reprise
@@ -526,7 +606,7 @@
   }
   function reprendreMusique() {
     if (!ecoute || !lecteur) return;
-    if (audio && !volumeFixe) audio.volume = Math.max(0.001, 1 - lisse(duck));
+    if (audio && !volumeFixe) audio.volume = Math.max(PLANCHER, volMusique());
     const l = lecteur;
     Promise.resolve(sur('lecteur.ecouter', () => l.ecouter(), 'virtuelle')).then((r) => {
       if (lecteur !== l || !ecoute || r !== 'virtuelle') return;
@@ -635,6 +715,10 @@
       c.son.setAttribute('aria-pressed', muette ? 'false' : 'true');
       c.son.setAttribute('aria-label', brut(muette ? t('video.son', 'Turn the video sound on') : t('video.muet', 'Mute the video')));
     }
+    if (c.volume) {
+      c.volume.hidden = S.youtube || REDUIT || !S.sonore;   // comme le bouton de son : une vidéo sans son n'a pas de réglette
+      c.volume.classList.toggle('est-muette', !v || v.muted);   // muette : la réglette s'efface un peu, le niveau reste réglable
+    }
     c.points.forEach((b, k) => {
       const on = k === S.i;
       if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
@@ -696,6 +780,13 @@
         majLecteur();
       });
     }
+    if (c.boite && !volumeFixe) {
+      // niveau du son des VIDÉOS : une réglette par bloc, une seule valeur pour tous ; elle ne coupe ni ne rend le son (c'est le bouton)
+      c.volume = creerReglette('visuel__volume', 'video.volume', 'Volume de la vidéo', niveauVideo, reglerNiveauVideo);
+      c.volume.setAttribute('data-video-volume', '');
+      c.boite.appendChild(c.volume);
+      reglettesVideo.push(c.volume);
+    }
     if (c.precedente) c.precedente.addEventListener('click', () => changerVideo(S, S.i - 1));
     if (c.suivante) c.suivante.addEventListener('click', () => changerVideo(S, S.i + 1));
     c.points.forEach((b, k) => b.addEventListener('click', () => changerVideo(S, k)));
@@ -719,8 +810,8 @@
     const cible = S.actif && joue ? 1 : 0;
     if (S.x !== cible) S.x = cible > S.x ? Math.min(1, S.x + dt / FONDU_VIDEO) : Math.max(0, S.x - dt / FONDU_VIDEO);
     if (S.son && !volumeFixe) {                          // le son de la vidéo monte et descend avec elle
-      const vol = Math.max(0, Math.min(1, lisse(S.x)));
-      if (Math.abs(v.volume - vol) > 0.004) v.volume = vol;
+      const vol = volVideo(S);
+      if (Math.abs(v.volume - vol) > 0.004 || (vol === 0) !== (v.volume === 0)) v.volume = vol;
     }
     if (!S.actif && S.x <= 0) {
       if (!v.paused) v.pause();                          // sortie terminée : la vidéo s'arrête
@@ -734,7 +825,7 @@
     const cible = S ? 1 : 0;
     if (duck !== cible) duck = cible > duck ? Math.min(1, duck + dt / FONDU_VIDEO) : Math.max(0, duck - dt / FONDU_VIDEO);
     if (S && volumeFixe) duck = 1;                       // pas de fondu possible : la musique s'arrête net
-    if (audio && !volumeFixe) { const va = Math.max(0, Math.min(1, 1 - lisse(duck))); if (Math.abs(audio.volume - va) > 0.004) audio.volume = va; }
+    if (audio && !volumeFixe) { const va = volMusique(); if (Math.abs(audio.volume - va) > 0.004 || (va === 0) !== (audio.volume === 0)) audio.volume = va; }
     if (S && duck >= 1 && ecoute && !enRelais) {
       enRelais = true;
       if (lecteur) sur('lecteur.pause', () => lecteur.pause());
@@ -890,7 +981,7 @@
   }
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || estSaisie(e.target)) return;
-    if (e.key === 'p' || e.key === 'P') { e.preventDefault(); basculerPanneau(); }
+    if (DEBUG && (e.key === 'p' || e.key === 'P')) { e.preventDefault(); basculerPanneau(); }
     else if (e.key === 'Escape') {
       const ouverte = playlistOuverte();
       if (ouverte) { fermerPlaylist(); ouverte.bouton.focus(); }
@@ -1112,7 +1203,7 @@
       video: etatScene(scene || scenes[0] || null),
       videos: scenes.map(etatScene),
       volumeMusique: audio ? audio.volume : null, musiqueMuette: audio ? audio.muted : null, musiqueEnPause: audio ? audio.paused : null,
-      audible: ecoute && !couvrante(), enRelais, duck, volumeFixe, prefSonVideo,
+      audible: ecoute && !couvrante(), enRelais, duck, volumeFixe, prefSonVideo, niveauMusique, niveauVideo,
       sections: zones.map((z) => ({ id: z.el.id, haut: Math.round(z.haut), h: Math.round(z.h) })),
       lumieres: lumieres.map((s) => ({ id: s.section.id, preset: s.nom, pret: s.pret, p: s.p, cible: s.cible, visible: s.visible, composition: s.cle })),
     };

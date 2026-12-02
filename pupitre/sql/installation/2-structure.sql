@@ -1,5 +1,5 @@
 -- Pupitre : structure complète de la base, écrite par sql/structure.php le 02/12/2026.
--- 63 tables, après les migrations 001-langues-traductions à 019-recette-du-2-decembre.
+-- 64 tables, après les migrations 001-langues-traductions à 020-pages-legales-et-volume.
 -- Structure seule : aucune donnée n'est exportée. Fichier de référence : une installation se fait en
 -- restaurant une sauvegarde complète (php pupitre/sql/restaurer.php), qui porte aussi les langues,
 -- les blocs et les libellés posés par les migrations.
@@ -700,6 +700,15 @@ CREATE TABLE IF NOT EXISTS `notes_artiste` (
   PRIMARY KEY (`id`),
   KEY `concert_id` (`concert_id`),
   KEY `statut` (`statut`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `pages_textes` (
+  `page` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'mentions, confidentialite, credits (inclus/pages_site.php)',
+  `langue` varchar(3) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `texte` mediumtext COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'texte simple : ## titre, - liste, intitulé :: texte, [lien](adresse), ==à compléter==',
+  `modifie_le` datetime DEFAULT NULL,
+  `modifie_par` varchar(190) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  PRIMARY KEY (`page`,`langue`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `parcours_lignes` (

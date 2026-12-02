@@ -30,6 +30,7 @@ require_once __DIR__ . '/discographie.php';
 require_once __DIR__ . '/parcours.php';
 require_once __DIR__ . '/site/export.php';
 require_once __DIR__ . '/site/repli.php';
+require_once __DIR__ . '/pages_site.php';
 require_once __DIR__ . '/publication.php';
 require_once __DIR__ . '/apercu.php';
 require_once __DIR__ . '/depot.php';

@@ -41,8 +41,8 @@ contrôles (9) → tâches de fond (10) → effacer l'outillage (11).
 - **L'outillage du dépôt précédent n'est plus en ligne** (vérifié à la fabrication : voir « Relevé du serveur »). Ce paquet apporte
   le sien (`pupitre/deploiement.php`, `pupitre/deploy/`) ; **l'étape 11 l'efface**. Ne pas sauter l'étape 11.
 - **Des fichiers ne se laisseront pas écraser par FTP** : ceux que le Pupitre en ligne a réécrits en publiant (ils appartiennent à
-  PHP). C'est attendu ; la page de contrôle les met en place d'un bouton (étapes 1 et 3). À partir de cette version, Pupitre laisse
-  ces fichiers remplaçables : le problème ne devrait plus se reproduire au dépôt suivant.
+  PHP). Depuis la version 1.3, Pupitre laisse ces fichiers remplaçables : le dépôt FTP devrait cette fois les écraser. S'il en reste,
+  c'est sans gravité : la page de contrôle les met en place d'un bouton (étapes 1 et 3), comme au dépôt du 02/12/2026.
 - **Les droits d'écriture ont été mesurés bons au dépôt précédent** par la page de contrôle (racine, `data/`, `css/`, `assets/`,
   `pupitre/`, `stockage/`). S'ils redevenaient KO après le dépôt (fichiers recréés par FTP sous un autre compte), le remède est à l'étape 3.
 - **La préproduction reste invisible des moteurs** : `noindex` sur les pages, `X-Robots-Tag` par Pupitre, `.htaccess` de la racine
@@ -158,31 +158,31 @@ sauvegarde à l'étape 5 (`pupitre/stockage/sauvegardes/`, hors web) : celle-ci 
 l'écran **« Base de données »** : y lire la liste ({{MIGRATIONS_A_JOUER}}), puis « **Passer les migrations** ». Attendu : « {{MIGRATIONS}}
 migrations passées, aucune en attente ». Retour sur `deploiement.php` › « Relancer les contrôles » : Base de données tout OK.
 
-Ce que fait `019-recette-du-2-decembre` : deux colonnes sur `lettre_inscrits` (l'issue du mail de confirmation, sa date), six
-libellés du site (son et galerie des vidéos, lien d'une vidéo, citations de l'ouverture, trop de demandes d'inscription), le texte
-« Merci ! » du formulaire de la lettre (s'il n'avait pas été réécrit), et le réglage « durée des citations » (7 secondes). Rien n'est
-supprimé ni modifié dans les contenus existants ; les inscriptions restées « à confirmer » le restent (bouton « Inscrire » pour les valider).
+Ce que fait `020-pages-legales-et-volume` : une table nouvelle, `pages_textes`, qui reçoit le texte des trois pages légales (mentions
+légales, confidentialité, crédits) en français et en anglais, repris tel quel des pages du site, avec une ligne de plus dans les
+crédits (la direction artistique de l'identité visuelle) ; et deux libellés du site (les réglettes de volume de la musique et des
+vidéos). Rien n'est supprimé ni modifié dans les contenus existants. Si `019-recette-du-2-decembre` attendait encore, elle passe du
+même geste (inscriptions directes à la lettre, libellés des vidéos et des citations).
 
 ### Étape 6 — Publier depuis Pupitre *(indispensable)*
 
 Site internet › **Publication** : l'écran liste des écarts (ce sont les fichiers du poste déposés à l'étape 1, qui ne reflètent pas la
 base en ligne) → « **Publier** ». Pupitre réécrit `data/*.js`, les zones statiques des pages, `css/reglages.css`, copie les médias
 manquants dans `assets/pupitre/` et donne aux pages une nouvelle version (`?v=…`). Relancer l'écran : « aucun écart ». Le site montre
-de nouveau les contenus en ligne, avec les nouveaux libellés (vidéos, citations, lettre). **Sans cette publication**, le site garderait
-les contenus du poste, et les citations de l'ouverture tourneraient à la durée par défaut.
+de nouveau les contenus en ligne, avec les nouveaux libellés (réglettes de volume) ; les trois pages légales sont réécrites depuis
+la base. **Sans cette publication**, le site garderait les contenus du poste, et le formulaire de la lettre viserait l'adresse du poste
+(aucune inscription n'aboutirait).
 
 ### Étape 7 — Réglages et contenus de cette version
 
-- Administration › **Réglages** : « Adresse du site » = `{{DESTINATION}}/` (avec la barre finale ; la lettre d'information en a besoin) ;
-  « Citations de l'ouverture du site : durée d'affichage » (7 secondes au départ, de 3 à 30). Enregistrer, puis publier si elle change.
-- **Citations de l'ouverture** : Presse › la fiche de chaque article voulu › cocher « Publié » et « À la une », avec une « Citation
-  principale ». Sans article « à la une », l'ouverture ne montre que la phrase saisie dans Textes du site (ou rien si elle est vide).
-- **Galerie de vidéos de « Visuel 3 »** : Site internet › Blocs visuels › Visuel 3 › « Ajouter un élément à ce bloc » (plusieurs fichiers
-  MP4 d'un coup), « Publié » sur chacune, puis **monter une vidéo en tête** dans « Ordre des éléments » : le bloc devient une galerie.
-  Titre, lien et crédit de chaque vidéo sur sa fiche. Publier.
-- Pilotage › **Inscriptions à la lettre** : les demandes d'avant cette version restées « à confirmer » s'inscrivent par le bouton
-  « Inscrire » ; s'il dit « liste Mailjet non réglée », c'est `MAILJET_LISTE_ID` (étape 2).
+- Site internet › **Pages légales** (nouveau) : les trois pages y sont, en français et en anglais. Relire, compléter les passages
+  « à compléter » (l'écran les compte), « Enregistrer », puis publier. Les crédits nomment la direction artistique de l'identité visuelle.
+- Administration › **Réglages** : « Adresse du site » = `{{DESTINATION}}/` (avec la barre finale ; la lettre d'information en a besoin).
 - Administration › **Base de données** : {{MIGRATIONS}} migrations, aucune en attente.
+- **Si ce n'est pas encore fait depuis la version 1.3** : les citations de l'ouverture (Presse › fiche de l'article › « Publié » et
+  « À la une », avec une « Citation principale ») ; la galerie de « Visuel 3 » (Blocs visuels › Visuel 3 › « Ajouter un élément à ce
+  bloc », « Publié » sur chaque vidéo, une vidéo en tête dans « Ordre des éléments ») ; les demandes d'inscription restées « à
+  confirmer » (Pilotage › Inscriptions à la lettre › « Inscrire »).
 
 ### Étape 8 — La médiathèque
 
@@ -227,14 +227,20 @@ Retourner sur `pupitre/deploiement.php`, relancer les contrôles une dernière f
 | Formulaire de la lettre (pied de l'accueil), avec une adresse de l'équipe | « Merci ! Votre inscription est enregistrée… » sans quitter la page ; **le mail de confirmation arrive, sans lien à cliquer** ; Pupitre › Inscriptions à la lettre : la ligne est « confirmée », « mail envoyé », « dans la liste » si la liste Mailjet est réglée |
 | `{{DESTINATION}}/confidentialite.html` | décrit l'inscription directe (plus de « double consentement ») |
 | `{{DESTINATION}}/diagnostic.html`, `/css/polices.css`, `/js/lib/lenis-1.1.14.min.js` | 200 ; la page de diagnostic n'est pas réécrite par la publication |
-| Pupitre › menu | « Presse » au premier niveau, « Distinctions » sous « Albums » ; au pied du menu, « Nouveautés » : les notes de version, 1.3 en tête |
+| Pied de page de l'accueil | **plus de « Pause de l'animation », « Réglages de la nuée », « Version allégée »** ; la touche P ne fait rien |
+| `{{DESTINATION}}/?debug` (ou `#debug`) | les trois outils reviennent au pied de page, le panneau de réglages s'ouvre (touche P) |
+| Lecteur de la barre du haut, sur ordinateur | une **réglette de volume** pour la musique ; le niveau est retenu au rechargement |
+| Une section vidéo, sur ordinateur | une **réglette de volume** dans les commandes de la vidéo ; la même valeur vaut pour « Visuel 2 » et « Visuel 3 » |
+| `{{DESTINATION}}/credits.html` | « Direction artistique de l'identité visuelle : Philippe Pouyfourcat », avec son lien, en français et en anglais |
+| Pupitre › Site internet › Pages légales | trois pages, « FR, EN », un compte de passages à compléter ; « Modifier » ouvre le texte ; après « Enregistrer » puis « Publier », la page du site suit |
+| Pupitre › menu | « Presse » au premier niveau, « Distinctions » sous « Albums » ; au pied du menu, « Nouveautés » : les notes de version, {{VERSION_PUPITRE}} en tête |
 | Pupitre › Tableau de bord › Actions à réaliser | cocher plusieurs lignes, « Valider » ou « Refuser » : les compteurs baissent sans rechargement |
 | Pupitre › Presse | un clic sur « Média » ou « Date » trie la collection ; l'entonnoir d'« État » la filtre |
 | Pupitre › Aperçus et validations | un nouvel aperçu se charge sans script manquant |
 | `{{DESTINATION_PUPITRE}}/.env`, `/stockage/.htaccess`, `/inclus/amorce.php` | **403** |
 | `{{DESTINATION_PUPITRE}}/cron.php` (sans clé) | **403** ; avec la clé : du texte, « fin du tour » en dernière ligne |
 | `{{DESTINATION_PUPITRE}}/deploiement.php` | **404** (après l'étape 11) |
-| Pupitre › Aide | le mode d'emploi décrit la galerie de vidéos, les citations de l'ouverture, les actions en masse, l'inscription directe |
+| Pupitre › Aide | le mode d'emploi décrit les pages légales, les réglettes de volume, le mode `?debug`, la galerie de vidéos, les citations de l'ouverture |
 
 ---
 

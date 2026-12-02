@@ -1,0 +1,44 @@
+Ce site est le site officiel de Pierre Bleuse, chef d'orchestre.
+
+## Éditeur du site
+
+Éditeur :: Ortus Creatio, société à responsabilité limitée (SARL) ==au capital de … € (à compléter)==
+RCS Nanterre 994 930 899 · SIRET 994 930 899 00012
+TVA intracommunautaire FR83 994 930 899
+Directeur de la publication :: Le gérant de la société Ortus Creatio
+Contact :: communication@pierrebleuse.com
+[+33 6 89 90 57 31](tel:+33689905731)
+
+## Hébergement
+
+Hébergeur :: Carrel Communication, société par actions simplifiée (SAS)
+RCS Montauban 812 341 121 · SIRET 812 341 121 00018
+[carrel-communication.com](https://carrel-communication.com/)
+
+## Conception et réalisation
+
+Carrel Communication, [carrel-communication.com](https://carrel-communication.com/)
+
+## Propriété intellectuelle
+
+Les textes, les photographies, les vidéos, les enregistrements sonores, les éléments graphiques et les animations de ce site sont protégés par le droit d'auteur et les droits voisins. Toute reproduction, représentation ou diffusion, intégrale ou partielle, sans autorisation écrite préalable est interdite, en dehors des exceptions prévues par le Code de la propriété intellectuelle.
+
+Les auteurs et les ayants droit sont indiqués sur la page [Crédits](credits.html). Pour toute demande de reproduction, écrire à communication@pierrebleuse.com. Les documents de la rubrique [Téléchargement](./#telechargement) sont destinés aux orchestres, aux salles, aux festivals et à la presse.
+
+## Agenda
+
+Les dates, les lieux, les programmes et les distributions sont donnés à titre indicatif, d'après les informations publiées par les organisateurs. Ils peuvent être modifiés sans préavis : seules font foi les informations des salles et des billetteries vers lesquelles renvoient les liens.
+
+## Liens
+
+Ce site renvoie vers des sites tiers : salles de concert, orchestres, billetteries, maisons de disques, médias, réseaux sociaux. Leur contenu et leur usage des données personnelles relèvent de leurs éditeurs.
+
+## Données personnelles
+
+Voir la [politique de confidentialité](confidentialite.html).
+
+## Droit applicable
+
+Ce site est soumis au droit français. ==À confirmer avec l'éditeur==
+
+Dernière mise à jour : ==à compléter à la mise en ligne==

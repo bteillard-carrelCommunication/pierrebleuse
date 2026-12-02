@@ -1,0 +1,31 @@
+## Photographies
+
+Pierre Bleuse dirigeant l'orchestre :: ==Photographe à compléter==
+Pierre Bleuse, mains ouvertes :: ==Photographe à compléter==
+Pierre Bleuse sur scène, près du clavecin :: ==Photographe à compléter==
+
+## Musiques
+
+Tchaïkovski, Symphonie n° 6, « Pathétique », IV :: Extrait. Enregistrement Musopen, domaine public.
+Berlioz, *Symphonie fantastique* :: Pierre Bleuse, SWR Symphonieorchester. Captation ARD Klassik. ==Autorisation à confirmer==
+*The Centenary of Pierre Boulez* :: Ensemble intercontemporain & Friends. Captation ARTE Concert. ==Autorisation à confirmer==
+
+## Vidéo
+
+Captation de concert :: Festival Pablo Casals de Prades, 2022 (montage), avec D. Müller-Schott et Pierre Bleuse. © Festival Pablo Casals de Prades. ==Source et autorisation à confirmer==
+
+## Carte
+
+Fond de carte : Natural Earth, domaine public.
+
+## Typographies
+
+Inria Serif (Black[Foundry], pour Inria) et Inter (Rasmus Andersson), sous licence SIL Open Font License.
+
+## Conception et réalisation
+
+Carrel Communication, [carrel-communication.com](https://carrel-communication.com/) : conception, développement et hébergement.
+
+Direction artistique de l'identité visuelle : [Philippe Pouyfourcat](https://www.linkedin.com/in/philippe-pouyfourcat/).
+
+Animation : bibliothèques GSAP (GreenSock) et Lenis (darkroom.engineering).

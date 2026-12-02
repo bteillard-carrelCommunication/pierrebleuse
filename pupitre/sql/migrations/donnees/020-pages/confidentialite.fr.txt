@@ -1,0 +1,40 @@
+## En bref
+
+- Le site se consulte sans compte : il ne vous demande aucune donnée personnelle.
+- Il ne dépose lui-même aucun cookie et n'utilise aucun outil de mesure d'audience ni de publicité.
+- L'inscription à la lettre d'information demande votre adresse e-mail, et seulement si vous la donnez ; un e-mail vous confirme aussitôt votre inscription.
+
+## Responsable du traitement
+
+Ortus Creatio, éditeur du site (voir les [mentions légales](mentions-legales.html)).
+
+Contact : communication@pierrebleuse.com
+
+## Données traitées
+
+Consultation du site :: Comme tout serveur web, l'hébergeur enregistre des journaux techniques (adresse IP, date et heure, page demandée, navigateur) pour assurer le fonctionnement et la sécurité du site. Durée de conservation : ==à compléter selon l'hébergeur==
+Prise de contact :: Les messages et les appels adressés aux contacts indiqués sur le site (HarrisonParrott, Carrel Communication) sont traités par leurs destinataires pour y répondre. Le site n'en garde aucune trace.
+Lettre d'information :: En vous inscrivant sur ce site, vous confiez votre adresse e-mail et la langue de votre visite, dans le seul but de recevoir la lettre d'information (concerts et actualités, environ une fois par mois). L'inscription est effective dès votre demande : un e-mail vous la confirme et porte un lien de désinscription. Les adresses inscrites sont transmises à notre prestataire d'envoi, Mailjet (Sinch France), hébergé dans l'Union européenne, qui les traite pour notre compte. Elles sont conservées jusqu'à votre désinscription : chaque lettre porte un lien de désinscription, et vous pouvez aussi écrire à l'adresse de contact ci-dessous.
+
+## Ce que le site enregistre sur votre appareil
+
+Le site écrit trois préférences dans le stockage de votre navigateur. Elles sont nécessaires au service que vous demandez et ne requièrent pas de consentement :
+
+- la langue choisie, français ou anglais, conservée jusqu'à ce que vous effaciez les données du site ;
+- le volume choisi pour la musique et pour les vidéos, conservé de la même façon ;
+- le fait d'avoir mis la musique en pause, oublié à la fermeture de l'onglet.
+
+Ces informations restent sur votre appareil : elles ne sont transmises à personne.
+
+## Services tiers
+
+Polices de caractères :: Les polices de caractères sont hébergées sur le site lui-même : aucune requête ne part vers un service de polices tiers.
+Bibliothèques d'animation :: Les bibliothèques logicielles du site (Lenis, GSAP) sont hébergées sur le site lui-même : aucune requête ne part vers un réseau de distribution tiers.
+Vidéos YouTube :: Aucune vidéo YouTube n'est chargée sans votre accord. Quand le site en propose une, elle ne se charge qu'après un clic sur « Charger la vidéo », depuis youtube-nocookie.com ; YouTube (Google) peut alors déposer ses propres cookies.
+Réseaux sociaux :: Les pictogrammes Instagram, Facebook, YouTube et LinkedIn sont de simples liens : aucun module de ces réseaux n'est chargé sur le site.
+
+## Vos droits
+
+Le règlement général sur la protection des données (RGPD) et la loi Informatique et Libertés vous donnent un droit d'accès, de rectification, d'effacement, de limitation et d'opposition sur les données qui vous concernent. Pour l'exercer, écrivez à communication@pierrebleuse.com. Vous pouvez aussi adresser une réclamation à la [CNIL](https://www.cnil.fr/).
+
+Dernière mise à jour : ==à compléter à la mise en ligne==

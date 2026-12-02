@@ -1,0 +1,40 @@
+## In short
+
+- You can browse this website without an account: it asks you for no personal data.
+- The website itself sets no cookies and uses no analytics or advertising tools.
+- Subscribing to the newsletter asks for your email address, and only if you choose to give it; an email confirms your subscription straight away.
+
+## Data controller
+
+Ortus Creatio, publisher of the website (see the [legal notice](mentions-legales.html)).
+
+Contact: communication@pierrebleuse.com
+
+## Data processed
+
+Browsing the website :: Like any web server, the host keeps technical logs (IP address, date and time, page requested, browser) to keep the website running and secure. Retention period: ==to be completed, depending on the host==
+Getting in touch :: Messages and calls to the contacts listed on the website (HarrisonParrott, Carrel Communication) are handled by their recipients in order to reply. The website keeps no record of them.
+Newsletter :: When you subscribe on this website, you entrust us with your email address and the language of your visit, for the sole purpose of sending you the newsletter (concerts and news, about once a month). The subscription takes effect as soon as you ask for it: an email confirms it and carries an unsubscribe link. Subscribed addresses are passed to our mailing provider, Mailjet (Sinch France), hosted in the European Union, which processes them on our behalf. They are kept until you unsubscribe: every issue carries an unsubscribe link, and you can also write to the contact address below.
+
+## What the website stores on your device
+
+The website writes three preferences to your browser's storage. They are necessary for the service you ask for and do not require consent:
+
+- the language you chose, French or English, kept until you clear the site's data;
+- the volume you chose for the music and for the videos, kept in the same way;
+- the fact that you paused the music, forgotten when you close the tab.
+
+This information stays on your device: it is not sent to anyone.
+
+## Third-party services
+
+Fonts :: The typefaces are hosted on the website itself: no request is sent to a third-party font service.
+Animation libraries :: The website's software libraries (Lenis, GSAP) are hosted on the website itself: no request is sent to a third-party content delivery network.
+YouTube videos :: No YouTube video is loaded without your agreement. When the website offers one, it only loads after you click “Load the video”, from youtube-nocookie.com; YouTube (Google) may then set its own cookies.
+Social networks :: The Instagram, Facebook, YouTube and LinkedIn icons are plain links: no module from these networks is loaded on the website.
+
+## Your rights
+
+The General Data Protection Regulation (GDPR) and the French Data Protection Act give you the right to access, rectify, erase, restrict and object to the processing of data concerning you. To exercise these rights, write to communication@pierrebleuse.com. You may also lodge a complaint with the French data protection authority, the [CNIL](https://www.cnil.fr/en).
+
+Last updated: ==to be completed at launch==

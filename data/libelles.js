@@ -565,5 +565,13 @@ window.LIBELLES = {
   "lettre.trop": {
     "en": "Too many requests from this connection. Please try again in an hour.",
     "fr": "Trop de demandes depuis cette connexion. Réessayez dans une heure."
+  },
+  "lecteur.volume": {
+    "en": "Music volume",
+    "fr": "Volume de la musique"
+  },
+  "video.volume": {
+    "en": "Video volume",
+    "fr": "Volume de la vidéo"
   }
 };

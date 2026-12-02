@@ -109,10 +109,12 @@
     'video.muet': ['Couper le son de la vidéo', 'Mute the video'],
     'video.galerie': ['Choisir une vidéo', 'Choose a video'],
     'video.lien': ['En savoir plus', 'Find out more'],
+    'video.volume': ['Volume de la vidéo', 'Video volume'],
     'ouverture.citations': ['Citations', 'Quotes'],
     'lecteur.play': ['Play', 'Play'],
     'lecteur.pause': ['Pause', 'Pause'],
     'lecteur.titres': ['Choisir la musique', 'Choose the music'],
+    'lecteur.volume': ['Volume de la musique', 'Music volume'],
     'lecteur.invite': ['Le site est en musique : un clic pour l\'entendre', 'This site has music: click anywhere to hear it'],
 
     'agenda.titre': ['Les prochains concerts', 'Upcoming concerts'],

@@ -10,21 +10,23 @@
   <meta name="robots" content="noindex">
   <link rel="icon" href="data:,">
 
-  <link rel="stylesheet" href="css/polices.css?v=20261202b">
+  <link rel="stylesheet" href="css/polices.css?v=20261202e">
 
-  <link rel="stylesheet" href="css/etourneaux.css?v=20261202b">
-  <link rel="stylesheet" href="css/site.css?v=20261202b">
-  <link rel="stylesheet" href="css/reglages.css?v=20261202b">
-  <script src="data/site.js?v=20261202b"></script>
-  <script src="data/libelles.js?v=20261202b"></script>
-  <script src="data/textes.js?v=20261202b"></script>
-  <script src="js/contenu.js?v=20261202b"></script>
+  <link rel="stylesheet" href="css/etourneaux.css?v=20261202e">
+  <link rel="stylesheet" href="css/site.css?v=20261202e">
+  <link rel="stylesheet" href="css/reglages.css?v=20261202e">
+  <script src="data/site.js?v=20261202e"></script>
+  <script src="data/libelles.js?v=20261202e"></script>
+  <script src="data/textes.js?v=20261202e"></script>
+  <script src="js/contenu.js?v=20261202e"></script>
 </head>
 <body>
 
-  <!-- Page de texte, rédigée en entier dans les deux langues : un bloc [data-langue-bloc] par langue,
-       js/contenu.js n'affiche que celui de la langue courante (sans JavaScript : le français).
-       Les passages <mark class="a-completer"> restent à fournir avant la mise en ligne. Pas de nuée ici. -->
+  <!-- Page de texte, rédigée dans Pupitre (Site internet › Pages légales), une fois par langue : un bloc
+       [data-langue-bloc] par langue, écrit à la publication entre les repères PAGE-MENTIONS-STATIQUE ;
+       js/contenu.js n'affiche que celui de la langue courante (sans JavaScript : la langue par défaut du site).
+       Les passages <mark class="a-completer"> restent à fournir ou à confirmer avant la mise en ligne.
+       Pas de nuée ici. -->
   <header class="barre" data-nav>
     <a class="logo" href="./" aria-label="Pierre Bleuse">
       <img src="assets/img/logo-pierre-bleuse-blanc.png" alt="" width="1000" height="361" decoding="async">
@@ -54,50 +56,9 @@
         </header>
       </div>
 
-      <div class="legal" data-langue-bloc="fr" lang="fr" hidden>
-        <p>Ce site est le site officiel de Pierre Bleuse, chef d'orchestre.</p>
-
-        <h2>Éditeur du site</h2>
-        <dl>
-          <dt>Éditeur</dt>
-          <dd>Ortus Creatio, société à responsabilité limitée (SARL) <mark class="a-completer">au capital de … € (à compléter)</mark><br>RCS Nanterre 994 930 899 · SIRET 994 930 899 00012<br>TVA intracommunautaire FR83 994 930 899</dd>
-          <dt>Directeur de la publication</dt>
-          <dd>Le gérant de la société Ortus Creatio</dd>
-          <dt>Contact</dt>
-          <dd><a href="mailto:communication@pierrebleuse.com">communication@pierrebleuse.com</a><br><a href="tel:+33689905731">+33 6 89 90 57 31</a></dd>
-        </dl>
-
-        <h2>Hébergement</h2>
-        <dl>
-          <dt>Hébergeur</dt>
-          <dd>Carrel Communication, société par actions simplifiée (SAS)<br>RCS Montauban 812 341 121 · SIRET 812 341 121 00018<br><a href="https://carrel-communication.com/">carrel-communication.com</a></dd>
-        </dl>
-
-        <h2>Conception et réalisation</h2>
-        <p>Carrel Communication, <a href="https://carrel-communication.com/">carrel-communication.com</a></p>
-
-        <h2>Propriété intellectuelle</h2>
-        <p>Les textes, les photographies, les vidéos, les enregistrements sonores, les éléments graphiques et les animations de ce site sont protégés par le droit d'auteur et les droits voisins. Toute reproduction, représentation ou diffusion, intégrale ou partielle, sans autorisation écrite préalable est interdite, en dehors des exceptions prévues par le Code de la propriété intellectuelle.</p>
-        <p>Les auteurs et les ayants droit sont indiqués sur la page <a href="credits.html">Crédits</a>. Pour toute demande de reproduction, écrire à <a href="mailto:communication@pierrebleuse.com">communication@pierrebleuse.com</a>. Les documents de la rubrique <a href="./#telechargement">Téléchargement</a> sont destinés aux orchestres, aux salles, aux festivals et à la presse.</p>
-
-        <h2>Agenda</h2>
-        <p>Les dates, les lieux, les programmes et les distributions sont donnés à titre indicatif, d'après les informations publiées par les organisateurs. Ils peuvent être modifiés sans préavis : seules font foi les informations des salles et des billetteries vers lesquelles renvoient les liens.</p>
-
-        <h2>Liens</h2>
-        <p>Ce site renvoie vers des sites tiers : salles de concert, orchestres, billetteries, maisons de disques, médias, réseaux sociaux. Leur contenu et leur usage des données personnelles relèvent de leurs éditeurs.</p>
-
-        <h2>Données personnelles</h2>
-        <p>Voir la <a href="confidentialite.html">politique de confidentialité</a>.</p>
-
-        <h2>Droit applicable</h2>
-        <p>Ce site est soumis au droit français. <mark class="a-completer">À confirmer avec l'éditeur</mark></p>
-
-        <p class="legal__maj">Dernière mise à jour : <mark class="a-completer">à compléter à la mise en ligne</mark></p>
-      </div>
-
+      <!-- PAGE-MENTIONS-STATIQUE:DEBUT (texte de la page, rédigé dans Pupitre › Pages légales, ne pas modifier à la main) -->
       <div class="legal" data-langue-bloc="en" lang="en">
         <p>This is the official website of conductor Pierre Bleuse.</p>
-
         <h2>Publisher</h2>
         <dl>
           <dt>Publisher</dt>
@@ -107,34 +68,58 @@
           <dt>Contact</dt>
           <dd><a href="mailto:communication@pierrebleuse.com">communication@pierrebleuse.com</a><br><a href="tel:+33689905731">+33 6 89 90 57 31</a></dd>
         </dl>
-
         <h2>Hosting</h2>
         <dl>
           <dt>Host</dt>
           <dd>Carrel Communication, French simplified joint-stock company (SAS)<br>Registered with the Montauban Trade and Companies Register (RCS) under number 812 341 121 · SIRET 812 341 121 00018<br><a href="https://carrel-communication.com/">carrel-communication.com</a></dd>
         </dl>
-
         <h2>Design and development</h2>
         <p>Carrel Communication, <a href="https://carrel-communication.com/">carrel-communication.com</a></p>
-
         <h2>Intellectual property</h2>
         <p>The texts, photographs, videos, sound recordings, graphic elements and animations on this website are protected by copyright and related rights. Any reproduction, performance or distribution, in whole or in part, without prior written permission is prohibited, other than the exceptions provided for by the French Intellectual Property Code.</p>
         <p>Authors and rights holders are listed on the <a href="credits.html">Credits</a> page. For any reproduction request, please write to <a href="mailto:communication@pierrebleuse.com">communication@pierrebleuse.com</a>. The documents in the <a href="./#telechargement">Downloads</a> section are intended for orchestras, venues, festivals and the press.</p>
-
         <h2>Concert schedule</h2>
         <p>Dates, venues, programmes and casts are given for information only, based on what the organisers have published. They may change without notice: only the information from the venues and ticket offices the links point to is authoritative.</p>
-
         <h2>Links</h2>
         <p>This website links to third-party sites: concert halls, orchestras, ticket offices, record labels, media, social networks. Their content and their use of personal data are the responsibility of their publishers.</p>
-
         <h2>Personal data</h2>
         <p>See the <a href="confidentialite.html">privacy policy</a>.</p>
-
         <h2>Governing law</h2>
         <p>This website is governed by French law. <mark class="a-completer">To be confirmed with the publisher</mark></p>
-
         <p class="legal__maj">Last updated: <mark class="a-completer">to be completed at launch</mark></p>
       </div>
+      <div class="legal" data-langue-bloc="fr" lang="fr" hidden>
+        <p>Ce site est le site officiel de Pierre Bleuse, chef d'orchestre.</p>
+        <h2>Éditeur du site</h2>
+        <dl>
+          <dt>Éditeur</dt>
+          <dd>Ortus Creatio, société à responsabilité limitée (SARL) <mark class="a-completer">au capital de … € (à compléter)</mark><br>RCS Nanterre 994 930 899 · SIRET 994 930 899 00012<br>TVA intracommunautaire FR83 994 930 899</dd>
+          <dt>Directeur de la publication</dt>
+          <dd>Le gérant de la société Ortus Creatio</dd>
+          <dt>Contact</dt>
+          <dd><a href="mailto:communication@pierrebleuse.com">communication@pierrebleuse.com</a><br><a href="tel:+33689905731">+33 6 89 90 57 31</a></dd>
+        </dl>
+        <h2>Hébergement</h2>
+        <dl>
+          <dt>Hébergeur</dt>
+          <dd>Carrel Communication, société par actions simplifiée (SAS)<br>RCS Montauban 812 341 121 · SIRET 812 341 121 00018<br><a href="https://carrel-communication.com/">carrel-communication.com</a></dd>
+        </dl>
+        <h2>Conception et réalisation</h2>
+        <p>Carrel Communication, <a href="https://carrel-communication.com/">carrel-communication.com</a></p>
+        <h2>Propriété intellectuelle</h2>
+        <p>Les textes, les photographies, les vidéos, les enregistrements sonores, les éléments graphiques et les animations de ce site sont protégés par le droit d'auteur et les droits voisins. Toute reproduction, représentation ou diffusion, intégrale ou partielle, sans autorisation écrite préalable est interdite, en dehors des exceptions prévues par le Code de la propriété intellectuelle.</p>
+        <p>Les auteurs et les ayants droit sont indiqués sur la page <a href="credits.html">Crédits</a>. Pour toute demande de reproduction, écrire à <a href="mailto:communication@pierrebleuse.com">communication@pierrebleuse.com</a>. Les documents de la rubrique <a href="./#telechargement">Téléchargement</a> sont destinés aux orchestres, aux salles, aux festivals et à la presse.</p>
+        <h2>Agenda</h2>
+        <p>Les dates, les lieux, les programmes et les distributions sont donnés à titre indicatif, d'après les informations publiées par les organisateurs. Ils peuvent être modifiés sans préavis&nbsp;: seules font foi les informations des salles et des billetteries vers lesquelles renvoient les liens.</p>
+        <h2>Liens</h2>
+        <p>Ce site renvoie vers des sites tiers&nbsp;: salles de concert, orchestres, billetteries, maisons de disques, médias, réseaux sociaux. Leur contenu et leur usage des données personnelles relèvent de leurs éditeurs.</p>
+        <h2>Données personnelles</h2>
+        <p>Voir la <a href="confidentialite.html">politique de confidentialité</a>.</p>
+        <h2>Droit applicable</h2>
+        <p>Ce site est soumis au droit français. <mark class="a-completer">À confirmer avec l'éditeur</mark></p>
+        <p class="legal__maj">Dernière mise à jour&nbsp;: <mark class="a-completer">à compléter à la mise en ligne</mark></p>
+      </div>
+      <!-- PAGE-MENTIONS-STATIQUE:FIN -->
     </div>
   </main>
 

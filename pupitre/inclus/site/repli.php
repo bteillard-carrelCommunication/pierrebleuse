@@ -562,7 +562,8 @@ function repli_zones(array $exports, ?string $langue = null): array
     foreach ($v as $cle => $visuel) {
         if (($site['blocs'][$cle] ?? true) !== false) $z[zone_visuel($cle)] = repli_visuel($visuel, $langue);
     }
-    return $z;
+    // les pages de texte rédigées dans Pupitre (inclus/pages_site.php) : sans texte, la page reste telle quelle
+    return $z + repli_pages((array) ($d['@pages'] ?? []), $site, $langue);
 }
 
 /**

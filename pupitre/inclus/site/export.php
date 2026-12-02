@@ -527,6 +527,8 @@ function site_exports(): array
     foreach (FICHIERS_DU_SITE as [$variable, $fonction]) $e[$variable] = $fonction();
     // ce qui ne part pas dans un fichier de données : la couleur de fond, pour css/reglages.css
     $e['@reglages'] = ['fond' => couleur_fond()];
+    // les pages de texte (mentions légales, confidentialité, crédits) : écrites dans les pages elles-mêmes, par leurs zones
+    $e['@pages'] = export_pages();
     return $e;
 }
 

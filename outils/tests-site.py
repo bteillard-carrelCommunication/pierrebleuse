@@ -19,6 +19,12 @@ Parties :
               (lecture / pause, son / muet) et le lecteur de la barre du haut, qui ne commande que la musique ;
               la musique se tait devant une vidéo qui a du son et reprend en la quittant ; sur téléphone, la
               vidéo entière dans toute la largeur ;
+  volume      les réglettes de volume (02/12/2026, retour de qualif) : une pour la musique dans le lecteur de la barre du haut, une pour
+              les vidéos dans les commandes du bloc vidéo ; niveau appliqué au volume réel, mémorisé, retrouvé après
+              rechargement ; le relais musique ↔ vidéo inchangé ; pas de réglette sur téléphone ;
+  debug       les outils de mise au point (pause de l'animation, réglages de la nuée, version allégée) n'existent
+              qu'avec ?debug, ?debug=1 ou #debug : hors de ce mode, rien dans le pied de page, js/reglages.js non
+              chargé, touche P et ?panneau=1 sans effet ; en debug, les trois liens, le panneau, la touche P ;
   citations   l'ouverture : les citations des articles « à la une » tournent (deux posées le temps de l'essai),
               source en petites capitales, journal mis en avant ;
   allege      ?nuee=0 : sans nuée, mode allégé, vidéo de la nuée visible, pas de Lenis, visuels en image seule ;
@@ -81,7 +87,7 @@ def partie_accueil():
             tiers = c.js("JSON.stringify(performance.getEntriesByType('resource').map(function (r) { return r.name; }).filter(function (n) { return n.indexOf(location.origin) !== 0 && n.indexOf('data:') !== 0 && n.indexOf('blob:') !== 0; }))")
             verifier('accueil %s : aucune ressource chargée depuis un autre domaine' % lang, tiers == '[]', tiers)
             verifier('accueil %s : polices Inria Serif et Inter chargées' % lang, c.js("Array.from(document.fonts).some(function (f) { return /Inria/.test(f.family) && f.status === 'loaded'; }) && Array.from(document.fonts).some(function (f) { return /Inter/.test(f.family) && f.status === 'loaded'; })"), c.js("JSON.stringify(Array.from(document.fonts).map(function (f) { return f.family + ':' + f.status; }))"))
-            verifier('accueil %s : le bouton « Version allégée » est là' % lang, c.js("!!document.querySelector('[data-allege]') && !document.querySelector('[data-allege]').hidden"))
+            verifier('accueil %s : pas d\'outil de mise au point dans le pied de page (hors mode debug)' % lang, c.js("!document.querySelector('.pied__outils, [data-allege], [data-pause-animation], [data-ouvrir-reglages]')"))
             verifier('accueil %s : formulaire de la lettre actif' % lang, c.js("!!document.querySelector('form[data-lettre]') && !document.querySelector('form[data-lettre] input[name=email]').disabled && !document.querySelector('form[data-lettre] button[type=submit]').disabled"))
 
 
@@ -155,7 +161,7 @@ def partie_defilement():
         e = etat(c)
         zones = [z for z in (e['sections'] if e else []) if z['h'] > 0]
         verifier('défilement : des sections mesurées, Lenis présent', bool(e and len(zones) > 3 and e['lenis']), e and len(zones))
-        verifier('défilement : plus d\'aimantation (ni dans l\'état, ni dans le panneau de réglages)', bool(e) and 'aimant' not in e and not c.js("/aimant/i.test((document.querySelector('.reglages') || {}).textContent || '')"))
+        verifier('défilement : plus d\'aimantation dans l\'état du moteur', bool(e) and 'aimant' not in e)
         if zones:
             bio = next((z for z in zones if z['id'] == 'bio'), zones[1])
             c.defiler(bio['haut'] - 70, attente=0.3)
@@ -353,6 +359,190 @@ def partie_videos():
         verifier('téléphone : un seul appui sur le bouton lance la musique', bool(ok) and apres == 'lecture', (apres, etat(c) and {k: etat(c)[k] for k in ('ecoute', 'musiqueEnPause', 'attenteGeste')}))
 
 
+def partie_debug():
+    """Les outils de mise au point (pause de l'animation, réglages de la nuée, version allégée) n'existent qu'en mode debug."""
+    charge = "performance.getEntriesByType('resource').some(function (r) { return /js\\/reglages\\.js/.test(r.name); })"
+    outils = "document.querySelectorAll('.pied__outils, [data-allege], [data-pause-animation], [data-ouvrir-reglages]').length"
+    for nom, suffixe in (('sans debug', '?lang=en&muet=1'), ('?debug=0', '?lang=en&muet=1&debug=0'), ('?panneau=1 sans debug', '?lang=en&muet=1&panneau=1')):
+        with Chrome() as c:
+            c.ouvrir(SITE + suffixe, attente=3.5)
+            verifier('debug (%s) : rien dans le pied de page' % nom, c.js(outils) == 0, c.js(outils))
+            verifier('debug (%s) : js/reglages.js n\'est pas chargé' % nom, not c.js(charge) and c.js('typeof window.Reglages') == 'undefined', c.js('typeof window.Reglages'))
+            c.touche('p', 'KeyP')
+            c.pomper(0.6)
+            verifier('debug (%s) : la touche P ne fait rien, aucun panneau' % nom, not c.js("!!document.querySelector('.reglages')") and not c.js("document.documentElement.classList.contains('panneau-ouvert')"))
+            e = etat(c)
+            verifier('debug (%s) : le moteur tourne, nuée active, réglages par défaut' % nom, bool(e and e['nueeOk'] and not e['allege'] and e['params']), e and e.get('raisonAllege'))
+            verifier('debug (%s) : repli = données, aucune erreur de console' % nom, c.js('JSON.stringify(window.SiteContenu.ecarts)') == '[]' and not erreurs(c), (c.js('JSON.stringify(window.SiteContenu.ecarts)'), erreurs(c)))
+    # les mêmes valeurs de vol avec et sans le panneau : rien de ce qui est publié ne passait par lui
+    with Chrome() as c:
+        c.ouvrir(SITE + '?lang=en&muet=1&t=12', attente=3.5)
+        sans = (etat(c) or {}).get('params')
+        c.ouvrir(SITE + '?lang=en&muet=1&t=12&debug', attente=3.5)
+        avec = (etat(c) or {}).get('params')
+        verifier('debug : la nuée a les mêmes réglages avec et sans le panneau (horloge figée)', bool(sans) and sans == avec, {k: (sans.get(k), avec.get(k)) for k in (sans or {}) if avec and sans.get(k) != avec.get(k)} if sans and avec else (sans, avec))
+    for nom, suffixe in (('?debug', '?lang=en&muet=1&debug'), ('?debug=1', '?lang=en&muet=1&debug=1'), ('#debug', '?lang=en&muet=1#debug')):
+        with Chrome() as c:
+            c.ouvrir(SITE + suffixe, attente=3.5)
+            b = c.js("""(function () { var p = document.querySelector('.pied__credit .pied__outils'); if (!p) return null;
+              return Array.prototype.map.call(p.querySelectorAll('button.pied__outil'), function (x) { return [x.hasAttribute('data-pause-animation') ? 'pause' : x.hasAttribute('data-ouvrir-reglages') ? 'reglages' : x.hasAttribute('data-allege') ? 'allege' : '?', x.textContent.trim(), x.hidden]; }); })()""")
+            verifier('debug (%s) : les trois liens sont dans le pied de page, avec leur libellé' % nom, b == [['pause', 'Pause the animation', False], ['reglages', 'Cloud settings', False], ['allege', 'Lite version', False]], b)
+            verifier('debug (%s) : js/reglages.js est chargé' % nom, c.js(charge) and c.js('typeof window.Reglages') == 'object', c.js('typeof window.Reglages'))
+            verifier('debug (%s) : repli = données, aucune erreur de console' % nom, c.js('JSON.stringify(window.SiteContenu.ecarts)') == '[]' and not erreurs(c), (c.js('JSON.stringify(window.SiteContenu.ecarts)'), erreurs(c)))
+            if nom != '?debug':
+                continue
+            c.touche('p', 'KeyP')
+            c.pomper(0.8)
+            verifier('debug : la touche P ouvre le panneau de la nuée', c.js("document.documentElement.classList.contains('panneau-ouvert')") and c.js("!!document.querySelector('.reglages')"))
+            verifier('debug : plus d\'aimantation dans le panneau', not c.js("/aimant/i.test((document.querySelector('.reglages') || {}).textContent || '')"))
+            c.touche('Escape')
+            c.pomper(0.6)
+            verifier('debug : Échap le referme', not c.js("document.documentElement.classList.contains('panneau-ouvert')"))
+            c.defiler(c.js('document.documentElement.scrollHeight'), attente=1.2)
+            c.cliquer_sel('[data-ouvrir-reglages]')
+            c.pomper(0.8)
+            verifier('debug : le lien « Réglages de la nuée » ouvre le panneau', c.js("document.documentElement.classList.contains('panneau-ouvert')") and c.js("document.querySelector('[data-ouvrir-reglages]').getAttribute('aria-expanded')") == 'true')
+            c.touche('Escape')
+            c.pomper(0.6)
+            c.cliquer_sel('[data-pause-animation]')
+            c.pomper(0.6)
+            verifier('debug : « Pause de l\'animation » met l\'animation en pause', c.js("document.documentElement.classList.contains('animation-en-pause')") and c.js("document.querySelector('[data-pause-animation]').textContent.trim()") == 'Resume the animation', c.js("document.querySelector('[data-pause-animation]').textContent"))
+            c.cliquer_sel('[data-pause-animation]')
+            c.pomper(0.6)
+            verifier('debug : … et la reprend', not c.js("document.documentElement.classList.contains('animation-en-pause')"))
+            c.cliquer_sel('[data-allege]')
+            c.pomper(4.0)
+            e = etat(c)
+            verifier('debug : « Version allégée » recharge la page en mode allégé, et propose « Version complète »', bool(e and e['allege']) and c.js("(document.querySelector('[data-allege]') || {}).textContent") == 'Full version', (e and e['allege'], c.js("(document.querySelector('[data-allege]') || {}).textContent")))
+            c.ouvrir(SITE + '?lang=en&muet=1', attente=3.5)
+            e = etat(c)
+            verifier('debug : la préférence « allégée » vaut aussi hors debug ; ?lite=0 l\'oublie', bool(e and e['allege']))
+            c.ouvrir(SITE + '?lang=en&muet=1&lite=0', attente=3.5)
+            e = etat(c)
+            verifier('debug : … ?lite=0 rend la version complète', bool(e and not e['allege']), e and e.get('raisonAllege'))
+
+
+def partie_volume():
+    """Les réglettes de volume : une pour la musique (barre du haut), une pour les vidéos (commandes du bloc vidéo)."""
+    rect = lambda c, sel: c.js("(function () { var n = document.querySelector(%s); if (!n) return null; var b = n.getBoundingClientRect(), s = getComputedStyle(n); return { x: b.left, y: b.top, l: b.width, h: b.height, cache: n.hidden || s.display === 'none' || s.visibility === 'hidden', valeur: n.value, libelle: n.getAttribute('aria-label') }; })()" % json.dumps(sel))
+    memoire = lambda c, cle: c.js("window.localStorage.getItem(%s)" % json.dumps(cle))
+
+    def regler(c, sel, part):
+        """Un vrai clic sur la réglette, à `part` de sa course (0 à 1)."""
+        r = rect(c, sel)
+        c.cliquer(r['x'] + 6 + (r['l'] - 12) * part, r['y'] + r['h'] / 2)
+        c.pomper(0.5)
+
+    with Chrome(autoplay=True) as c:
+        c.cmd('Page.addScriptToEvaluateOnNewDocument', source=POSER)
+        c.ouvrir(SITE + '?lang=en', attente=3.5)
+        e = etat(c)
+        if not e or e['volumeFixe']:
+            verifier('volume : ce navigateur laisse régler le volume', False, e and e['volumeFixe'], informatif=True)
+            return
+        verifier('volume : au départ, les deux niveaux sont à 1 et la musique à plein volume', e['niveauMusique'] == 1 and e['niveauVideo'] == 1 and e['volumeMusique'] > 0.9, {k: e[k] for k in ('niveauMusique', 'niveauVideo', 'volumeMusique')})
+        c.defiler(500, attente=1.2)                       # la barre du haut porte son lecteur dès qu'on défile
+        m = rect(c, '.mini [data-volume-musique]')
+        b = rect(c, '.mini [data-playlist]')
+        verifier('volume : une réglette pour la musique dans le lecteur de la barre du haut, à droite de ses boutons', bool(m) and not m['cache'] and m['l'] >= 50 and m['x'] >= b['x'] + b['l'] - 1 and m['libelle'] == 'Music volume' and m['valeur'] == '100', m)
+        verifier('volume : pas de réglette dans le lecteur de l\'ouverture', c.js("document.querySelectorAll('[data-volume-musique]').length") == 1)
+        g = c.js("(function () { var l = document.querySelector('.logo').getBoundingClientRect(), d = document.querySelector('.barre__droite').getBoundingClientRect(); return { logo: l.right, droite: d.left, large: document.documentElement.scrollWidth, vw: window.innerWidth }; })()")
+        verifier('volume : la barre du haut tient sur sa ligne (1440 px), sans défilement horizontal', g['droite'] > g['logo'] + 8 and g['large'] <= g['vw'] + 1, g)
+        regler(c, '.mini [data-volume-musique]', 0.3)
+        e = etat(c)
+        n1 = e['niveauMusique']
+        verifier('volume : un clic sur la réglette règle le niveau de la musique', 0.2 <= n1 <= 0.4, n1)
+        verifier('volume : … le volume réel de la musique le suit aussitôt', abs(e['volumeMusique'] - n1) < 0.03 and not e['musiqueMuette'] and not e['musiqueEnPause'], {k: e[k] for k in ('volumeMusique', 'musiqueMuette', 'musiqueEnPause')})
+        verifier('volume : … et il est mémorisé (localStorage)', abs(float(memoire(c, 'pb-volume-musique') or -1) - n1) < 0.011, memoire(c, 'pb-volume-musique'))
+        c.js("document.querySelector('.mini [data-volume-musique]').focus()")
+        c.touche('ArrowRight')
+        c.pomper(0.4)
+        e = etat(c)
+        verifier('volume : au clavier, la flèche droite monte d\'un cran', abs(e['niveauMusique'] - (n1 + 0.01)) < 0.006 and abs(e['volumeMusique'] - e['niveauMusique']) < 0.03, (n1, e['niveauMusique'], e['volumeMusique']))
+        n1 = e['niveauMusique']
+        # la vidéo : la musique s'efface, la vidéo se fait entendre à SON niveau
+        haut = next(z['haut'] for z in e['sections'] if z['id'] == 'visuel-2')
+        c.defiler(haut, attente=0.6)
+        ok = attendre(c, lambda: (lambda v, e: v and v['actif'] and not v['enPause'] and e['musiqueEnPause'] and v['volume'] > 0.9 and v)(*scene(c)), 9)
+        v, e = scene(c)
+        verifier('volume : sur la vidéo, le relais se fait comme avant (musique en pause, vidéo à plein volume : niveau vidéo 1)', bool(ok) and not v['muette'] and v['volume'] > 0.9 and e['musiqueEnPause'], (v, e['musiqueEnPause']))
+        r = rect(c, '#visuel-2 [data-video-volume]')
+        geo = c.js("""(function () { var s = document.getElementById('visuel-2'), q = function (x) { var n = s.querySelector(x); if (!n || n.hidden) return null; var b = n.getBoundingClientRect(); return b.width && b.height ? { x: b.left, y: b.top, d: b.right, b: b.bottom } : null; };
+          var v = q('[data-video-volume]'), autres = ['[data-video-precedente]', '[data-video-suivante]', '.visuel__points', '[data-video-cartel]', '[data-video-lecture]', '[data-video-son]'].map(q).filter(Boolean), sc = q('.visuel__scene');
+          return { dans: v && v.x >= sc.x && v.d <= sc.d && v.y >= sc.y && v.b <= sc.b, croise: autres.filter(function (a) { return !(a.x >= v.d || a.d <= v.x || a.y >= v.b || a.b <= v.y); }).length, son: q('[data-video-son]'), v: v }; })()""")
+        verifier('volume : une réglette pour les vidéos dans les commandes du bloc, à droite du bouton de son', bool(r) and not r['cache'] and r['libelle'] == 'Video volume' and r['valeur'] == '100' and geo['v']['x'] >= geo['son']['d'] - 1, (r, geo))
+        verifier('volume : elle tient dans la vidéo et ne recouvre ni flèches, ni points, ni cartel, ni boutons', bool(geo['dans']) and geo['croise'] == 0, geo)
+        regler(c, '#visuel-2 [data-video-volume]', 0.5)
+        v, e = scene(c)
+        n2 = e['niveauVideo']
+        verifier('volume : un clic règle le niveau des vidéos ; le volume réel de la vidéo le suit', 0.4 <= n2 <= 0.6 and abs(v['volume'] - n2) < 0.03 and not v['muette'] and v['son'], (n2, v))
+        verifier('volume : … sans toucher au niveau de la musique, et il est mémorisé', abs(e['niveauMusique'] - n1) < 0.001 and abs(float(memoire(c, 'pb-volume-video') or -1) - n2) < 0.011, (e['niveauMusique'], memoire(c, 'pb-volume-video')))
+        c.js("document.querySelector('#visuel-2 [data-video-volume]').focus()")
+        c.touche('Home')
+        c.pomper(0.5)
+        v, e = scene(c)
+        verifier('volume : réglette des vidéos à zéro : volume nul, mais la vidéo n\'est pas « muette » (le bouton garde son rôle)', e['niveauVideo'] == 0 and v['volume'] == 0 and not v['muette'] and c.js("document.querySelector('#visuel-2 [data-video-son]').getAttribute('data-etat')") == 'son', (e['niveauVideo'], v))
+        regler(c, '#visuel-2 [data-video-volume]', 0.5)
+        n2 = etat(c)['niveauVideo']
+        c.cliquer_sel('#visuel-2 [data-video-son]')
+        c.pomper(0.8)
+        v, e = scene(c)
+        verifier('volume : le bouton de son coupe toujours le son ; la réglette s\'efface un peu, le niveau reste', v['muette'] and abs(e['niveauVideo'] - n2) < 0.001 and c.js("document.querySelector('#visuel-2 [data-video-volume]').classList.contains('est-muette')"), (v, e['niveauVideo']))
+        c.cliquer_sel('#visuel-2 [data-video-son]')
+        ok = attendre(c, lambda: (lambda v, e: not v['muette'] and abs(v['volume'] - n2) < 0.03 and v)(*scene(c)), 5)
+        verifier('volume : … et le rend au niveau choisi', bool(ok), scene(c)[0])
+        c.cliquer_sel('#visuel-2 [data-video-suivante]')
+        c.pomper(1.5)
+        verifier('volume : une vidéo sans son n\'a pas de réglette', c.js("document.querySelector('#visuel-2 [data-video-volume]').hidden") is True)
+        # on quitte la vidéo : la musique reprend à SON niveau
+        c.defiler(500, attente=0.6)
+        ok = attendre(c, lambda: (lambda e: e['audible'] and not e['musiqueEnPause'] and abs(e['volumeMusique'] - n1) < 0.03 and e)(etat(c)), 9)
+        e = etat(c)
+        verifier('volume : en quittant la vidéo, la musique reprend à son niveau', bool(ok), {k: e[k] for k in ('audible', 'musiqueEnPause', 'volumeMusique', 'niveauMusique')})
+        # la réglette de la musique à zéro : la musique joue, inaudible, sans jamais être remise à plein volume
+        c.js("document.querySelector('.mini [data-volume-musique]').focus()")
+        c.touche('Home')
+        c.pomper(0.6)
+        e = etat(c)
+        verifier('volume : réglette de la musique à zéro : inaudible (un millième), toujours en lecture', e['niveauMusique'] == 0 and e['volumeMusique'] <= 0.002 and not e['musiqueEnPause'] and e['ecoute'], {k: e[k] for k in ('niveauMusique', 'volumeMusique', 'musiqueEnPause')})
+        c.cliquer_sel('.mini [data-ecouter]')
+        c.pomper(0.6)
+        c.cliquer_sel('.mini [data-ecouter]')
+        c.pomper(1.0)
+        e = etat(c)
+        verifier('volume : … pause puis lecture : elle ne revient pas à plein volume', e['ecoute'] and e['volumeMusique'] <= 0.002, {k: e[k] for k in ('ecoute', 'volumeMusique')})
+        regler(c, '.mini [data-volume-musique]', 0.6)
+        n1 = etat(c)['niveauMusique']
+        # rechargement : les deux niveaux sont retrouvés
+        c.ouvrir(SITE + '?lang=en', attente=3.5)
+        c.defiler(500, attente=1.2)
+        e = etat(c)
+        m = rect(c, '.mini [data-volume-musique]')
+        verifier('volume : après rechargement, les deux niveaux sont retrouvés', abs(e['niveauMusique'] - n1) < 0.011 and abs(e['niveauVideo'] - n2) < 0.011 and m['valeur'] == str(round(n1 * 100)), ({k: e[k] for k in ('niveauMusique', 'niveauVideo')}, m and m['valeur'], n1, n2))
+        ok = attendre(c, lambda: (lambda e: not e['musiqueEnPause'] and abs(e['volumeMusique'] - n1) < 0.03 and e)(etat(c)), 6)
+        verifier('volume : … et la musique repart à son niveau', bool(ok), etat(c)['volumeMusique'])
+        verifier('volume : la réglette du bloc vidéo montre le niveau retrouvé', c.js("(document.querySelector('#visuel-2 [data-video-volume]') || {}).value") == str(round(n2 * 100)), c.js("(document.querySelector('#visuel-2 [data-video-volume]') || {}).value"))
+        verifier('volume : repli = données, aucune erreur de console', c.js('JSON.stringify(window.SiteContenu.ecarts)') == '[]' and not erreurs(c), (c.js('JSON.stringify(window.SiteContenu.ecarts)'), erreurs(c)))
+    # largeurs intermédiaires : la barre du haut tient, avec la réglette
+    for largeur in (1280, 1180, 1024, 800):
+        with Chrome(taille=(largeur, 800)) as c:
+            c.ouvrir(SITE + '?lang=fr&muet=1', attente=3.0)
+            c.defiler(500, attente=1.2)
+            g = c.js("""(function () { var l = document.querySelector('.logo').getBoundingClientRect(), d = document.querySelector('.barre__droite').getBoundingClientRect(), m = document.querySelector('[data-volume-musique]'), r = m ? m.getBoundingClientRect() : null;
+              var enfants = Array.prototype.filter.call(document.querySelector('.barre__droite').children, function (n) { return getComputedStyle(n).display !== 'none' && n.getBoundingClientRect().width > 0; }).map(function (n) { var b = n.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; });
+              var chevauche = false; for (var i = 1; i < enfants.length; i++) if (enfants[i][0] < enfants[i - 1][1] - 1) chevauche = true;
+              return { logo: l.right, droite: d.left, large: document.documentElement.scrollWidth, vw: window.innerWidth, reglette: r ? r.width : 0, visible: !!m && getComputedStyle(m).display !== 'none', chevauche: chevauche, enfants: enfants }; })()""")
+            verifier('volume : à %d px, la barre du haut tient avec la réglette (ni chevauchement, ni défilement horizontal)' % largeur, g['visible'] and g['droite'] > g['logo'] + 8 and not g['chevauche'] and g['large'] <= g['vw'] + 1, g)
+    # téléphone : pas de réglette (les touches de l'appareil), rien ne déborde
+    for largeur in (390, 320):
+        with Chrome(taille=(largeur, 780), dpr=2, tactile=True) as c:
+            c.cmd('Page.addScriptToEvaluateOnNewDocument', source=POSER)
+            c.ouvrir(SITE + '?lang=en&muet=1', attente=3.5)
+            c.defiler(500, attente=1.0)
+            g = c.js("(function () { var q = document.querySelectorAll('.volume'); return { n: q.length, visibles: Array.prototype.filter.call(q, function (n) { return getComputedStyle(n).display !== 'none'; }).length, large: document.documentElement.scrollWidth, vw: window.innerWidth }; })()")
+            verifier('volume : téléphone (%d px) : pas de réglette affichée, aucun défilement horizontal' % largeur, g['visibles'] == 0 and g['large'] <= g['vw'] + 1, g)
+
+
 def partie_citations():
     with Chrome() as c:
         c.cmd('Page.addScriptToEvaluateOnNewDocument', source=POSER)
@@ -396,7 +586,7 @@ def partie_citations():
 
 def partie_allege():
     with Chrome() as c:
-        c.ouvrir(SITE + '?lang=en&muet=1&nuee=0', attente=3.5)
+        c.ouvrir(SITE + '?lang=en&muet=1&nuee=0&debug', attente=3.5)      # debug : le bouton « Version allégée » n'existe que là
         e = etat(c)
         verifier('allégé (?nuee=0) : sans nuée, mode allégé, sans Lenis', bool(e and not e['nueeOk'] and e['allege'] and not e['lenis']), e and {k: e[k] for k in ('nueeOk', 'allege', 'lenis', 'raisonAllege')})
         verifier('allégé : la page porte html.sans-nuee et html.allege', c.js("document.documentElement.classList.contains('sans-nuee') && document.documentElement.classList.contains('allege')"))
@@ -405,7 +595,7 @@ def partie_allege():
         e = etat(c)
         verifier('allégé : la vidéo de la nuée joue', bool(e and e['nueeVideo'] and e['nueeVideo']['joue']), 'le fichier assets/media/nuee-boucle.mp4 est-il là ? ' + str(e and e.get('nueeVideo')), informatif=True)
         verifier('allégé : visuels « lumière » en image seule', c.js("document.querySelectorAll('[data-animation].lumiere-echec').length") == c.js("document.querySelectorAll('[data-animation]').length"))
-        verifier('allégé : le bouton « Version allégée » se retire (rien à basculer)', c.js("document.querySelector('[data-allege]').hidden === true"))
+        verifier('allégé : en mode debug, le bouton « Version allégée » se retire (rien à basculer)', c.js("!!document.querySelector('[data-allege]') && document.querySelector('[data-allege]').hidden === true"))
         verifier('allégé : aucune erreur de console', not erreurs(c), erreurs(c))
     with Chrome() as c:
         c.ouvrir(SITE + '?lang=en&muet=1&lite=1', attente=3.5)
@@ -478,7 +668,7 @@ def partie_lettre():
 
 
 PARTIES = {'accueil': partie_accueil, 'agenda': partie_agenda, 'musique': partie_musique, 'defilement': partie_defilement, 'videos': partie_videos,
-           'citations': partie_citations, 'allege': partie_allege,
+           'volume': partie_volume, 'debug': partie_debug, 'citations': partie_citations, 'allege': partie_allege,
            'pages': partie_pages, 'diagnostic': partie_diagnostic, 'lettre': partie_lettre}
 
 if __name__ == '__main__':

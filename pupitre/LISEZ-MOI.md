@@ -158,6 +158,7 @@ passe d'un bouton. Les migrations en place :
 | 017 | modèles de publication et de lettre (tables `modeles_publication`, `modeles_lettre` ; `communications.modele_id`, `periode`, `visuels_le`, `modele_lettre_id`, `zones`) | trois modèles de publication sans image de fond, une lettre de départ |
 | 018 | sources suivies de la veille (`veille_sources`), inscriptions à la lettre (`lettre_inscrits` : jeton, statut, Mailjet ; `lettre_tentatives`), quinze libellés du site | aucune : tables ajoutées, vides |
 | 019 | recette du 02/12/2026 : issue du mail de confirmation d'une inscription (`lettre_inscrits.mail_etat`, `mail_le`), libellés des vidéos, des citations et de la lettre, réglage `citations_duree` | aucune ; `lettre.merci` et `lettre.piege` ne sont réécrits que s'ils n'avaient pas été modifiés |
+| 020 | retour de préproduction du 02/12/2026 : table `pages_textes` (mentions légales, confidentialité, crédits, un texte par langue, repris des pages du site ; textes de départ dans `sql/migrations/donnees/020-pages/`), libellés des réglettes de volume (`lecteur.volume`, `video.volume`) |
 
 ## Tâches de fond et cron
 
@@ -954,6 +955,33 @@ Dites pour l'utilisateur dans l'écran « Nouveautés » ; ici, pour qui reprend
   contrôles : menu, bord, notifs, veille, presse, visuels, citations, lettre, versions) ; `sources-lettre.py`
   suit l'inscription directe ; `python3 outils/tests-site.py` pour le site (125 contrôles).
 
+## Évolutions du 02/12/2026 (retour de préproduction) : Pupitre 1.4
+
+- **Pages légales rédigées dans Pupitre** (`inclus/pages_site.php`, écran `pages/site/pages.php`, page `pages_site`, menu Site
+  internet › Pages légales, droit `contenus`). Les mentions légales, la politique de confidentialité et les crédits ne s'écrivent
+  plus à la main dans leur fichier HTML : chaque page a un texte par langue du site (table `pages_textes`, clé `page` + `langue`),
+  saisi en **texte simple**. La mise en forme tient en huit signes, rappelés à côté de la zone de saisie : `## Titre`, ligne vide
+  entre deux paragraphes, `- élément`, `Intitulé :: texte` (liste en deux colonnes ; les lignes suivantes continuent le texte),
+  `[texte](adresse)`, adresse `https://…` ou e-mail écrite seule, `*italique*` et `**gras**`, `==à compléter==`. Un paragraphe qui
+  commence par « Dernière mise à jour » reçoit la classe `legal__maj`. Tout est échappé : une balise saisie s'affiche comme du
+  texte ; une adresse qui n'est ni `https`, ni `mailto`, ni `tel`, ni une page du site ne devient pas un lien.
+- **Publication.** `site_exports()` porte les textes sous `@pages` (comme `@reglages`, hors fichier de données) ; `repli_zones()`
+  y ajoute `repli_pages()` : une zone `PAGE-MENTIONS`, `PAGE-CONFIDENTIALITE`, `PAGE-CREDITS` par page, écrite entre ses repères
+  `…-STATIQUE`, un bloc `[data-langue-bloc]` par langue rédigée, dans l'ordre des langues du site, un seul affiché. Une page sans
+  texte n'a pas de zone : elle reste telle quelle. Un texte vidé retire la page de cette langue (le visiteur lit alors la langue par
+  défaut). Avant la migration 020, `pages_site_pretes()` rend faux et la publication laisse les trois pages en l'état.
+- **L'écran** liste les trois pages (langues rédigées, passages « à compléter », dernière modification), et ouvre la rédaction :
+  le titre de la page (libellé `legal.<clé>`, avec ses liens de traduction), une zone par langue (le français d'abord), un « Aperçu
+  du rendu » du texte enregistré. Chaque enregistrement est au journal (type `page`).
+- **Crédits** : le texte de départ nomme la direction artistique de l'identité visuelle (Philippe Pouyfourcat, lien LinkedIn).
+- **Libellés du site** : `lecteur.volume` et `video.volume` (réglettes de volume, voir le LISEZ-MOI du site).
+- **Mode d'emploi et notes de version** à jour (`page=aide` : « Rédiger les pages légales », les réglettes, le mode `?debug` ;
+  `page=versions` : 1.4).
+- **Essais** : `php pupitre/tests/pages-site.php` (33 contrôles, sans base : conversion, zones, repères des pages, textes de
+  départ) ; partie `pages` de `recette.py` (28 contrôles : écran, rédaction, aperçu, journal, publication, rendu sur le site dans
+  les deux langues, page vidée).
+
+
 ## Rôles
 
 Les droits sont dans un seul fichier, `inclus/droits.php`, et vérifiés côté serveur à chaque page
@@ -1151,6 +1179,7 @@ l'alerte une semaine, « Ignorer » la cache tant que son sujet ne change pas.
 | `python3 pupitre/tests/nouveautes.py` | dans Chrome, avec de vrais gestes de souris : glisser-déposer (accueil de la presse, mise en page du tableau de bord), fiche album, aperçu du site et procès-verbal de validation, zone de dépôt (dépôt réel d'une photo, refus d'un faux fichier), puis Metricool, veille et courrier sur de faux services locaux (`tests/faux-services.py`), jamais sur les vrais ; règles de préparation (mise en service, annonces, lettres, visuels d'une publication, propositions de l'IA sur une fausse API locale) ; publication sur plusieurs réseaux en une fois (création, visuels répartis par format, réseau ajouté, date reportée, visuels générés d'après le gabarit, textes adaptés par l'IA) ; infos d'un concert ou d'un album cherchées par l'IA (`infos`) ; modèles de publication, « Prévoir » d'un geste, visuels générés, modèles de lettre et composition (`modeles`) ; contrôle de la parution à l'écran, sur un faux Metricool et un second serveur web réglé pour lui : carte « Contrôle de la parution », « Contrôler maintenant », verdicts, date de publication remplie toute seule, alerte « Publication KO » (`controle`) | oui, remise en état à la fin |
 | `python3 pupitre/tests/controle.py` | le contrôle de la parution des publications, en ligne de commande, sur un faux Metricool pilotable (`tests/faux-metricool.py`) : publication retrouvée, à confirmer sur le téléphone, en erreur, bloquée, en brouillon, au texte modifié, remplacée, introuvable ; échec de l'API (jamais un KO), cadence, fuseaux, alertes, jeton absent de toute trace. Il se déclare passé si un vrai jeton Metricool est dans `.env` | oui, remise en état à la fin |
 | `RACINE_ESSAI=<copie> SITE_URL=<adresse> python3 pupitre/tests/recette.py` | dans Chrome, sur une copie de répétition : la recette du 02/12/2026 (menu, actions en masse et compteurs du tableau de bord sans rechargement, notifications par type, veille, collection de la presse triée et filtrée, galerie de vidéos avec dépôt de plusieurs fichiers, citations, inscription directe, page « Nouveautés ») | oui, sur la copie ; remise en état à la fin |
+| `php pupitre/tests/pages-site.php` | sans base : les pages légales rédigées dans Pupitre (conversion du texte simple, ce qui ne passe jamais, zones par langue, repères des trois pages, textes de départ de la migration 020) |
 | `RACINE_ESSAI=<copie> python3 pupitre/tests/sources-lettre.py <adresse>` | sources suivies de la veille et inscriptions à la lettre, sur de faux services locaux (`ESSAIS_RESEAU_LOCAL=1` dans le `.env` de la copie : `tests/article.php`, qui prouve le refus des adresses locales, se passe alors de ce réglage) | oui, sur la copie |
 | `python3 outils/temoin.py capturer dossier`, puis `comparer` | le rendu du site, section par section, face à un témoin | non |
 

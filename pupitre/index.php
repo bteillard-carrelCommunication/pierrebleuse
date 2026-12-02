@@ -29,6 +29,7 @@ const PAGES = [
     'presse' => ['presse/liste.php', 'contenus'],
     'article' => ['presse/article.php', 'contenus'],
     'visuels' => ['contenus/visuels.php', 'contenus'],
+    'pages_site' => ['site/pages.php', 'contenus'],
     'musiques' => ['contenus/musiques.php', 'contenus'],
     'medias' => ['mediatheque/liste.php', 'medias'],
     'media' => ['mediatheque/media.php', 'medias'],

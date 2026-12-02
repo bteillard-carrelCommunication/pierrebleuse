@@ -105,6 +105,7 @@ $sommaire = [
         'faire-presse' => 'Ajouter un article de presse',
         'faire-album' => 'Ajouter un album',
         'faire-visuel' => 'Changer un visuel de l\'accueil',
+        'faire-pages' => 'Rédiger les pages légales',
         'faire-traduire' => 'Traduire',
         'faire-valider' => 'Faire valider avant de publier',
         'faire-publier' => 'Publier, revenir en arrière',
@@ -276,6 +277,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
     <dl class="aide-ecrans">
       <div><dt><?= $ecran('Textes du site', 'blocs') ?></dt><dd>Les sections de la page d'accueil, dans leur ordre. Chaque bloc s'affiche ou se masque (« Masquer », « Afficher ») et se règle (« Régler ») : ses textes, ses intitulés et boutons, ce qu'il affiche. « Général » porte ce qui vaut pour tout le site.</dd></div>
       <div><dt><?= $ecran('Blocs visuels', 'visuels') ?></dt><dd>Les images et les vidéos des blocs visuels de l'accueil (une vidéo en tête, et les vidéos publiées du bloc forment une galerie), et la photographie de fond du bloc de contact.</dd></div>
+      <div><dt><?= $ecran('Pages légales', 'pages_site') ?></dt><dd>Les mentions légales, la politique de confidentialité et les crédits : chacune se rédige ici, une fois par langue, en texte simple. L'écran compte les passages « à compléter » de chaque page.</dd></div>
     </dl>
     <p class="aide-ecrans__rubrique">Données</p>
     <dl class="aide-ecrans aide-ecrans--suite">
@@ -337,6 +339,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <tr><th scope="row">Masquer une section du site</th><td><?= $ecran('Textes du site', 'blocs') ?>, « Masquer »</td></tr>
       <tr><th scope="row">Changer une photo ou une vidéo de l'accueil</th><td><?= $ecran('Blocs visuels', 'visuels') ?></td></tr>
       <tr><th scope="row">Monter une galerie de vidéos, en régler l'ordre</th><td><?= $ecran('Blocs visuels', 'visuels') ?>, le bloc, « Ajouter un élément à ce bloc » (plusieurs fichiers d'un coup), puis « Ordre des éléments »</td></tr>
+      <tr><th scope="row">Modifier les mentions légales, la confidentialité ou les crédits</th><td><?= $ecran('Pages légales', 'pages_site') ?>, « Modifier », puis publier</td></tr>
       <tr><th scope="row">Faire tourner des citations de presse à l'ouverture du site</th><td>La fiche de l'article (<?= $ecran('Presse', 'presse') ?>) : « Publié », « À la une », et une « Citation principale ». Durée : <?= $ecran('Réglages', 'reglages') ?></td></tr>
       <tr><th scope="row">Ajouter un article de presse</th><td><?= $ecran('Presse', 'presse') ?>, « Importer depuis une adresse » ou « Nouvel article »</td></tr>
       <tr><th scope="row">Ajouter un album, une distinction</th><td><?= $ecran('Albums', 'disques') ?>, <?= $ecran('Distinctions', 'distinctions') ?></td></tr>
@@ -603,12 +606,41 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <li>S'il avait coupé la musique, les vidéos arrivent muettes : leur bouton de son les rend sonores.</li>
       <li>Une vidéo dont la case « La vidéo joue avec son son, et prend le relais de la musique » est décochée n'a pas de bouton de son et ne fait pas taire la musique.</li>
     </ul>
+    <p><strong>Deux réglettes de volume.</strong> Celle de la musique est dans le lecteur de la barre du haut. Celle des vidéos est dans les commandes de la vidéo ; elle vaut pour toutes les vidéos de « Visuel 2 » et de « Visuel 3 ». Le navigateur du visiteur retient les deux niveaux. Sur iPhone et iPad, le volume ne se règle qu'avec les boutons de l'appareil : les réglettes n'y paraissent pas.</p>
     <h4>« Compléter les champs avec l'IA »</h4>
     <p>Ce bouton, sous chaque élément, demande à l'IA de regarder l'image (pour une vidéo, son image d'attente). Elle propose un texte alternatif en anglais et les deux points de cadrage. La proposition s'affiche en tête de l'élément, rien n'est encore changé : cochez ce que vous gardez (« Texte alternatif », « Cadrage »), puis « Reprendre ce qui est coché », ou « Écarter ».</p>
     <ul class="aide-liste">
       <li>« Déplacer vers un autre bloc » emporte l'élément ailleurs, avec ses réglages.</li>
       <li>« Retirer du bloc » ne supprime pas le média : il reste dans la médiathèque.</li>
       <li>Un bloc se masque tout entier depuis <?= $ecran('Textes du site', 'blocs') ?>.</li>
+    </ul>
+  </section>
+
+  <section class="carte aide-carte" id="faire-pages">
+    <h3>Rédiger les pages légales</h3>
+    <ol class="aide-etapes">
+      <li>Ouvrez <?= $ecran('Pages légales', 'pages_site') ?>, puis « Modifier » sur la page : mentions légales, confidentialité ou crédits.</li>
+      <li>Écrivez le texte de chaque langue dans sa zone. Pas de code : le rappel « Mise en forme », à droite, donne les quelques signes utiles.</li>
+      <li>« Enregistrer ». « Aperçu du rendu », sous chaque zone, montre le texte enregistré tel qu'il sera composé.</li>
+      <li>Publiez (<?= $ecran('Publication', 'site') ?>) : la page du site est réécrite.</li>
+    </ol>
+    <div class="defile aide-defile"><table class="tableau aide-tableau">
+      <thead><tr><th scope="col">J'écris…</th><th scope="col">Le site affiche…</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>## Hébergement</code></th><td>Un intertitre.</td></tr>
+        <tr><th scope="row">Une ligne vide</th><td>Un nouveau paragraphe. Un simple retour à la ligne reste un retour à la ligne.</td></tr>
+        <tr><th scope="row"><code>- un élément</code></th><td>Une liste à puces, un tiret par ligne.</td></tr>
+        <tr><th scope="row"><code>Éditeur :: Ortus Creatio</code></th><td>Une ligne en deux colonnes : l'intitulé à gauche, le texte à droite. Les lignes suivantes, sans « :: », continuent le texte.</td></tr>
+        <tr><th scope="row"><code>[Crédits](credits.html)</code></th><td>Un lien. L'adresse peut être <code>https://…</code>, <code>mailto:…</code>, <code>tel:+33…</code> ou une page du site.</td></tr>
+        <tr><th scope="row">Une adresse seule</th><td>Une adresse <code>https://…</code> ou une adresse e-mail devient un lien d'elle-même.</td></tr>
+        <tr><th scope="row"><code>*italique*</code>, <code>**gras**</code></th><td>Un titre d'œuvre, un mot à souligner.</td></tr>
+        <tr><th scope="row"><code>==à compléter==</code></th><td>Un passage en couleur d'alerte, compté sur l'écran : une information qui manque encore.</td></tr>
+      </tbody>
+    </table></div>
+    <ul class="aide-liste">
+      <li>Un texte vidé retire la page de cette langue : le visiteur lit alors celui de la langue par défaut du site.</li>
+      <li>Un paragraphe qui commence par « Dernière mise à jour » est composé en petit, comme une mention.</li>
+      <li>Le titre de la page se règle sur le même écran, au-dessus des textes. Les liens du pied de page (« Mentions légales », « Crédits »…) se règlent sur <?= $ecran('Textes du site', 'blocs') ?>, bloc « Pied de page ».</li>
     </ul>
   </section>
 
@@ -782,6 +814,11 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <div><dt>Blocs du site</dt><dd>Sur <?= $ecran('Textes du site', 'blocs') ?> : afficher ou masquer une section de la page d'accueil.</dd></div>
       <div><dt>Notifications</dt><dd>Chaque alerte se reporte d'une semaine ou s'ignore : voir le chapitre suivant.</dd></div>
     </dl>
+  </div>
+
+  <div class="carte aide-carte">
+    <h3>Les outils de mise au point du site</h3>
+    <p>« Pause de l'animation », « Réglages de la nuée » et « Version allégée » ne sont plus au pied du site. Ils reviennent, pour qui en a besoin, en ajoutant <code>?debug</code> à l'adresse du site (ou <code>#debug</code>) : par exemple <code><?= e(site_adresse() !== '' ? site_adresse() : 'https://…/') ?>?debug</code>. Sans cela, ni ces boutons ni le panneau de réglages ne sont chargés.</p>
   </div>
 
   <div class="carte aide-carte">

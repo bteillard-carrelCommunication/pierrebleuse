@@ -1,0 +1,44 @@
+This is the official website of conductor Pierre Bleuse.
+
+## Publisher
+
+Publisher :: Ortus Creatio, French limited liability company (SARL) ==with a share capital of € … (to be completed)==
+Registered with the Nanterre Trade and Companies Register (RCS) under number 994 930 899 · SIRET 994 930 899 00012
+EU VAT number FR83 994 930 899
+Publication director :: The managing director (gérant) of Ortus Creatio
+Contact :: communication@pierrebleuse.com
+[+33 6 89 90 57 31](tel:+33689905731)
+
+## Hosting
+
+Host :: Carrel Communication, French simplified joint-stock company (SAS)
+Registered with the Montauban Trade and Companies Register (RCS) under number 812 341 121 · SIRET 812 341 121 00018
+[carrel-communication.com](https://carrel-communication.com/)
+
+## Design and development
+
+Carrel Communication, [carrel-communication.com](https://carrel-communication.com/)
+
+## Intellectual property
+
+The texts, photographs, videos, sound recordings, graphic elements and animations on this website are protected by copyright and related rights. Any reproduction, performance or distribution, in whole or in part, without prior written permission is prohibited, other than the exceptions provided for by the French Intellectual Property Code.
+
+Authors and rights holders are listed on the [Credits](credits.html) page. For any reproduction request, please write to communication@pierrebleuse.com. The documents in the [Downloads](./#telechargement) section are intended for orchestras, venues, festivals and the press.
+
+## Concert schedule
+
+Dates, venues, programmes and casts are given for information only, based on what the organisers have published. They may change without notice: only the information from the venues and ticket offices the links point to is authoritative.
+
+## Links
+
+This website links to third-party sites: concert halls, orchestras, ticket offices, record labels, media, social networks. Their content and their use of personal data are the responsibility of their publishers.
+
+## Personal data
+
+See the [privacy policy](confidentialite.html).
+
+## Governing law
+
+This website is governed by French law. ==To be confirmed with the publisher==
+
+Last updated: ==to be completed at launch==
