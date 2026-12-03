@@ -24,7 +24,12 @@ const NOTES_DE_VERSION = [
             'Site, crédits : la direction artistique de l\'identité visuelle est nommée, avec son lien.',
             'Site, pied de page : « Pause de l\'animation », « Réglages de la nuée » et « Version allégée » ne paraissent plus. Ils reviennent en ajoutant ?debug à l\'adresse du site.',
         ],
-        'corrections' => [],
+        'corrections' => [
+            'Playlist et blocs visuels : l\'analyse des bandes-son était impossible en ligne, l\'outil n\'étant pas déposé sur le serveur. Il voyage désormais avec Pupitre.',
+            'Playlist : l\'écran ne propose plus de commande à lancer à la main, qui ne menait à rien. Il dit qu\'un titre sans analyse se publie quand même, sans que la nuée le suive.',
+            'Blocs visuels, « Ajouter un élément » : une liste « Type » accompagne l\'adresse externe, que le message d\'erreur demandait de préciser sans que l\'écran le permette. Choisir un média de la médiathèque en laissant une adresse dans le champ voisin est signalé clairement.',
+            'Médias par adresse : une page Vimeo, Google Drive ou une chaîne YouTube est refusée avec l\'explication (le site ne lit qu\'un lien YouTube ou un fichier), au lieu de donner un bloc vide sur le site.',
+        ],
     ],
     '1.3' => [
         'date' => '2026-12-02',

@@ -4,8 +4,8 @@
  * affiche), compositeur, œuvre, mouvement, orchestre, interprètes, nature de l'enregistrement
  * (studio, live, autre), fichier de la médiathèque ou adresse externe, crédits, publication.
  * L'ordre de la liste est celui du lecteur ; le morceau d'ouverture se choisit à part.
- * Pupitre lance outils/analyse-bande-son.py du site si python3 et ffmpeg sont présents ; sinon il
- * affiche la commande à lancer.
+ * Pupitre lance son outil d'analyse (outils/analyse-bande-son.py) si python3 et ffmpeg sont présents ;
+ * sinon il dit ce qui manque : le titre est alors publié sans analyse, la nuée ne le suit pas.
  */
 
 defined('PUPITRE') or exit;
@@ -64,7 +64,7 @@ if (est_post()) {
         }
         rediriger(url('musiques'));
     } elseif ($action === 'analyser') {
-        if ($manque !== '') message('alerte', 'Analyse impossible ici : ' . $manque . '. La commande à lancer est indiquée sous chaque titre.');
+        if ($manque !== '') message('alerte', 'Analyse impossible ici : ' . $manque . '.');
         else {
             $n = $analyser(recu_entier('id'));
             message(taches_lancer_en_fond() ? 'ok' : 'alerte', pluriel($n, 'analyse demandée', 'analyses demandées') . '. Elles tournent en tâche de fond : rechargez la page dans un instant.');
@@ -123,7 +123,7 @@ $racine = site_racine();
     </form>
     <div class="carte">
       <h2>Analyses des bandes-son</h2>
-      <?php if ($manque !== ''): ?><p class="message message--alerte">Analyse impossible ici : <?= e($manque) ?>. Lancez la commande indiquée, depuis la racine du site.</p><?php endif; ?>
+      <?php if ($manque !== ''): ?><p class="message message--alerte">Analyse impossible ici : <?= e($manque) ?>. Un titre sans analyse peut être publié : la musique se joue, mais la nuée ne la suit pas.</p><?php endif; ?>
       <ul class="items">
       <?php foreach ($etat as $t): $m = $medias[(int) $t['media_id']] ?? null; ?>
         <li>
@@ -133,7 +133,6 @@ $racine = site_racine();
             <span><span class="puce puce--ok">analysée</span> <code><?= e($t['piste']) ?></code></span>
           <?php else: ?>
             <span><span class="puce puce--alerte">analyse à faire</span></span>
-            <?php if ($manque !== '' && $m): ?><code class="discret">python3 outils/analyse-bande-son.py <?= e(media_chemin_site($m)) ?> data/<?= e($t['cle']) ?>.json</code><?php endif; ?>
           <?php endif; ?>
           <?php if ($m && $manque === ''): ?>
           <form method="post" class="item__actions"><?= champ_csrf() ?><input type="hidden" name="action" value="analyser"><input type="hidden" name="id" value="<?= (int) $t['id'] ?>">

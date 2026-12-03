@@ -383,7 +383,7 @@ titre, le suivant s'enchaîne, puis la liste reprend au début.
 |---|---|
 | `id` | identifiant court |
 | `src` | fichier audio (AAC `.m4a`) |
-| `piste` | analyse de la bande-son que suit la nuée (`outils/analyse-bande-son.py`) |
+| `piste` | analyse de la bande-son que suit la nuée (`pupitre/outils/analyse-bande-son.py`) |
 | `titre` | libellé de la liste |
 | `mention` | seconde ligne, plus discrète (interprètes, source, droits) |
 
@@ -600,7 +600,7 @@ Ajouter un titre : dans Pupitre, écran « Musiques ». À la main, hors de Pupi
 fichier `.m4a` dans `assets/media/` et lancer l'analyse.
 
 ```
-python3 outils/analyse-bande-son.py assets/media/titre.m4a data/titre.json --titre "…" --interpretes "…"
+python3 pupitre/outils/analyse-bande-son.py assets/media/titre.m4a data/titre.json --titre "…" --interpretes "…"
 ```
 
 ## La nuée : un seul mode de vol
@@ -815,7 +815,7 @@ rien n'en dépend).
 | Commande | Rôle |
 |---|---|
 | `python3 outils/generer-agenda.py` | remplacé par Pupitre, qui écrit l'agenda à la publication ; gardé, plus nécessaire |
-| `python3 outils/analyse-bande-son.py média sortie.json` | analyse d'une bande-son, musique ou vidéo (demande ffmpeg) ; Pupitre le lance quand on ajoute une musique |
+| `python3 pupitre/outils/analyse-bande-son.py média sortie.json` | analyse d'une bande-son, musique ou vidéo (demande ffmpeg) ; Pupitre le lance quand on ajoute une musique. Rangé dans Pupitre depuis le 02/12/2026, pour partir avec lui sur le serveur : dans `outils/`, il n'était jamais déposé, et l'analyse était impossible en ligne |
 | `python3 outils/generer-cartes.py` | régénère `data/cartes.js` (Natural Earth, domaine public) |
 | `sh outils/syntaxe.sh` | vérifie la syntaxe des scripts de `js/` et de `data/`, et le niveau de langage (ES2020 au plus, pour Safari 13.1, Chrome 80, Firefox 74) |
 | `python3 outils/tests-site.py [partie]` | le site dans Chrome headless : accueil, agenda (panneau), musique (geste, invitation), défilement (bouton Scroll, aucun alignement automatique), vidéos (galerie, commandes, partage du son, téléphone), citations, mode allégé, pages, diagnostic, lettre ; `SITE_URL` pour une autre adresse |

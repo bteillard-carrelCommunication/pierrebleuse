@@ -231,7 +231,14 @@ function cron_tour(bool $nuit = false): array
     return $lignes;
 }
 
-// ---------- Analyse d'une bande-son (outils/analyse-bande-son.py du site) ----------
+// ---------- Analyse d'une bande-son (pupitre/outils/analyse-bande-son.py) ----------
+// L'outil est rangé dans Pupitre, pas dans les outils du site : il part ainsi avec lui sur le serveur.
+
+/** Le script d'analyse. */
+function analyse_script(): string
+{
+    return RACINE . '/outils/analyse-bande-son.py';
+}
 
 /** Chemin d'un outil : la variable d'environnement, sinon le PATH et les emplacements courants. */
 function outil(string $nom, string $variable): string
@@ -247,8 +254,7 @@ function outil(string $nom, string $variable): string
 /** La commande d'analyse d'un fichier son ou vidéo, pour l'exécuter ou pour l'afficher. */
 function analyse_commande(string $source, string $sortie, string $python = 'python3'): string
 {
-    $racine = site_racine();
-    return escapeshellarg($python) . ' ' . escapeshellarg($racine . '/outils/analyse-bande-son.py') . ' ' . escapeshellarg($source) . ' ' . escapeshellarg($sortie);
+    return escapeshellarg($python) . ' ' . escapeshellarg(analyse_script()) . ' ' . escapeshellarg($source) . ' ' . escapeshellarg($sortie);
 }
 
 /** L'analyse peut-elle tourner ici ? Rend '' si oui, sinon ce qui manque. */
@@ -257,9 +263,23 @@ function analyse_possible(): string
     if (outil('python3', 'PYTHON3') === '') return 'python3 est introuvable';
     if (outil('ffmpeg', 'FFMPEG') === '') return 'ffmpeg est introuvable';
     if (!function_exists('exec')) return 'ce serveur ne permet pas de lancer un outil';
-    $racine = site_racine();
-    if ($racine === '' || !is_file($racine . '/outils/analyse-bande-son.py')) return 'outils/analyse-bande-son.py est introuvable dans le site';
+    if (!is_file(analyse_script())) return 'l\'outil d\'analyse manque dans Pupitre (outils/analyse-bande-son.py)';
     return '';
+}
+
+/** Les versions de Python et de ffmpeg trouvées ici, pour l'écran « Réglages » : « Python 3.11.2, ffmpeg 5.1.6 ». L'outil est écrit pour Python 3.9 et ffmpeg 8 ; un ffmpeg ancien (4.x) n'a pas le filtre aspectralstats. */
+function analyse_versions(): string
+{
+    if (!function_exists('exec')) return '';
+    $versions = [];
+    foreach ([['python3', 'PYTHON3', '--version', '/Python\s+([\d.]+)/', 'Python'], ['ffmpeg', 'FFMPEG', '-version', '/ffmpeg version\s+n?([\d.]+)/', 'ffmpeg']] as [$nom, $variable, $option, $motif, $libelle]) {
+        $chemin = outil($nom, $variable);
+        if ($chemin === '') continue;
+        $lignes = [];
+        @exec(escapeshellarg($chemin) . ' ' . $option . ' 2>&1', $lignes);
+        if (preg_match($motif, implode("\n", array_slice($lignes, 0, 3)), $m)) $versions[] = $libelle . ' ' . rtrim($m[1], '.');
+    }
+    return implode(', ', $versions);
 }
 
 /**

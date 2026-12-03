@@ -179,6 +179,8 @@ la base. **Sans cette publication**, le site garderait les contenus du poste, et
   « à compléter » (l'écran les compte), « Enregistrer », puis publier. Les crédits nomment la direction artistique de l'identité visuelle.
 - Administration › **Réglages** : « Adresse du site » = `{{DESTINATION}}/` (avec la barre finale ; la lettre d'information en a besoin).
 - Administration › **Base de données** : {{MIGRATIONS}} migrations, aucune en attente.
+- Musiques › **Playlist** : l'analyse des bandes-son se lance désormais en ligne (l'outil voyage avec Pupitre). Les titres ajoutés
+  avant ce dépôt portent « analyse à faire » : « Analyser », recharger la page, puis publier.
 - **Si ce n'est pas encore fait depuis la version 1.3** : les citations de l'ouverture (Presse › fiche de l'article › « Publié » et
   « À la une », avec une « Citation principale ») ; la galerie de « Visuel 3 » (Blocs visuels › Visuel 3 › « Ajouter un élément à ce
   bloc », « Publié » sur chaque vidéo, une vidéo en tête dans « Ordre des éléments ») ; les demandes d'inscription restées « à
@@ -233,6 +235,8 @@ Retourner sur `pupitre/deploiement.php`, relancer les contrôles une dernière f
 | Une section vidéo, sur ordinateur | une **réglette de volume** dans les commandes de la vidéo ; la même valeur vaut pour « Visuel 2 » et « Visuel 3 » |
 | `{{DESTINATION}}/credits.html` | « Direction artistique de l'identité visuelle : Philippe Pouyfourcat », avec son lien, en français et en anglais |
 | Pupitre › Site internet › Pages légales | trois pages, « FR, EN », un compte de passages à compléter ; « Modifier » ouvre le texte ; après « Enregistrer » puis « Publier », la page du site suit |
+| Pupitre › Administration › Réglages, « Analyse des bandes-son » | « possible », avec les versions de Python et de ffmpeg trouvées sur le serveur (l'outil est écrit pour Python 3.9 et ffmpeg 8 : avec un ffmpeg ancien, 4.x, l'analyse échoue) |
+| Pupitre › Musiques › Playlist, « Analyser » sur un titre sans analyse | « analyse demandée », puis, la page rechargée, « analysée » et `data/….json` ; après « Publier », la nuée suit ce titre |
 | Pupitre › menu | « Presse » au premier niveau, « Distinctions » sous « Albums » ; au pied du menu, « Nouveautés » : les notes de version, {{VERSION_PUPITRE}} en tête |
 | Pupitre › Tableau de bord › Actions à réaliser | cocher plusieurs lignes, « Valider » ou « Refuser » : les compteurs baissent sans rechargement |
 | Pupitre › Presse | un clic sur « Média » ou « Date » trie la collection ; l'entonnoir d'« État » la filtre |

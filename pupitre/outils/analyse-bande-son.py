@@ -7,10 +7,10 @@ Lit un média (audio ou vidéo) avec ffmpeg 8 et écrit les caractéristiques mu
 js/musique.js charge (SPEC.md, section 6). Python 3.9, bibliothèque standard seulement.
 
 Usage :
-  python3 outils/analyse-bande-son.py <media> <sortie.json> [--offset S] [--fps 30]
+  python3 pupitre/outils/analyse-bande-son.py <media> <sortie.json> [--offset S] [--fps 30]
           [--anticipation 0.25] [--anticipation-attaques 0.05]
           [--titre ...] [--interpretes ...] [--licence ...] [--source-url ...] [--trace T.json]
-  python3 outils/analyse-bande-son.py --verifier
+  python3 pupitre/outils/analyse-bande-son.py --verifier
           (signaux synthétiques : contrôle des calages, voir verifier())
 
 Canaux (30 Hz, entiers 0-255, échelonnés par centiles sur la pièce) :

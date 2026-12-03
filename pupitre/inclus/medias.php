@@ -161,6 +161,32 @@ function media_youtube(?array $m): string
     return ($m && ($m['url_externe'] ?? '') !== '') ? youtube_id($m['url_externe']) : '';
 }
 
+/** Type d'un média d'après l'extension du fichier que désigne son adresse : image, son, video ; '' si elle ne dit rien. */
+function adresse_media_type(string $url): string
+{
+    $ext = strtolower(pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION));
+    if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'svg', 'gif', 'avif'], true)) return 'image';
+    if (in_array($ext, ['mp4', 'webm', 'mov', 'm4v'], true)) return 'video';
+    if (in_array($ext, ['mp3', 'm4a', 'aac', 'ogg', 'wav'], true)) return 'son';
+    return '';
+}
+
+/**
+ * Le service d'une adresse qui mène à une PAGE et non à un fichier (Vimeo, Google Drive…) : le site ne sait pas la lire,
+ * il ne lit que YouTube ou un fichier. '' si l'adresse n'est pas de ces services.
+ */
+function adresse_service_illisible(string $url): string
+{
+    $hote = strtolower((string) parse_url($url, PHP_URL_HOST));
+    $services = ['vimeo.com' => 'Vimeo', 'dailymotion.com' => 'Dailymotion', 'dai.ly' => 'Dailymotion', 'facebook.com' => 'Facebook', 'fb.watch' => 'Facebook',
+        'instagram.com' => 'Instagram', 'tiktok.com' => 'TikTok', 'drive.google.com' => 'Google Drive', 'docs.google.com' => 'Google Drive',
+        'dropbox.com' => 'Dropbox', 'wetransfer.com' => 'WeTransfer', 'we.tl' => 'WeTransfer', 'youtube.com' => 'YouTube', 'youtu.be' => 'YouTube'];
+    foreach ($services as $domaine => $nom) {
+        if ($hote === $domaine || str_ends_with($hote, '.' . $domaine)) return $nom;
+    }
+    return '';
+}
+
 /**
  * Crée un média qui n'est qu'une adresse externe. $type : image, son, video ; vide : deviné d'après
  * l'adresse. Rend l'identifiant du média, ou une chaîne : le message d'erreur.
@@ -169,13 +195,16 @@ function media_creer_externe(string $url, string $type = '', array $meta = [])
 {
     $url = trim($url);
     if (!adresse_media_valide($url)) return 'Cette adresse est illisible : elle doit commencer par https:// ou http://.';
+    $devine = youtube_id($url) !== '' ? 'video' : adresse_media_type($url);
+    if ($devine === '' && ($service = adresse_service_illisible($url)) !== '') {
+        // une page de service, sans fichier au bout : la déclarer « vidéo » donnerait un bloc vide sur le site
+        return $service === 'YouTube'
+            ? 'Ce lien YouTube ne désigne pas une vidéo (une chaîne, une liste de lecture ?). Donnez le lien d\'une vidéo : celui du bouton « Partager ».'
+            : 'Le site ne sait pas lire une page ' . $service . '. Il lit un lien YouTube, ou un fichier : déposez la vidéo (MP4) ou donnez son lien YouTube.';
+    }
     if ($type === '') {
-        $ext = strtolower(pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION));
-        if (youtube_id($url) !== '') $type = 'video';
-        elseif (in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'svg', 'gif', 'avif'], true)) $type = 'image';
-        elseif (in_array($ext, ['mp4', 'webm', 'mov', 'm4v'], true)) $type = 'video';
-        elseif (in_array($ext, ['mp3', 'm4a', 'aac', 'ogg', 'wav'], true)) $type = 'son';
-        else return 'Le type de ce média ne se devine pas à son adresse : précisez s\'il s\'agit d\'une image, d\'un son ou d\'une vidéo.';
+        if ($devine === '') return 'Pupitre ne reconnaît pas ce que désigne cette adresse : ni un lien YouTube, ni un fichier dont le nom finit par .mp4, .jpg, .m4a… Si elle mène bien à un fichier, choisissez son type dans la liste « Type », à côté de l\'adresse.';
+        $type = $devine;
     }
     if (!in_array($type, ['image', 'son', 'video'], true)) return 'Type de média inconnu.';
     $deja = bd_valeur('SELECT id FROM medias WHERE url_externe = ?', [$url]);

@@ -980,7 +980,19 @@ Dites pour l'utilisateur dans l'écran « Nouveautés » ; ici, pour qui reprend
 - **Essais** : `php pupitre/tests/pages-site.php` (33 contrôles, sans base : conversion, zones, repères des pages, textes de
   départ) ; partie `pages` de `recette.py` (28 contrôles : écran, rédaction, aperçu, journal, publication, rendu sur le site dans
   les deux langues, page vidée).
-
+- **L'outil d'analyse des bandes-son est rangé dans Pupitre** (`pupitre/outils/analyse-bande-son.py`, dossier interdit au web ;
+  `analyse_script()` dans `inclus/taches.php`). Il était dans `outils/`, à la racine du site, que le paquet de déploiement ne
+  dépose pas : en ligne, la Playlist répondait « outils/analyse-bande-son.py est introuvable dans le site » et aucune analyse ne
+  pouvait se faire. Il part désormais avec Pupitre. L'écran ne propose plus de lancer une commande à la main : son résultat
+  n'était lu par personne (`musiques.piste` restait vide). Sans python3 ni ffmpeg sur un serveur, un titre se publie sans analyse :
+  la musique se joue, la nuée ne la suit pas. Administration › Réglages affiche les versions trouvées (`analyse_versions()`) :
+  l'outil est écrit pour Python 3.9 et ffmpeg 8, et un ffmpeg ancien (4.x) n'a pas son filtre `aspectralstats`.
+- **Médias par adresse : des refus qui s'expliquent** (`inclus/medias.php` : `adresse_media_type()`, `adresse_service_illisible()`).
+  Le site ne lit qu'un lien YouTube ou un fichier. Une page Vimeo, Dailymotion, Google Drive, Dropbox… sans fichier au bout, ou un
+  lien YouTube qui n'est pas une vidéo (chaîne, liste), est refusé avec la raison, même si le type « vidéo » est choisi à la main :
+  il donnait un bloc vide sur le site. Blocs visuels › « Ajouter un élément à ce bloc » porte désormais la liste « Type du média à
+  cette adresse » (le message demandait de préciser le type, l'écran ne le permettait pas) ; un média de la médiathèque ET une
+  adresse donnés ensemble sont refusés (« deux sources »), au lieu que l'adresse l'emporte en silence.
 
 ## Rôles
 

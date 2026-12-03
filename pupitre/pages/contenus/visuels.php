@@ -48,8 +48,12 @@ if (est_post()) {
         $media = null;
         if (!empty($_FILES['fichier']['name'])) {
             $media = media_deposer($_FILES['fichier'], ['credit' => recu('credit')], ['image', 'video']);
+        } elseif (recu('adresse') !== '' && recu_entier('media_id')) {
+            // deux sources à la fois : on ne devine pas laquelle était voulue (un champ d'adresse rempli tout seul par le navigateur, par exemple)
+            $media = 'Deux sources sont données : un média de la médiathèque et une adresse. Gardez-en une seule, et videz l\'autre.';
         } elseif (recu('adresse') !== '') {
-            $media = media_creer_externe(recu('adresse'), in_array(recu('type'), ['image', 'video'], true) ? recu('type') : '', ['credit' => recu('credit')]);
+            $type_adresse = BLOCS_A_MEDIAS[$bloc] === 'fond' ? 'image' : (in_array(recu('type'), ['image', 'video'], true) ? recu('type') : '');
+            $media = media_creer_externe(recu('adresse'), $type_adresse, ['credit' => recu('credit')]);
         } elseif (recu_entier('media_id')) {
             $media = recu_entier('media_id');
         } else {
@@ -348,8 +352,16 @@ $tache_element = $tache_ia && $tache_ia['type'] === 'visuel_completer' ? (int) (
         <p class="aide">Image jusqu'à <?= e(taille_lisible(taille_max('image'))) ?><?= $role === 'plein' ? ', vidéo MP4 jusqu\'à ' . e(taille_lisible(taille_max('video'))) . '. Plusieurs vidéos d\'un coup : chacune devient un élément, à la suite (l\'envoi entier ne doit pas dépasser ' . e(ini_get('post_max_size')) . ')' : '' ?>.</p>
       </div>
       <div class="champ"><label for="adresse-<?= e($bloc) ?>">ou une adresse externe</label>
-        <input type="url" id="adresse-<?= e($bloc) ?>" name="adresse" placeholder="https://…">
-        <p class="aide"><?= $role === 'plein' ? 'Image, vidéo hébergée (MP4) ou lien YouTube.' : 'Adresse d\'une image.' ?> Rien n'est copié : le site lit le média à cette adresse.</p>
+        <input type="url" id="adresse-<?= e($bloc) ?>" name="adresse" placeholder="https://…" autocomplete="off">
+        <p class="aide"><?= $role === 'plein' ? 'Lien YouTube, ou adresse d\'un fichier : image, vidéo MP4. Une page Vimeo ou Google Drive ne se lit pas.' : 'Adresse d\'une image.' ?> Rien n'est copié : le site lit le média à cette adresse.</p>
+        <?php if ($role === 'plein'): ?>
+        <label for="type-<?= e($bloc) ?>">Type du média à cette adresse</label>
+        <select id="type-<?= e($bloc) ?>" name="type">
+          <option value="">Deviner d'après l'adresse</option>
+          <option value="image">Image</option>
+          <option value="video">Vidéo</option>
+        </select>
+        <?php endif; ?>
       </div>
     </div>
     <?= champ('credit', 'Crédit (pour un nouveau média)', '', ['max' => 255]) ?>

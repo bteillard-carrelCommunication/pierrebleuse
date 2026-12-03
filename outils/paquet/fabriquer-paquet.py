@@ -255,10 +255,12 @@ class Reference:
 
 
 def dernier_paquet(env):
-    """Le dossier du dernier paquet fabriqué pour cet environnement (son A_DEPOSER/), ou None."""
+    """Le dossier du dernier paquet fabriqué pour cet environnement (son A_DEPOSER/), ou None. Un paquet correctif, fait à la
+    main de quelques fichiers (sans index.html), n'est pas un miroir du site : il ne sert pas de référence. Ses fichiers
+    ressortiront « modifiés » au paquet suivant, dont le ROLLBACK portera pour eux la version d'avant le correctif."""
     if not PAQUETS.is_dir():
         return None
-    candidats = sorted(p for p in PAQUETS.glob(f'_deploy_{SITE}_{env}_*') if (p / 'A_DEPOSER').is_dir() and (p / 'LISEZ-MOI.md').is_file())
+    candidats = sorted(p for p in PAQUETS.glob(f'_deploy_{SITE}_{env}_*') if (p / 'A_DEPOSER' / 'index.html').is_file() and (p / 'LISEZ-MOI.md').is_file())
     return candidats[-1] if candidats else None
 
 
