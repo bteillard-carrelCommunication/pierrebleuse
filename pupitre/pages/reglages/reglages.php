@@ -106,7 +106,7 @@ $analyse = analyse_possible();
       </div>
       <?= champ('site_racine', 'Racine du site à alimenter', recu('site_racine') ?: $r['site_racine'], ['aide' => 'Dossier du site, relatif à pupitre/ ou absolu. Aujourd\'hui : ' . (site_racine() ?: 'introuvable')]) ?>
       <?= champ('site_adresse', 'Adresse du site', est_post() ? recu('site_adresse') : $r['site_adresse'], ['type' => 'url', 'indication' => 'https://…', 'aide' => 'Pour les liens « voir sur le site ». Vide : ' . site_adresse()]) ?>
-      <?= champ('citations_duree', 'Citations de l\'ouverture du site : durée d\'affichage (secondes)', est_post() ? recu('citations_duree') : (string) citations_duree(), ['type' => 'number', 'max' => 2, 'classe' => 'champ--court', 'aide' => 'L\'ouverture fait tourner la phrase de l\'artiste (Textes du site), si elle existe, puis la citation principale de chaque article de presse publié « à la une ». De 3 à 30 secondes ; 5 à 10 conviennent. Le site suit à la prochaine publication.']) ?>
+      <?= champ('citations_duree', 'Citations de l\'ouverture du site : durée d\'affichage (secondes)', est_post() ? recu('citations_duree') : (string) citations_duree(), ['type' => 'number', 'max' => 2, 'classe' => 'champ--court', 'aide' => 'L\'ouverture fait tourner la phrase de l\'artiste (Site internet › Blocs › Ouverture, où une case la montre ou la masque), si elle existe et si elle est montrée, puis la citation principale de chaque article de presse publié « à la une ». De 3 à 30 secondes ; 5 à 10 conviennent. Le site suit à la prochaine publication.']) ?>
       <div class="actions"><button type="submit" class="bouton bouton--plein">Enregistrer</button></div>
     </form>
 

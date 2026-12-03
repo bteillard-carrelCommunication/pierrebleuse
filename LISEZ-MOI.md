@@ -7,7 +7,9 @@ fonctionnent toujours, on n'y modifie plus rien.
 Ouvrir : `http://localhost:8888/pierrebleuse/` (MAMP). Le site n'est pas en ligne :
 `<meta name="robots" content="noindex">` reste en place jusqu'au lancement.
 
-Dernier état : **intervention du 02/12/2026** (retours de recette et du client), décrite juste après ; avant elle,
+**Reprendre le travail depuis un autre poste : `docs/REPRISE-DU-TRAVAIL-2026-12-03.md`** (demandes et réalisations depuis le 28/11, règles à respecter, procédure, ce qui reste).
+
+Dernier état : **intervention du 03/12/2026** (presse en masse, phrase de l'ouverture : voir `pupitre/LISEZ-MOI.md`) ; avant elle, celle du **02/12/2026** (retours de recette et du client), décrite juste après ; avant elle,
 celles des 30/11 et 01/12, puis l'**intervention du 27/11/2026** (cahier des charges
 `docs/cahier-des-charges-pupitre.md`), décrite dans la section qui suit. Le site est administré par
 Pupitre (`pupitre/`, voir « Pupitre » ci-dessous et `pupitre/LISEZ-MOI.md`) : tout ce qui s'édite

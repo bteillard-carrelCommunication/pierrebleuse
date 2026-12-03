@@ -975,7 +975,10 @@
     var bloc = document.querySelector('.ouverture__bloc');
     if (!bloc) return;
     var diapos = [];
-    var phrase = C.t('ouverture.citation');
+    /* la phrase de l'artiste a son interrupteur dans Pupitre (data/site.js : citations.phrase) : masquée, elle ne paraît pas,
+       même si un texte (ou sa traduction) est resté saisi. Sans réglage connu, elle paraît. */
+    var cit = C.site && C.site.citations;
+    var phrase = (cit && cit.phrase === false) ? '' : C.t('ouverture.citation');
     if (phrase && phrase.trim()) diapos.push({ html: h(phrase), langue: C.langue, source: '' });
     (Array.isArray(window.PRESSE) ? window.PRESSE : []).forEach(function (a) {
       var c = a && a.une ? citationPrincipale(a) : null;

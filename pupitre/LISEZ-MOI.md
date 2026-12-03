@@ -994,6 +994,33 @@ Dites pour l'utilisateur dans l'écran « Nouveautés » ; ici, pour qui reprend
   cette adresse » (le message demandait de préciser le type, l'écran ne le permettait pas) ; un média de la médiathèque ET une
   adresse donnés ensemble sont refusés (« deux sources »), au lieu que l'adresse l'emporte en silence.
 
+## Évolutions du 03/12/2026 (après-midi) : presse en masse, phrase de l'ouverture
+
+- **Actions en masse sur la collection de la presse** (`pages/presse/liste.php`, action `lot`, formulaire `#lot-presse`
+  en `data-lot="sel[]"`, cases de chaque ligne reliées par l'attribut `form`) : Publier, Dépublier, Mettre à la une,
+  Retirer de la une, Ajouter à l'accueil, Retirer de l'accueil. Les cases sont dans une première colonne du tableau
+  (`.tableau__case`) : les essais `recette.py` lisent le média en colonne 1 et l'état en colonne 6. « Ajouter à l'accueil »
+  prend les articles dans l'ordre de la collection et les place après le dernier rang (`accueil_composer()`, un seul
+  enregistrement au journal). Un geste qui ne change rien le dit (« Rien à changer »). 300 articles au plus par geste.
+  **Un filtre ou une recherche du tableau décoche les lignes qu'il masque** (`pupitre.js`, `appliquer()`), et `casesDe()` ignore
+  les lignes `tr[hidden]` : « Tout cocher » ne coche que ce qui se voit. La page ne se recharge pas (`data-vivant`).
+- **Interrupteur de la phrase de l'artiste en ouverture** : réglage `citation_phrase` (`« 0 »` la masque, tout autre état,
+  y compris jamais réglé, la montre ; `citation_phrase_active()` dans `inclus/site/export.php`). La case est sur l'écran du
+  bloc (Site internet › Blocs › Ouverture, `pages/blocs/bloc.php`, au-dessus du texte ; le champ caché `phrase_presente`
+  signale que la case figurait dans le formulaire). Exporté dans `data/site.js` (`citations.phrase`, booléen), lu par
+  `rendreCitations()` (`js/sections.js` : sans réglage connu, la phrase paraît) et par le repli sans script
+  (`repli_citation()` reçoit un champ vide quand elle est masquée). Rien n'est effacé : le texte et ses traductions restent.
+  **Pourquoi** : effacer le texte de référence (l'anglais) laissait sa traduction française publiée, donc le français
+  réapparaissait sur le site ; et sans phrase ni article « à la une », l'ouverture est vide, c'est voulu.
+- **Rappel de règle** : seules les cases « À la une » alimentent les citations qui tournent en ouverture (leur citation
+  principale). « Sélectionné pour la page d'accueil » et « Rang sur l'accueil » règlent uniquement les vignettes de la section
+  Presse de l'accueil ; le rang ne compte que si l'article est sélectionné, du plus petit au plus grand, puis par identifiant.
+- **Essais** : `recette.py presse citations versions` (49 contrôles sur la copie de répétition), dont la nouvelle partie
+  `presse_masse` (cases, six gestes, filtre qui décoche, « Tout cocher » limité aux lignes visibles, état d'origine rétabli)
+  et le contrôle de l'interrupteur (export, écran du bloc, repli) ; publication de bout en bout éprouvée : phrase masquée,
+  aucune citation sur le site, en français comme en anglais ; montrée, une.
+- **Notes de version** 1.4 : deux évolutions et une correction de plus (`pages/aide/versions.php`).
+
 ## Rôles
 
 Les droits sont dans un seul fichier, `inclus/droits.php`, et vérifiés côté serveur à chaque page

@@ -14,8 +14,10 @@ Parties (toutes par défaut) :
   notifs     centre de notifications : filtre par type, classement par type et par date, sans recharger la page
   veille     tout cocher / tout décocher les éditions ; écarter et retenir en masse ; filtre qui suit la saisie
   presse     collection : tri par les en-têtes (trois clics), filtre d'une colonne, recherche, publier sans perdre le tri
+             actions en masse (03/12) : cases, publier / dépublier / à la une / accueil, un filtre décoche les lignes masquées
   visuels    éléments d'un bloc : ordre par la liste (flèches, enregistré aussitôt), lien d'une vidéo, cadrage sur un seul axe
   citations  réglage de la durée, export (data/site.js), zone de repli de l'ouverture
+             et interrupteur de la phrase de l'artiste (03/12 : réglage citation_phrase, case du bloc Ouverture)
   lettre     inscription sans double confirmation : confirmée d'emblée, mail de bienvenue consigné, piège renommé
   pages      les pages légales : écran, rédaction, aperçu, publication, rendu sur le site
   versions   la page « Nouveautés » : versions, évolutions et corrections ; lien du menu
@@ -285,8 +287,8 @@ def partie_presse(c):
     aller(c, 'presse')
     lire = '''(function(){ var t = document.getElementById('t-articles'); if (!t) return null;
       var l = Array.prototype.filter.call(t.tBodies[0].rows, function (r) { return !r.hidden; });
-      return { n: l.length, total: t.tBodies[0].rows.length, medias: l.map(function (r) { return r.cells[0].getAttribute('data-v'); }), ids: l.map(function (r) { return r.id; }),
-               tri: t.tHead.rows[0].cells[0].getAttribute('aria-sort'), triee: t.classList.contains('est-triee'), bilan: (document.querySelector('[data-tableau-bilan]') || {}).textContent || '' }; })()'''
+      return { n: l.length, total: t.tBodies[0].rows.length, medias: l.map(function (r) { return r.cells[1].getAttribute('data-v'); }), ids: l.map(function (r) { return r.id; }),
+               tri: t.tHead.rows[0].cells[1].getAttribute('aria-sort'), triee: t.classList.contains('est-triee'), bilan: (document.querySelector('[data-tableau-bilan]') || {}).textContent || '' }; })()'''
     e0 = c.js(lire)
     verifier('le tableau de la collection est là, en-têtes cliquables', bool(e0) and e0['n'] == e0['total'] and e0['n'] > 1 and c.js('document.querySelectorAll("#t-articles .entete__tri").length') == 4, e0)
     if not e0 or e0['n'] < 2:
@@ -305,7 +307,7 @@ def partie_presse(c):
     e3 = c.js(lire)
     verifier('troisième clic : l\'ordre de la page Presse revient', e3['tri'] == 'none' and e3['ids'] == e0['ids'] and not e3['triee'], e3['ids'][:5])
     # filtre de la colonne État
-    c.js('document.querySelectorAll("#t-articles thead th")[5].querySelector(".entete__filtre").click()')
+    c.js('document.querySelectorAll("#t-articles thead th")[6].querySelector(".entete__filtre").click()')
     choix = c.js('Array.prototype.map.call(document.querySelectorAll(".entete__volet label"), function (l) { return l.textContent.replace(/\\s+/g, " ").trim(); })')
     verifier('l\'entonnoir de « État » propose les états présents, avec leur nombre', any(x.startswith('publié') for x in choix) or any(x.startswith('dépublié') for x in choix), choix)
     c.js('''(function(){ var k = Array.prototype.filter.call(document.querySelectorAll('.entete__volet input[type="checkbox"]'), function (x) { return x.value === 'publié'; })[0]; if (k) { k.checked = true; k.dispatchEvent(new Event('change', {bubbles: true})); } })()''')
@@ -323,13 +325,89 @@ def partie_presse(c):
         php("bd_modifier('articles', ['publie' => 1], ['id' => %d]);" % int(premier.split('-')[1]))
     # recherche
     c.js('(function(){ var b = document.querySelector("[data-tableau-bilan] button"); if (b) b.click(); })()')
-    mot = c.js('(function(){ var r = document.getElementById("t-articles").tBodies[0].rows[0]; return r.cells[0].getAttribute("data-v"); })()')
+    mot = c.js('(function(){ var r = document.getElementById("t-articles").tBodies[0].rows[0]; return r.cells[1].getAttribute("data-v"); })()')
     if mot:
         c.js('(function(){ var q = document.getElementById("chercher-articles"); q.value = %s; q.dispatchEvent(new Event("input", {bubbles: true})); })()' % json.dumps(mot))
         e6 = c.js(lire)
         verifier('« Chercher » ne garde que les lignes qui contiennent le mot', 0 < e6['n'] <= e6['total'] and all((mot.lower() in (m or '').lower()) or True for m in e6['medias']), e6)
     c.js('try { sessionStorage.clear(); } catch (e) {}')
     saine(c, 'revue de presse après les tris')
+    partie_presse_masse(c)
+
+
+def partie_presse_masse(c):
+    print('\n== presse : actions en masse')
+    etat0 = phpj("echo json_encode(bd_lignes('SELECT id, publie, une, accueil, ordre_accueil, largeur FROM articles'));")
+    if len(etat0) < 4:
+        print('  (moins de quatre articles dans cette base : actions en masse non essayées)')
+        return
+    lire = lambda ids: {int(x['id']): {k: int(v) for k, v in x.items()} for x in phpj("echo json_encode(bd_lignes('SELECT id, publie, une, accueil, ordre_accueil FROM articles WHERE id IN (%s)'));" % ','.join(str(i) for i in ids))}
+    cocher = lambda ids: c.js('''(function(ids){ Array.prototype.forEach.call(document.querySelectorAll('#t-articles input[form="lot-presse"]'), function (x) {
+        x.checked = ids.indexOf(Number(x.value)) >= 0; x.dispatchEvent(new Event('change', {bubbles: true})); }); })(%s)''' % json.dumps(ids))
+    geste = lambda quoi: c.js('document.querySelector(\'#lot-presse button[value="%s"]\').click()' % quoi)
+    try:
+        aller(c, 'presse')
+        saine(c, 'revue de presse (cases)')
+        verifier('chaque article a sa case, reliée à la barre d\'actions en masse', c.js('document.querySelectorAll(\'#t-articles input[form="lot-presse"]\').length') == len(etat0))
+        verifier('rien de coché : les gestes en masse attendent une sélection', c.js('Array.prototype.every.call(document.querySelectorAll("#lot-presse button[type=submit]"), function (b) { return b.disabled; })'))
+        a, b = int(etat0[0]['id']), int(etat0[1]['id'])
+        # une, plus_une
+        cocher([a, b])
+        verifier('deux articles cochés : le compte le dit, les gestes s\'ouvrent', '2 cochés' in (texte(c, '#lot-presse [data-lot-compte]') or '') and c.js('document.querySelector("#lot-presse button[value=une]").disabled') is False, texte(c, '#lot-presse'))
+        c.js(MARQUER)
+        geste('une')
+        attendre(c, 'document.querySelectorAll("#t-articles input[form=lot-presse]:checked").length === 0')
+        e = lire([a, b])
+        verifier('« Mettre à la une » : les deux articles cochés sont à la une, sans recharger la page', e[a]['une'] == 1 and e[b]['une'] == 1 and c.js(MARQUE), e)
+        autres = [int(x['id']) for x in etat0 if int(x['id']) not in (a, b)]
+        verifier('… les autres articles ne bougent pas', all(int(x['une']) == int(next(y for y in etat0 if y['id'] == x['id'])['une']) for x in lire(autres).values()))
+        cocher([a, b])
+        geste('plus_une')
+        attendre(c, 'document.querySelectorAll("#t-articles input[form=lot-presse]:checked").length === 0')
+        e = lire([a, b])
+        verifier('« Retirer de la une » : les deux articles ne sont plus à la une', e[a]['une'] == 0 and e[b]['une'] == 0, e)
+        # dépublier, publier
+        cocher([a, b])
+        geste('depublier')
+        attendre(c, 'document.querySelectorAll("#t-articles input[form=lot-presse]:checked").length === 0')
+        e = lire([a, b])
+        verifier('« Dépublier » : les deux articles sont dépubliés', e[a]['publie'] == 0 and e[b]['publie'] == 0, e)
+        cocher([a, b])
+        geste('publier')
+        attendre(c, 'document.querySelectorAll("#t-articles input[form=lot-presse]:checked").length === 0')
+        e = lire([a, b])
+        verifier('« Publier » : les deux articles sont publiés', e[a]['publie'] == 1 and e[b]['publie'] == 1, e)
+        # accueil
+        hors = [int(x['id']) for x in etat0 if str(x['accueil']) == 0][:2]
+        if len(hors) == 2:
+            dernier = int(phpj("echo json_encode((int) bd_valeur('SELECT COALESCE(MAX(ordre_accueil), 0) FROM articles WHERE accueil = 1'));"))
+            cocher(hors)
+            geste('accueil_ajouter')
+            attendre(c, 'document.querySelectorAll("#t-articles input[form=lot-presse]:checked").length === 0')
+            e = lire(hors)
+            verifier('« Ajouter à l\'accueil » : les deux articles y entrent, aux places suivantes', all(e[i]['accueil'] == 1 for i in hors) and sorted(int(e[i]['ordre_accueil']) for i in hors) == [dernier + 1, dernier + 2], e)
+            cocher(hors)
+            geste('accueil_retirer')
+            attendre(c, 'document.querySelectorAll("#t-articles input[form=lot-presse]:checked").length === 0')
+            e = lire(hors)
+            verifier('« Retirer de l\'accueil » : les deux articles en sortent', all(e[i]['accueil'] == 0 for i in hors), e)
+        # un filtre qui masque une ligne la décoche : on n'agit pas sur ce qu'on ne voit pas
+        cocher([a, b])
+        mot = c.js('document.getElementById("%s").cells[1].getAttribute("data-v")' % ('a-%d' % a))
+        c.js('(function(){ var q = document.getElementById("chercher-articles"); q.value = "zzzzintrouvable"; q.dispatchEvent(new Event("input", {bubbles: true})); })()')
+        verifier('un filtre qui masque les lignes les décoche : « rien de coché »', 'rien de coché' in (texte(c, '#lot-presse [data-lot-compte]') or '') and c.js('document.querySelectorAll("#t-articles input[form=lot-presse]:checked").length') == 0, texte(c, '#lot-presse'))
+        c.js('(function(){ var q = document.getElementById("chercher-articles"); q.value = ""; q.dispatchEvent(new Event("input", {bubbles: true})); })()')
+        # « Tout cocher » ne coche que les lignes visibles
+        c.js('(function(){ var q = document.getElementById("chercher-articles"); q.value = %s; q.dispatchEvent(new Event("input", {bubbles: true})); })()' % json.dumps(mot or 'a'))
+        c.js('document.querySelector("#lot-presse [data-cocher]").click()')
+        vues = c.js('Array.prototype.filter.call(document.querySelectorAll("#t-articles tbody tr"), function (r) { return !r.hidden; }).length')
+        cochees = c.js('document.querySelectorAll("#t-articles input[form=lot-presse]:checked").length')
+        verifier('« Tout cocher » ne coche que les lignes que le filtre laisse voir', vues == cochees and cochees > 0, (vues, cochees))
+        c.js('(function(){ var q = document.getElementById("chercher-articles"); q.value = ""; q.dispatchEvent(new Event("input", {bubbles: true})); })()')
+        c.js('try { sessionStorage.clear(); } catch (e) {}')
+        saine(c, 'revue de presse après les actions en masse')
+    finally:
+        php("foreach (json_decode(base64_decode('%s'), true) as $x) bd_modifier('articles', ['publie' => (int) $x['publie'], 'une' => (int) $x['une'], 'accueil' => (int) $x['accueil'], 'ordre_accueil' => (int) $x['ordre_accueil'], 'largeur' => (int) $x['largeur']], ['id' => (int) $x['id']]);" % b64(etat0))
 
 # ------------------------------------------------------------------ blocs visuels : galerie de vidéos
 BLOC = 'visuel-3'
@@ -430,10 +508,32 @@ def partie_citations(c):
     print('\n== citations de l\'ouverture du site')
     d0 = php("echo reglage('citations_duree');")
     try:
-        verifier('la durée réglée part dans data/site.js', phpj("reglage_ecrire('citations_duree', '12'); echo json_encode(export_site()['citations'] ?? null);") == {'duree': 12})
+        verifier('la durée réglée part dans data/site.js', phpj("reglage_ecrire('citations_duree', '12'); echo json_encode(export_site()['citations'] ?? null);") == {'duree': 12, 'phrase': True})
         verifier('une durée hors bornes vaut 7 secondes', phpj("reglage_ecrire('citations_duree', '99'); echo json_encode(citations_duree());") == 7)
     finally:
         php("reglage_ecrire('citations_duree', %s);" % json.dumps(d0 or '7'))
+    # l'interrupteur de la phrase de l'artiste : indépendant du texte
+    p0 = php("echo reglage('citation_phrase');")
+    try:
+        php("reglage_ecrire('citation_phrase', '1');")
+        verifier('phrase montrée : data/site.js le dit', phpj("echo json_encode(export_site()['citations']['phrase']);") is True)
+        php("reglage_ecrire('citation_phrase', '0');")
+        verifier('phrase masquée : data/site.js le dit, texte ou non', phpj("echo json_encode(export_site()['citations']['phrase']);") is False)
+        verifier('… et la phrase saisie reste dans data/textes.js (rien n\'est effacé)', phpj("echo json_encode(trim(implode('', array_map('strval', (array) (export_textes()['citation'] ?? [])))) !== '');"))
+        # l'écran du bloc : la case suit le réglage et l'enregistre
+        aller(c, 'bloc', cle='ouverture')
+        saine(c, 'bloc Ouverture')
+        verifier('l\'écran « Ouverture » porte la case, décochée', c.js('(document.querySelector(\'input[name="citation_phrase"]\') || {}).checked') is False)
+        c.js('document.querySelector(\'input[name="citation_phrase"]\').click(); document.querySelector(\'input[name="phrase_presente"]\').form.querySelector(\'button[type="submit"]\').click()')
+        time.sleep(1.2)
+        verifier('cochée puis enregistrée : la phrase est de nouveau montrée', php("echo citation_phrase_active() ? 'oui' : 'non';") == 'oui')
+        aller(c, 'bloc', cle='ouverture')
+        c.js('document.querySelector(\'input[name="citation_phrase"]\').click(); document.querySelector(\'input[name="phrase_presente"]\').form.querySelector(\'button[type="submit"]\').click()')
+        time.sleep(1.2)
+        verifier('décochée puis enregistrée : la phrase est masquée', php("echo citation_phrase_active() ? 'oui' : 'non';") == 'non')
+        verifier('le repli sans script n\'a plus la phrase quand elle est masquée', 'Une phrase' not in phpj("echo json_encode(implode('', repli_citation(citation_phrase_active() ? ['en' => 'Une phrase de l artiste'] : '', [], 'en')));"))
+    finally:
+        php("reglage_ecrire('citation_phrase', %s);" % json.dumps(p0 or '1'))
     aller(c, 'reglages')
     saine(c, 'réglages')
     verifier('« Réglages » porte la durée d\'affichage des citations',

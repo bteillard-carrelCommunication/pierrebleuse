@@ -96,8 +96,18 @@ function export_site(): array
         // où le site est servi d'une autre origine que Pupitre (poste de développement)
         'lettre' => ['inscription' => adresse_pupitre() . '/inscription.php'],
         // l'ouverture fait tourner la phrase de l'artiste et les citations des articles « à la une » : une toutes les N secondes
-        'citations' => ['duree' => citations_duree()],
+        'citations' => ['duree' => citations_duree(), 'phrase' => citation_phrase_active()],
     ];
+}
+
+/**
+ * La phrase de l'artiste est-elle montrée en ouverture ? Le réglage « citation_phrase » : « 0 » la masque, quoi qu'il y ait
+ * dans le texte (le texte, ses traductions, tout est gardé) ; tout autre état, y compris jamais réglé, la montre.
+ * Sans phrase (ou masquée), l'ouverture ne montre que les citations des articles « à la une » ; sans elles non plus, rien.
+ */
+function citation_phrase_active(): bool
+{
+    return reglage('citation_phrase') !== '0';
 }
 
 /** Durée d'affichage d'une citation de l'ouverture, en secondes : le réglage « citations_duree », entre 3 et 30 ; 7 par défaut. */

@@ -888,6 +888,8 @@ audio, video.lecteur { width: 100%; max-width: 30rem; }
 textarea.code { font: 400 0.8rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow: auto; tab-size: 2; }
 /* une publication prévue sur plusieurs réseaux : les onglets de ses réseaux, sous le titre */
 .lot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin: -0.4rem 0 1.4rem; }
+.lot__groupe { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; padding-left: 1rem; border-left: 1px solid var(--trait); }
+.tableau__case { width: 2.2rem; text-align: center; }
 .lot__titre { font: 600 var(--t-sm)/1.2 var(--police-titre, var(--police)); color: var(--texte-doux); }
 .lot__reseaux { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
 .lot__reseau { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.8rem 0.4rem 0.5rem; border: 1px solid var(--trait-fort); border-radius: 999px; background: var(--surface); color: var(--texte); font-size: var(--t-sm); font-weight: 500; text-decoration: none; }

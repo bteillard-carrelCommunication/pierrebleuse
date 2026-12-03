@@ -13,6 +13,11 @@
  * « Média », « Article », « Date » ou « Liens » trie ; l'entonnoir d'une colonne en filtre les valeurs ; « Chercher »
  * cherche dans toutes les colonnes (ressources/js/pupitre.js, data-tableau). Publier ou dépublier un article ne
  * recharge pas la page (data-vivant) : le tri et les filtres restent en place.
+ *
+ * En masse (03/12/2026) : les cases de la première colonne sont reliées au formulaire « lot-presse » (attribut form) ;
+ * ses boutons publient, dépublient, mettent « à la une » ou retirent de la une, ajoutent à l'accueil (en dernières
+ * places, dans l'ordre de la collection) ou en retirent tous les articles cochés. Une ligne masquée par un filtre est
+ * décochée (pupitre.js) : on n'agit jamais sur ce qu'on ne voit pas.
  */
 
 defined('PUPITRE') or exit;
@@ -25,6 +30,40 @@ if (est_post()) {
     if ($action === 'exemples' && peut('site.publier')) {
         $n = articles_exemples_supprimer();
         message('ok', $n ? pluriel($n, 'faux article supprimé', 'faux articles supprimés') . ', avec leurs médias inventés. Le site suivra à la prochaine publication.' : 'Il n\'y avait plus de faux article.');
+        rediriger(url('presse'));
+    }
+    if ($action === 'lot' && in_array(recu('quoi'), ['publier', 'depublier', 'une', 'plus_une', 'accueil_ajouter', 'accueil_retirer'], true)) {
+        // en masse : le même geste pour tous les articles cochés
+        $quoi = recu('quoi');
+        $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', is_array($_POST['sel'] ?? null) ? $_POST['sel'] : [])))), 0, 300);
+        $choisis = [];
+        foreach ($ids as $x) { $l = bd_ligne('SELECT * FROM articles WHERE id = ?', [$x]); if ($l) $choisis[(int) $l['id']] = $l; }
+        $n = 0;
+        if (in_array($quoi, ['accueil_ajouter', 'accueil_retirer'], true)) {
+            $ordre = array_map(fn($x) => (int) $x['id'], accueil_articles(articles_lister()));
+            if ($quoi === 'accueil_ajouter') {
+                // dans l'ordre de la collection, pas dans celui des cases : le rang reste prévisible
+                foreach (array_map(fn($x) => (int) $x['id'], articles_lister()) as $x) if (isset($choisis[$x]) && !in_array($x, $ordre, true)) { $ordre[] = $x; $n++; }
+            } else {
+                $reste = array_values(array_diff($ordre, array_keys($choisis)));
+                $n = count($ordre) - count($reste);
+                $ordre = $reste;
+            }
+            if ($n) accueil_composer($ordre);
+        } else {
+            $colonne = in_array($quoi, ['publier', 'depublier'], true) ? 'publie' : 'une';
+            $valeur = in_array($quoi, ['publier', 'une'], true) ? 1 : 0;
+            foreach ($choisis as $l) {
+                if ((int) $l['une'] === $valeur && $colonne === 'une' || (int) $l['publie'] === $valeur && $colonne === 'publie') continue;
+                objet_enregistrer('articles', (int) $l['id'], [$colonne => $valeur], 'article', preg_replace('/\*/', '', $l['titre_en']) ?: $l['cle']);
+                $n++;
+            }
+        }
+        $dit = ['publier' => ['article publié', 'articles publiés'], 'depublier' => ['article dépublié', 'articles dépubliés'], 'une' => ['article mis à la une', 'articles mis à la une'],
+            'plus_une' => ['article retiré de la une', 'articles retirés de la une'], 'accueil_ajouter' => ['article ajouté à l\'accueil', 'articles ajoutés à l\'accueil'], 'accueil_retirer' => ['article retiré de l\'accueil', 'articles retirés de l\'accueil']][$quoi];
+        if (!$choisis) message('alerte', 'Cochez d\'abord les articles à traiter.');
+        elseif (!$n) message('alerte', 'Rien à changer : les articles cochés étaient déjà dans cet état.');
+        else message('ok', ucfirst(pluriel($n, $dit[0], $dit[1])) . '. Le site suivra à la prochaine publication.');
         rediriger(url('presse'));
     }
     if ($a && in_array($action, ['publier', 'depublier'], true)) {
@@ -124,14 +163,26 @@ $colonnes = 0;
       <input type="search" id="chercher-articles" data-tableau-chercher="#t-articles" value="<?= e(recu('q')) ?>" placeholder="média, titre, auteur, citation" autocomplete="off"></div>
     <p class="aide" data-tableau-bilan="#t-articles" role="status" aria-live="polite"></p>
   </div>
-  <p class="aide aide--haut">Cliquez sur un en-tête pour trier (croissant, décroissant, puis l'ordre de la page Presse) ; l'entonnoir d'une colonne filtre ses valeurs. Les flèches ↑ ↓, qui règlent l'ordre de la page Presse, ne paraissent que sans tri ni filtre.</p>
+  <?php /* en masse : les cases des lignes sont reliées à ce formulaire par leur attribut form (une ligne a déjà ses propres formulaires) */ ?>
+  <form method="post" class="lot" id="lot-presse" data-lot="sel[]"><?= champ_csrf() ?><input type="hidden" name="action" value="lot">
+    <button type="button" class="bouton bouton--petit" data-cocher="sel[]">Tout cocher</button>
+    <span class="lot__compte" data-lot-compte role="status">rien de coché</span>
+    <span class="lot__groupe"><button type="submit" name="quoi" value="publier" class="bouton bouton--petit bouton--doux">Publier</button>
+      <button type="submit" name="quoi" value="depublier" class="bouton bouton--petit">Dépublier</button></span>
+    <span class="lot__groupe"><button type="submit" name="quoi" value="une" class="bouton bouton--petit bouton--doux">Mettre à la une</button>
+      <button type="submit" name="quoi" value="plus_une" class="bouton bouton--petit">Retirer de la une</button></span>
+    <span class="lot__groupe"><button type="submit" name="quoi" value="accueil_ajouter" class="bouton bouton--petit bouton--doux">Ajouter à l'accueil</button>
+      <button type="submit" name="quoi" value="accueil_retirer" class="bouton bouton--petit">Retirer de l'accueil</button></span>
+  </form>
+  <p class="aide aide--haut">Cochez des articles (la case de chaque ligne, ou « Tout cocher » pour ceux qu'un filtre laisse voir), puis choisissez un geste : il vaut pour tous. Cliquez sur un en-tête pour trier (croissant, décroissant, puis l'ordre de la page Presse) ; l'entonnoir d'une colonne filtre ses valeurs. Les flèches ↑ ↓, qui règlent l'ordre de la page Presse, ne paraissent que sans tri ni filtre.</p>
   <div class="tableau-defile"><table class="tableau tableau--large" id="t-articles" data-tableau="articles">
-    <thead><tr><th data-tri="texte" data-filtre="liste">Média</th><th data-tri="texte" data-filtre="texte">Article</th><th data-filtre="liste">Type</th><th data-tri="date" data-filtre="liste">Date</th><th data-tri="nombre">Liens</th><th data-filtre="liste">État</th><th><span class="sr">Agir</span></th></tr></thead>
+    <thead><tr><th class="tableau__case"><span class="sr">Cocher</span></th><th data-tri="texte" data-filtre="liste">Média</th><th data-tri="texte" data-filtre="texte">Article</th><th data-filtre="liste">Type</th><th data-tri="date" data-filtre="liste">Date</th><th data-tri="nombre">Liens</th><th data-filtre="liste">État</th><th><span class="sr">Agir</span></th></tr></thead>
     <tbody>
     <?php foreach ($articles as $i => $a): $nc = (int) bd_valeur('SELECT COUNT(*) FROM articles_concerts WHERE article_id = ?', [$a['id']]); $nd = (int) bd_valeur('SELECT COUNT(*) FROM articles_disques WHERE article_id = ?', [$a['id']]);
         $etats = array_filter([$a['publie'] ? 'publié' : 'dépublié', $a['accueil'] ? 'accueil' : '', $a['une'] ? 'à la une' : '', $a['exemple'] ? 'exemple' : '']);
         $annee = preg_match('/^\d{4}/', (string) $a['date_article'], $an) ? $an[0] : ''; ?>
       <tr id="a-<?= (int) $a['id'] ?>"<?= $a['publie'] ? '' : ' class="passee"' ?>>
+        <td class="tableau__case"><input type="checkbox" form="lot-presse" name="sel[]" value="<?= (int) $a['id'] ?>" aria-label="Cocher « <?= e($titre_article($a)) ?> »"></td>
         <td data-v="<?= e($a['media'] ?? '') ?>"><?= e($a['media'] ?? '—') ?></td>
         <th scope="row" class="tableau__principal" data-v="<?= e($titre_article($a)) ?>"><a href="<?= e(url('article', ['id' => $a['id']])) ?>"><?= e($titre_article($a)) ?></a>
           <?php if (trim((string) $a['citation']) !== ''): ?><br><span class="discret"><?= e(couper((string) $a['citation'], 110)) ?></span><?php endif; ?>

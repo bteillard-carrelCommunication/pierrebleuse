@@ -163,7 +163,8 @@ function repli_biographie(array $paragraphes, string $langue): array
 }
 
 /**
- * L'ouverture, pour qui n'a pas de script (et pour un moteur de recherche) : la phrase de l'artiste si elle existe ;
+ * L'ouverture, pour qui n'a pas de script (et pour un moteur de recherche) : la phrase de l'artiste si elle existe
+ * et si elle est montrée (l'appelant donne un champ vide quand le réglage « citation_phrase » la masque) ;
  * sinon la première citation de presse « à la une », dans sa langue, avec sa source (auteur, média, année) ; sinon
  * rien. Le site, lui, fait tourner la phrase et toutes ces citations (js/sections.js, rendreCitations), et remplace
  * ce repli par son diaporama.
@@ -541,7 +542,7 @@ function repli_zones(array $exports, ?string $langue = null): array
     $z = [
         'LANGUES' => $site ? repli_langues($site, $langue) : [],
         'DESCRIPTION' => $description !== '' ? ['<meta name="description" content="' . site_attribut($description) . '">'] : [],
-        'CITATION' => repli_citation($t['citation'] ?? '', $d['PRESSE'] ?? [], $langue),
+        'CITATION' => repli_citation(citation_phrase_active() ? ($t['citation'] ?? '') : '', $d['PRESSE'] ?? [], $langue),
         'BIOGRAPHIE' => repli_biographie($t['biographie'] ?? [], $langue),
         'SAISON' => repli_texte('p', 'mention', 'agenda.mention', $t['saison'] ?? '', $langue),
         'LETTRE' => repli_texte('p', 'texte', 'lettre.texte', $t['lettre'] ?? '', $langue),

@@ -29,6 +29,15 @@ if (est_post()) {
     }
     if ($action === 'contenus') {
         textes_enregistrer($_POST, $textes_du_bloc);
+        if (in_array('citation', $textes_du_bloc, true) && recu('phrase_presente') === '1') {
+            // l'interrupteur de la phrase de l'artiste : indépendant du texte, qu'il soit saisi ou non
+            $avant = citation_phrase_active();
+            $apres = recu('citation_phrase') === '1';
+            if ($avant !== $apres) {
+                reglage_ecrire('citation_phrase', $apres ? '1' : '0');
+                journaliser('modification', 'reglages', null, 'Ouverture : phrase de l\'artiste ' . ($apres ? 'montrée' : 'masquée'), ['citation_phrase' => $avant ? '1' : '0'], ['citation_phrase' => $apres ? '1' : '0']);
+            }
+        }
         libelles_enregistrer(is_array($_POST['lib'] ?? null) ? $_POST['lib'] : [], $libelles_du_bloc);
         message('ok', 'Enregistré. Le site suivra à la prochaine publication.');
         rediriger(url('bloc', ['cle' => $cle]));
@@ -79,6 +88,10 @@ $voisins = array_keys(blocs_tous());
     <h2>Textes</h2>
     <p class="aide aide--haut">*…* rend l'italique. Les espaces insécables de la typographie sont posées par le site : n'en saisissez pas.</p>
     <?php foreach ($textes_du_bloc as $t): [$libelle, $type, $aide] = TEXTES[$t]; ?>
+      <?php if ($t === 'citation'): /* l'interrupteur de la phrase : il dit si elle paraît, qu'un texte soit saisi ou non */ ?>
+        <input type="hidden" name="phrase_presente" value="1">
+        <?= champ_case('citation_phrase', 'Montrer la phrase de l\'artiste en ouverture', citation_phrase_active(), ['aide' => 'Décochée, la phrase ne paraît pas sur le site, même si un texte est saisi (dans l\'une ou l\'autre langue) : rien n\'est effacé. L\'ouverture ne montre alors que les citations des articles de presse cochés « À la une », ou rien s\'il n\'y en a pas. Le site suivra à la prochaine publication.']) ?>
+      <?php endif; ?>
       <?= champ_tr($t, $libelle, $textes[$t][$reference] ?? '', ['texte' => $type === 'bi-texte', 'aide' => $aide, 'objet' => ['textes', $t, 'texte']]) ?>
     <?php endforeach; ?>
   <?php endif; ?>

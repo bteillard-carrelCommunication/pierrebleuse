@@ -448,7 +448,7 @@
 
   /* ---------- Actions en masse : des cases reliées à un formulaire (attribut form), des boutons qui attendent une sélection ---------- */
   function casesDe(form, nom) {
-    return Array.prototype.filter.call(form.elements, function (c) { return c.type === 'checkbox' && (!nom || c.name === nom) && !c.disabled; });
+    return Array.prototype.filter.call(form.elements, function (c) { return c.type === 'checkbox' && (!nom || c.name === nom) && !c.disabled && !(c.closest && c.closest('tr[hidden]')); });
   }
   function majLot(form) {
     var cases = casesDe(form, form.getAttribute('data-lot'));
@@ -660,6 +660,10 @@
         if (ok && q && sansAccent(tr.textContent).indexOf(q) < 0) ok = false;
         tr.hidden = !ok;
         if (ok) vues++;
+        // une ligne que le filtre cache est décochée : une action en masse ne touche jamais ce qu'on ne voit pas
+        if (!ok) Array.prototype.forEach.call(tr.querySelectorAll('input[type="checkbox"][form]'), function (c) {
+          if (c.checked) { c.checked = false; if (c.form && c.form.hasAttribute('data-lot')) majLot(c.form); }
+        });
       });
       var ordre = lignes.slice();
       if (etat.tri !== null) {
