@@ -33,6 +33,12 @@ if (est_post() && $a && ($r = visuels_traiter('articles', $id, preg_replace('/\*
     if ($r !== '') message('erreur', $r); else message('ok', 'Visuels de l\'article enregistrés.');
     rediriger(url('article', ['id' => $id]) . '#visuels');
 }
+if (est_post() && $a && recu('action') === 'ton_ia') {
+    // le ton de cet article, demandé à l'IA (inclus/ton.php) : proposé, à corriger d'un geste dans la fiche
+    [$type, $texte] = ton_demander('articles', [(int) $id]);
+    message($type, $texte);
+    rediriger(url('article', ['id' => $id]) . '#fiche');
+}
 
 if (est_post() && recu('action') === 'supprimer' && $a) {
     article_supprimer($id);
@@ -85,6 +91,8 @@ if (est_post() && recu('action') === 'enregistrer') {
                 objet_enregistrer('articles', $id, $d, 'article', $libelle);
             }
             citations_enregistrer($id, is_array($_POST['cit'] ?? null) ? $_POST['cit'] : [], recu('principale'));
+            // le ton, posé à la main : seulement s'il change (un ton proposé par l'IA et laissé tel quel reste « proposé par l'IA »)
+            if (ton_pret() && isset($_POST['ton']) && recu('ton') !== (string) (bd_valeur('SELECT ton FROM articles WHERE id = ?', [$id]) ?? '')) ton_poser('articles', (int) $id, recu('ton'));
             // ce que la lecture de l'article proposait dans les autres langues : des propositions de l'IA, à valider sur l'écran « Traductions »
             if ($creation) {
                 foreach (is_array($_POST['ia_tr'] ?? null) ? $_POST['ia_tr'] : [] as $champ => $par_langue) {
@@ -247,6 +255,14 @@ $ligne_citation = function (array $c, string $i) use ($texte_source, $reference)
       <?= champ_choix('largeur', 'Largeur sur l\'accueil', LARGEURS_ARTICLE, $v('largeur') ?: 1) ?>
     </div>
     <p class="aide">Trois réglages indépendants. Un article dépublié ne paraît nulle part, même sélectionné ou « à la une ».</p>
+    <?php if (ton_pret()): $ton_ligne = !$nouveau ? (bd_ligne('SELECT ton, ton_origine, ton_confiance, ton_raison FROM articles WHERE id = ?', [$id]) ?: []) : []; ?>
+    <h2>Ton de l'article</h2>
+    <div class="colonnes">
+      <?= champ_choix('ton', 'Ton à l\'égard de l\'artiste', ['' => '— non évalué —'] + array_map(fn($t) => $t[0], TONS), est_post() ? recu('ton') : (string) ($ton_ligne['ton'] ?? ''), ['aide' => 'Classement interne, jamais montré sur le site. Posé à la main, il n\'est plus remplacé par l\'IA.']) ?>
+    </div>
+    <?php if (($ton_ligne['ton_origine'] ?? '') === 'ia' && (string) ($ton_ligne['ton'] ?? '') !== ''): ?><p class="aide">Proposé par l'IA<?= ($ton_ligne['ton_confiance'] ?? '') !== '' ? ' (confiance ' . e($ton_ligne['ton_confiance']) . ')' : '' ?><?= (string) ($ton_ligne['ton_raison'] ?? '') !== '' ? ' : ' . e($ton_ligne['ton_raison']) : '' ?>. Corrigez-le ici si besoin.</p><?php endif; ?>
+    <?php if (!$nouveau && ia_configuree() && !((string) ($ton_ligne['ton'] ?? '') !== '' && ($ton_ligne['ton_origine'] ?? '') === 'main')): ?><p class="actions"><button type="submit" form="f-ton" class="bouton bouton--petit"><?= (string) ($ton_ligne['ton'] ?? '') === '' ? 'Demander le ton à l\'IA' : 'Redemander le ton à l\'IA' ?></button></p><?php endif; ?>
+    <?php endif; ?>
     <?php if ($nouveau && $erreurs && str_contains(implode(' ', $erreurs), 'doublon')): ?><?= champ_case('confirmer_doublon', 'Ce n\'est pas un doublon : créer l\'article', false) ?><?php endif; ?>
     <?php $image_proposee = $saisie ? recu('image_adresse') : (string) ($propose['image'] ?? ''); if ($nouveau && $image_proposee !== '' && adresse_valide($image_proposee)): ?>
     <h2>Image proposée par la page</h2>
@@ -260,6 +276,7 @@ $ligne_citation = function (array $c, string $i) use ($texte_source, $reference)
       <a class="bouton" href="<?= e(url('presse')) ?>">Retour à la revue de presse</a>
     </div>
   </form>
+  <?php if (!$nouveau): ?><form method="post" id="f-ton" hidden><?= champ_csrf() ?><input type="hidden" name="action" value="ton_ia"></form><?php endif; ?>
   <?php if ($a): ?>
   <form method="post" class="actions"><?= champ_csrf() ?><input type="hidden" name="action" value="supprimer">
     <button type="submit" class="bouton bouton--danger bouton--petit" data-confirmer="Supprimer définitivement cet article, ses citations et ses associations ? Pour le retirer du site sans le perdre, dépubliez-le plutôt.">Supprimer cet article</button></form>

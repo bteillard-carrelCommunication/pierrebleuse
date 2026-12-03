@@ -13,7 +13,7 @@
  *                aucune empreinte de mot de passe ne quitte ce poste ;
  *   vidées       ce qui tient à un poste, à un jeton ou à des personnes (MAJ_VIDEES) : liens de connexion et
  *                tentatives, file des tâches, aperçus et leurs validations, zones de dépôt, courrier, inscrits à
- *                la lettre. La structure arrive, pas le contenu ;
+ *                la lettre, journal et appels à l'IA. La structure arrive, pas le contenu ;
  *   remplacées   tout le reste, structure et contenu. La table des migrations en fait partie : le serveur sait
  *                ainsi où en est sa base, et « php pupitre/sql/migrer.php » n'a rien à refaire.
  *
@@ -30,7 +30,7 @@ if (PHP_SAPI !== 'cli') { http_response_code(403); exit('Ligne de commande seule
 
 require __DIR__ . '/../inclus/amorce.php';
 
-const INSTALL_VIDEES = ['liens_connexion', 'tentatives_connexion', 'taches', 'apercus', 'apercus_validations', 'depots', 'depots_fichiers', 'courriers', 'lettre_inscrits'];
+const INSTALL_VIDEES = ['liens_connexion', 'tentatives_connexion', 'taches', 'apercus', 'apercus_validations', 'depots', 'depots_fichiers', 'courriers', 'lettre_inscrits', 'journal', 'appels_ia'];
 const INSTALL_COMPTES = 'comptes';
 const INSTALL_REGLAGES_DU_POSTE = ['nuit_le', 'travaux_le', 'veille_le', 'courrier_le', 'courrier_uid', 'metricool_releve_le'];
 

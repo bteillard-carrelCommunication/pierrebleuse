@@ -23,6 +23,7 @@ const TACHES = [
     'publication_redaction' => 'publication_redaction_tache',
     'visuel_completer' => 'visuel_completer_tache',
     'objet_infos' => 'objet_infos_tache',
+    'ton_analyse' => 'ton_tache',
 ];
 
 const TACHE_DELAI = 1200;      // une tâche « en cours » depuis vingt minutes est tenue pour interrompue
@@ -152,7 +153,9 @@ function travaux_reguliers(bool $forcer = false): array
         if (!$forcer && (int) reglage('travaux_le') > time() - 900) return [];
         reglage_ecrire('travaux_le', (string) time());
         $fait = array_filter(['apercus' => apercus_purger(), 'invitations' => depots_inviter_veille(), 'regles' => count(regles_appliquer()), 'publications' => publications_controle_lancer(),
-            'sources' => function_exists('veille_sources_lancer') ? veille_sources_lancer() : 0]);
+            'sources' => function_exists('veille_sources_lancer') ? veille_sources_lancer() : 0,
+            'point' => function_exists('point_lancer') ? point_lancer() : 0,
+            'lettres' => function_exists('lettres_envois_verifier') ? lettres_envois_verifier() : 0]);
         // une règle vient de préparer des publications (leurs textes sont demandés à l'IA), ou des sources suivies sont à
         // relever : la tâche n'attend pas le prochain passage
         if ((!empty($fait['regles']) || !empty($fait['sources'])) && !en_cli() && !cron_en_tour()) taches_lancer_en_fond();
@@ -213,6 +216,8 @@ function cron_tour(bool $nuit = false): array
             'regles' => pluriel($n, 'action de communication préparée par une règle', 'actions de communication préparées par des règles'),
             'publications' => pluriel($n, 'publication contrôlée sur Metricool', 'publications contrôlées sur Metricool'),
             'sources' => pluriel($n, 'source suivie à relever', 'sources suivies à relever'),
+            'point' => pluriel($n, 'point de l\'équipe envoyé', 'points de l\'équipe envoyés'),
+            'lettres' => pluriel($n, 'envoi de lettre confirmé par Mailjet', 'envois de lettre confirmés par Mailjet'),
             default => pluriel($n, 'invitation à déposer des images envoyée', 'invitations à déposer des images envoyées'),
         });
     }

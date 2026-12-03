@@ -137,7 +137,17 @@ class Web(BaseHTTPRequestHandler):
             # la recherche sur le web (ia_chercher) : réponse complète, non diffusée, qui finit par un bloc JSON ; les cas piégés y sont : ils doivent être écartés
             return self.rendre(200, self.recherche(texte))
         champs = corps.get('output_config', {}).get('format', {}).get('schema', {}).get('properties', {})
-        if 'alt' in champs:
+        if 'analyses' in champs:
+            # le ton d'un article (inclus/ton.php) : une analyse par clé reçue, d'après un mot du titre ; plus une clé
+            # que personne n'a demandée, que Pupitre doit ignorer
+            analyses = []
+            for cle, titre in re.findall(r'"cle": "(\d+)",\s*"titre": "([^"]*)"', texte):
+                bas = titre.lower()
+                ton = 'positif' if re.search(r'superb|triumph|magnifi', bas) else ('negatif' if re.search(r'disappoint|décev|fails', bas) else 'neutre')
+                analyses.append({'cle': cle, 'ton': ton, 'confiance': 'haute' if ton != 'neutre' else 'faible', 'raison': 'Réponse du faux service : ' + ton + '.'})
+            analyses.append({'cle': '99999999', 'ton': 'negatif', 'confiance': 'haute', 'raison': 'Clé jamais demandée.'})
+            reponse = {'analyses': analyses}
+        elif 'alt' in champs:
             if not any(b.get('type') == 'image' and b.get('source', {}).get('type') == 'base64' and b['source'].get('data') for b in blocs):
                 return self.rendre(400, {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'image attendue'}})
             reponse = {'alt': 'A conductor on the podium, arms raised, seen from the orchestra', 'position': [42, 30], 'mobile': [55, 28], 'remarque': 'Réponse du faux service.'}

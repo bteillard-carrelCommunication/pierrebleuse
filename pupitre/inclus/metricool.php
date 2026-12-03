@@ -243,10 +243,18 @@ function metricool_tache(array $t): string
 {
     $b = metricool_relever((int) ($t['charge']['jours'] ?? 90), (int) $t['id']);
     $lus = array_sum($b['reseaux']);
-    if (!$lus && $b['erreurs']) throw new ErreurLisible(reset($b['erreurs']));
+    // les mesures des comptes (abonnés, impressions…) sont relevées du même geste ; leur échec n'arrête pas le relevé des publications
+    $comptes = ['reseaux' => []];
+    try {
+        if (function_exists('metricool_comptes_relever') && bd_valeur("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'comptes_sociaux_mesures'")) $comptes = metricool_comptes_relever(min(365, max(30, (int) ($t['charge']['jours'] ?? 90))));
+    } catch (Throwable $e) {
+        journal_fichier('erreurs', 'mesures des comptes : ' . get_class($e) . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
+    }
+    if (!$lus && !array_sum($comptes['reseaux']) && $b['erreurs']) throw new ErreurLisible(reset($b['erreurs']));
     journaliser('creation', 'social', null, 'Relevé des publications · ' . ($b['marque']['nom'] ?: $b['marque']['id']), null, ['nouvelles' => $b['nouvelles'], 'mises_a_jour' => $b['mises_a_jour'], 'mode' => $b['marque']['mode']]);
     return pluriel($lus, 'publication lue', 'publications lues') . ' (' . ($b['nouvelles'] ? pluriel($b['nouvelles'], 'nouvelle', 'nouvelles') : 'aucune nouvelle') . ')'
-        . ($b['rapprochees'] ? ', ' . pluriel($b['rapprochees'], 'rapprochée', 'rapprochées') . ' d\'une action de Pupitre' : '') . '.';
+        . ($b['rapprochees'] ? ', ' . pluriel($b['rapprochees'], 'rapprochée', 'rapprochées') . ' d\'une action de Pupitre' : '')
+        . ($comptes['reseaux'] ? ' ; mesures des comptes relevées (' . implode(', ', array_map(fn($r) => RESEAUX_SOCIAUX[$r] ?? $r, array_keys($comptes['reseaux']))) . ')' : '') . '.';
 }
 
 /** Texte ramené à ce qui se compare : minuscules, sans ponctuation ni espaces répétés, 60 premiers caractères. */

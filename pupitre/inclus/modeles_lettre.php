@@ -12,6 +12,7 @@
  *   {{zone:edito}}                                             une zone : Pupitre y pose son rendu par défaut ;
  *   <!-- zone:concerts --> … {{item.titre}} … <!-- /zone -->   une zone dont VOUS écrivez le rendu d'un élément : il est répété pour chacun ;
  *   <!-- si:concerts --> … <!-- /si -->                        un passage qui n'existe que si la zone a du contenu (un titre de rubrique) ;
+ *   <!-- si-vide:concerts --> … <!-- /si-vide -->              l'inverse (03/12/2026) : un passage qui n'existe que si la zone est vide (« pas de concert ce mois-ci ») ;
  *   <!-- si-item:billetterie --> … <!-- /si-item -->              dans un élément, un passage qui n'existe que si ce champ a une valeur.
  *
  * Zones connues (ZONES_CONNUES) : concerts, grandes_dates, a_venir, presse, publications (des listes), edito (un texte). Toute autre
@@ -117,7 +118,7 @@ function lettre_analyser(string $html): array
     };
     if (preg_match_all('/<!--\s*zone:([a-z_0-9]+)\s*-->/', $html, $m)) foreach ($m[1] as $nom) $note($nom, 'bloc');
     if (preg_match_all('/\{\{\s*zone:([a-z_0-9]+)\s*\}\}/', $html, $m)) foreach ($m[1] as $nom) $note($nom, 'simple');
-    if (preg_match_all('/<!--\s*si:([a-z_0-9]+)\s*-->/', $html, $m)) foreach ($m[1] as $nom) $note($nom, 'si');
+    if (preg_match_all('/<!--\s*si(?:-vide)?:([a-z_0-9]+)\s*-->/', $html, $m)) foreach ($m[1] as $nom) $note($nom, 'si');
     $variables = [];
     if (preg_match_all('/\{\{\s*([a-z_]+)\s*\}\}/', $html, $m)) $variables = array_values(array_unique(array_diff($m[1], ['item', 'zone'])));
     $avert = [];
@@ -282,6 +283,7 @@ function lettre_rendre(array $modele, array $a, ?array $donnees = null): string
     $donnees ??= lettre_donnees($a, lettre_analyser($html)['zones']);
     // 1. les passages conditionnels
     $html = preg_replace_callback('/<!--\s*si:([a-z_0-9]+)\s*-->(.*?)<!--\s*\/si\s*-->/s', fn($m) => lettre_zone_remplie($donnees, $m[1]) ? $m[2] : '', $html);
+    $html = preg_replace_callback('/<!--\s*si-vide:([a-z_0-9]+)\s*-->(.*?)<!--\s*\/si-vide\s*-->/s', fn($m) => lettre_zone_remplie($donnees, $m[1]) ? '' : $m[2], $html);
     // 2. les zones dont le modèle écrit un élément
     $html = preg_replace_callback('/<!--\s*zone:([a-z_0-9]+)\s*-->(.*?)<!--\s*\/zone\s*-->/s', function ($m) use ($donnees) {
         $z = $donnees['zones'][$m[1]] ?? null;

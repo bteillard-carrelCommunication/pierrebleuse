@@ -24,7 +24,7 @@ defined('PUPITRE') or exit;
 const STATUTS_ENVOI = ['envoye' => ['Envoyé', ''], 'non_envoye' => ['Non envoyé', 'puce--alerte'], 'echec' => ['Échec', 'puce--erreur'], 'remis' => ['Remis', 'puce--ok'],
     'ouvert' => ['Ouvert', 'puce--ok'], 'clique' => ['Lien suivi', 'puce--ok'], 'rejete' => ['Rejeté', 'puce--erreur'], 'spam' => ['Signalé comme indésirable', 'puce--erreur'], 'bloque' => ['Bloqué', 'puce--erreur']];
 const TYPES_RETOUR = ['reponse' => ['Réponse', 'puce--accent'], 'absence' => ['Message d\'absence', ''], 'rejet' => ['Non remis', 'puce--erreur'], 'autre' => ['Autre', '']];
-const NATURES_COURRIER = ['connexion' => 'Lien de connexion', 'apercu' => 'Aperçu du site', 'depot' => 'Images d\'un concert', '' => 'Message'];
+const NATURES_COURRIER = ['connexion' => 'Lien de connexion', 'apercu' => 'Aperçu du site', 'depot' => 'Images d\'un concert', 'point' => 'Point de l\'équipe', '' => 'Message'];
 
 /** Note un envoi (appelé par envoyer_mail). Sans effet sur une base d'avant la migration 012. */
 function courrier_noter_envoi(string $a, string $nom, string $sujet, string $texte, string $statut, string $identifiant, array $o): void

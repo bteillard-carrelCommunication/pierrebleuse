@@ -573,5 +573,9 @@ window.LIBELLES = {
   "video.volume": {
     "en": "Video volume",
     "fr": "Volume de la vidéo"
+  },
+  "ouverture.demarrer": {
+    "en": "Click to start",
+    "fr": "Cliquez pour commencer"
   }
 };

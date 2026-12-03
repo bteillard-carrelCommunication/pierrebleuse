@@ -51,6 +51,16 @@ if (est_post()) {
             message($e ? 'erreur' : 'ok', $e ?: 'Statut enregistré.');
         }
         rediriger(url('concert', ['id' => $id]));
+    } elseif ($c && $action === 'dupliquer') {
+        // une autre entrée avec les mêmes informations : dépubliée, toutes ses dates « connues », plus qu'à modifier
+        try {
+            $copie = concert_dupliquer($id);
+            message('ok', 'Copie créée : vous êtes sur la copie. Elle est dépubliée et ses dates sont « connues » : changez ce qui diffère (dates, lieu, programme), puis annoncez-la.');
+            rediriger(url('concert', ['id' => $copie]));
+        } catch (ErreurLisible $e) {
+            message('erreur', $e->getMessage());
+            rediriger(url('concert', ['id' => $id]));
+        }
     } elseif ($c && in_array($action, ['publier', 'depublier'], true)) {
         if (concert_publier($id, $action === 'publier')) {
             message('ok', $action === 'publier' ? 'Concert publié : ses dates annoncées sortiront sur le site à la prochaine publication.' : 'Concert dépublié : il quittera le site à la prochaine publication. Rien n\'est supprimé, ses dates gardent leur statut.');
@@ -204,6 +214,7 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
       <?= $c['publie'] ? '<span class="puce puce--ok">publié</span>' : '<span class="puce puce--alerte">dépublié</span>' ?>
       <?= $c['temps_fort'] ? '<span class="puce puce--accent">à la une</span>' : '' ?></span>
     <div class="titre__actions">
+      <form method="post"><?= champ_csrf() ?><button type="submit" name="action" value="dupliquer" class="bouton" title="Crée un autre concert avec les mêmes informations : il ne reste qu'à le modifier" data-confirmer="Dupliquer ce concert ? La copie sera dépubliée, avec les mêmes dates passées à « connue ».">Dupliquer</button></form>
       <form method="post"><?= champ_csrf() ?><button type="submit" name="action" value="<?= $c['publie'] ? 'depublier' : 'publier' ?>" class="bouton"><?= $c['publie'] ? 'Dépublier ce concert' : 'Publier ce concert' ?></button></form>
     </div>
   <?php endif; ?>

@@ -11,7 +11,8 @@
  *   gardées      les comptes (MAJ_GARDEES). Le poste d'arrivée garde les siens : la table n'est créée, vide,
  *                que si elle manque, et une colonne qu'une migration lui a ajoutée est posée si elle manque ;
  *   vidées       ce qui tient à un poste ou à des personnes (MAJ_VIDEES) : file des tâches, aperçus et leurs
- *                validations, zones de dépôt, courrier, inscrits à la lettre. La structure arrive, pas le contenu ;
+ *                validations, zones de dépôt, courrier, inscrits à la lettre, et (03/12/2026) le journal et les
+ *                appels à l'IA, qui nomment des personnes et des comptes. La structure arrive, pas le contenu ;
  *   remplacées   tout le reste, structure et contenu : ce qui a été saisi sur le poste d'arrivée est perdu.
  * Les réglages qui ne disent que « quand ce poste a fait ceci pour la dernière fois » ne voyagent pas.
  *
@@ -23,7 +24,7 @@ if (PHP_SAPI !== 'cli') { http_response_code(403); exit('Ligne de commande seule
 require __DIR__ . '/../inclus/amorce.php';
 
 const MAJ_GARDEES = ['comptes', 'liens_connexion', 'tentatives_connexion'];
-const MAJ_VIDEES = ['taches', 'apercus', 'apercus_validations', 'depots', 'depots_fichiers', 'courriers', 'lettre_inscrits'];
+const MAJ_VIDEES = ['taches', 'apercus', 'apercus_validations', 'depots', 'depots_fichiers', 'courriers', 'lettre_inscrits', 'journal', 'appels_ia'];
 const MAJ_REGLAGES_DU_POSTE = ['nuit_le', 'travaux_le', 'veille_le', 'courrier_le', 'courrier_uid', 'metricool_releve_le'];
 
 if (migrations_en_attente()) { fwrite(STDERR, "Des migrations attendent sur ce poste : passez-les d'abord (php pupitre/sql/migrer.php).\n"); exit(1); }

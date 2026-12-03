@@ -65,6 +65,23 @@ if (est_post() && $a && $lettre && in_array(recu('action'), ['lettre_modele', 'l
     }
     rediriger(url('communication', ['id' => $id]) . '#mise-en-page');
 }
+if (est_post() && $a && $lettre && in_array(recu('action'), ['mailjet_essai', 'mailjet_programmer', 'mailjet_envoyer', 'mailjet_annuler', 'mailjet_verifier'], true)) {
+    // l'envoi de la lettre par Mailjet : toujours un geste, sur cette lettre seule (inclus/mailjet_campagne.php)
+    if (recu('action') === 'mailjet_verifier') {
+        $etat = lettre_envoi_verifier($id);
+        message($etat === 'envoyee' ? 'ok' : 'alerte', $etat === 'envoyee' ? 'Mailjet confirme : la lettre est partie.' : 'Mailjet ne dit pas encore que la lettre est partie.');
+    } else {
+        $r = lettre_envoyer_mailjet($id, substr(recu('action'), 8), recu('liste') === 'reel' ? 'reel' : 'test', preg_split('/[\s,;]+/', recu('adresses')) ?: []);
+        message($r['ok'] ? 'ok' : 'erreur', $r['message']);
+    }
+    rediriger(url('communication', ['id' => $id]) . '#mailjet');
+}
+if (est_post() && $a && !$lettre && in_array(recu('action'), ['metricool_programmer', 'metricool_brouillon', 'metricool_retirer'], true)) {
+    // l'envoi à Metricool : toujours un geste, sur cette action seule (inclus/metricool_ecriture.php)
+    $r = recu('action') === 'metricool_retirer' ? publication_retirer_metricool($id) : publication_envoyer_metricool($id, recu('action') === 'metricool_brouillon');
+    message($r['ok'] ? 'ok' : 'erreur', $r['message']);
+    rediriger(url('communication', ['id' => $id]) . '#metricool');
+}
 if (est_post() && $a && !$lettre && recu('action') === 'controler') {
     // « Contrôler maintenant » : Pupitre va voir sur Metricool si la bonne publication a paru sur le bon réseau (inclus/metricool.php)
     $controle = controle_actif();
@@ -318,6 +335,25 @@ foreach (STATUTS_COMMUNICATION as $k => $s) $statuts[$k] = $s[$lettre ? 1 : 0];
       <?= champ('date_prevue', 'Date prévue', $date('prevue_le', 'date_prevue'), ['type' => 'date']) ?>
       <?= champ('heure_prevue', 'Heure prévue', $heure('prevue_le', 'heure_prevue'), ['indication' => '18:30', 'max' => 5, 'classe' => 'champ--court']) ?>
     </div>
+    <?php if ($a && !$lettre && in_array($a['canal'], METRICOOL_RESEAUX_ECRITS, true) && metricool_configure()):
+        $mc_souci = metricool_ecriture_actif(); $mc_manques = $mc_souci === '' ? publication_envoi_manques($a) : []; $mc_envoyee = !empty($a['metricool_le']); $mc = metricool_marque(); ?>
+    <div class="controle" id="metricool">
+      <p class="controle__ligne"><strong>Metricool</strong>
+        <?php if ($mc_envoyee): ?><span class="puce puce--accent"><?= icone('programmee') ?><?= $a['metricool_etat'] === 'brouillon' ? 'envoyée en brouillon' : 'programmée depuis Pupitre' ?></span>
+          <span class="discret">le <?= e(horodatage_fr($a['metricool_le'])) ?><?= (string) $a['reference_externe'] !== '' ? ' · ' . e((string) $a['reference_externe']) : '' ?></span>
+        <?php else: ?><span class="puce">pas encore envoyée</span><?php endif; ?></p>
+      <?php if ($mc_souci !== ''): ?><p class="aide"><?= e($mc_souci) ?></p>
+      <?php elseif ($mc_envoyee): ?>
+        <?php if ($a['statut'] !== 'publiee'): ?><p class="actions"><button type="submit" form="f-metricool" name="action" value="metricool_retirer" class="bouton bouton--petit" data-confirmer="Retirer cette publication du planning de Metricool ?">Retirer de Metricool</button>
+          <span class="aide">Pour la corriger : la retirer, modifier l'action, l'enregistrer, puis la renvoyer.</span></p><?php endif; ?>
+      <?php elseif ($mc_manques): ?><p class="aide">Pour l'envoyer à Metricool : <?= e(implode(' ', $mc_manques)) ?> Enregistrez l'action avant de l'envoyer.</p>
+      <?php else: ?>
+        <p class="actions"><button type="submit" form="f-metricool" name="action" value="metricool_programmer" class="bouton bouton--petit bouton--doux" data-confirmer="Programmer cette publication dans Metricool, sur <?= e(CANAUX[$a['canal']][0]) ?>, marque « <?= e($mc['nom'] ?: $mc['id']) ?> »<?= $mc['mode'] === 'test' ? ' (comptes de test)' : ' (VRAIS COMPTES)' ?> ?"><?= icone('programmee') ?>Programmer dans Metricool</button>
+          <button type="submit" form="f-metricool" name="action" value="metricool_brouillon" class="bouton bouton--petit">Envoyer en brouillon</button>
+          <span class="aide">Marque « <?= e($mc['nom'] ?: $mc['id']) ?> »<?= $mc['mode'] === 'test' ? ', comptes de test' : ', vrais comptes' ?>. Ce qui part est l'action telle qu'elle est <strong>enregistrée</strong> : texte, date prévue, visuels joints.</span></p>
+      <?php endif; ?>
+    </div>
+    <?php endif; ?>
     <?php $controle = ($a && !$lettre) ? publication_controle_resume($a) : ['applicable' => false]; ?>
     <?php if ($controle['applicable']): ?>
     <div class="controle" id="controle">
@@ -358,6 +394,7 @@ foreach (STATUTS_COMMUNICATION as $k => $s) $statuts[$k] = $s[$lettre ? 1 : 0];
   <?php if ($a && !$lettre): foreach (['rediger', 'rediger_tous', 'adopter', 'ecarter', 'controler'] as $x): ?>
   <form method="post" id="f-<?= $x ?>" hidden><?= champ_csrf() ?><input type="hidden" name="action" value="<?= $x ?>"></form>
   <?php endforeach; endif; ?>
+  <?php if ($a && !$lettre): ?><form method="post" id="f-metricool" hidden><?= champ_csrf() ?></form><?php endif; ?>
   <?php if ($a): ?>
   <form method="post" class="actions"><?= champ_csrf() ?><input type="hidden" name="action" value="supprimer">
     <button type="submit" class="bouton bouton--danger bouton--petit" data-confirmer="Supprimer définitivement cette <?= $lettre ? 'lettre' : 'publication' ?> de Pupitre ?"><?= icone('corbeille') ?>Supprimer</button></form>
@@ -440,6 +477,52 @@ foreach (STATUTS_COMMUNICATION as $k => $s) $statuts[$k] = $s[$lettre ? 1 : 0];
       $analyse_lettre = $modele_lettre ? lettre_analyser((string) $modele_lettre['html']) : null;
       $adresse_apercu = chemin_pupitre() . '/lettre-apercu.php?id=' . (int) $id;
   ?>
+  <?php if (bd_colonne_existe('communications', 'mailjet_etat')):
+      $mj_souci = mailjet_envoi_actif(); $mj_etat = (string) ($a['mailjet_etat'] ?? ''); $mj_permises = $mj_souci === '' ? mailjet_listes_permises() : [];
+      $mj_comptes = [];
+      if ($mj_permises && !in_array($mj_etat, ['envoyee', 'programmee'], true)) { [$mj_l] = mailjet_listes(); foreach ($mj_l as $x) $mj_comptes[$x['id']] = $x; }
+      $mj_dire = function (string $choix) use ($mj_permises, $mj_comptes): string { $i = $mj_permises[$choix] ?? ''; $x = $mj_comptes[$i] ?? null;
+          return ($choix === 'reel' ? 'la liste des abonnés' : 'la liste de test') . ($x ? ' « ' . $x['nom'] . ' », ' . pluriel($x['abonnes'], 'contact', 'contacts') : ''); };
+      $mj_manques = $mj_souci === '' ? lettre_envoi_manques($a) : [];
+  ?>
+  <div class="carte" id="mailjet">
+    <div class="carte__tete"><h2>Envoi par Mailjet</h2>
+      <?= $mj_etat === 'envoyee' ? '<span class="puce puce--ok">envoyée</span>' : ($mj_etat === 'programmee' ? '<span class="puce puce--accent">envoi programmé</span>' : ($mj_etat === 'brouillon' ? '<span class="puce">brouillon chez Mailjet</span>' : '<span class="puce">pas encore envoyée</span>')) ?></div>
+    <?php if ($mj_etat !== '' && !empty($a['mailjet_le'])): ?><p class="aide aide--haut">Dernier geste le <?= e(horodatage_fr($a['mailjet_le'])) ?><?= (string) ($a['mailjet_liste'] ?? '') !== '' ? ' · liste n° ' . e($a['mailjet_liste']) : '' ?><?= !empty($a['mailjet_brouillon']) ? ' · campagne n° ' . (int) $a['mailjet_brouillon'] : '' ?>.</p><?php endif; ?>
+    <?php if ($mj_souci !== ''): ?>
+      <p class="aide"><?= e($mj_souci) ?> En attendant, téléchargez le HTML ci-dessous et envoyez-le depuis Mailjet.</p>
+    <?php elseif ($mj_etat === 'envoyee'): ?>
+      <p class="aide">La lettre est partie. Ouvertures, clics et désinscriptions se lisent dans Mailjet.</p>
+    <?php elseif ($mj_etat === 'programmee'): ?>
+      <p class="aide">Mailjet l'enverra le <?= e(date_fr(substr((string) $a['prevue_le'], 0, 10))) ?> à <?= e(substr((string) $a['prevue_le'], 11, 5)) ?>. Pour la modifier : annulez l'envoi, corrigez, enregistrez, reprogrammez.</p>
+      <div class="actions">
+        <form method="post"><?= champ_csrf() ?><button type="submit" name="action" value="mailjet_annuler" class="bouton bouton--petit" data-confirmer="Annuler l'envoi programmé de cette lettre ?">Annuler l'envoi programmé</button></form>
+        <form method="post"><?= champ_csrf() ?><button type="submit" name="action" value="mailjet_verifier" class="bouton bouton--petit">Vérifier si elle est partie</button></form>
+      </div>
+    <?php else: ?>
+      <form method="post" class="composition"><?= champ_csrf() ?><input type="hidden" name="liste" value="test">
+        <?= champ('adresses', '1. Envoyer un essai à', $moi_adresse = (string) (compte()['email'] ?? ''), ['aide' => 'Cinq adresses au plus, séparées par une virgule. L\'essai ne va pas à la liste.']) ?>
+        <div class="actions"><button type="submit" name="action" value="mailjet_essai" class="bouton bouton--petit">Envoyer l'essai</button></div>
+      </form>
+      <?php if ($mj_manques): ?>
+        <p class="aide"><strong>2. Envoyer à une liste</strong> : pas encore possible. <?= e(implode(' ', $mj_manques)) ?></p>
+      <?php else: ?>
+      <form method="post" class="composition"><?= champ_csrf() ?>
+        <fieldset class="champ"><legend>2. Envoyer à</legend>
+          <?php $premier = true; foreach ($mj_permises as $choix => $liste_id): ?>
+            <div class="champ--case"><input type="radio" id="mj-<?= e($choix) ?>" name="liste" value="<?= e($choix) ?>"<?= $premier ? ' checked' : '' ?>><label for="mj-<?= e($choix) ?>"><?= e(ucfirst($mj_dire($choix))) ?></label></div>
+          <?php $premier = false; endforeach; ?>
+        </fieldset>
+        <div class="actions">
+          <button type="submit" name="action" value="mailjet_programmer" class="bouton bouton--petit bouton--doux"<?= empty($a['prevue_le']) ? ' disabled title="La date prévue manque"' : '' ?> data-confirmer="Programmer l'envoi de cette lettre à la liste choisie<?= !empty($a['prevue_le']) ? ', le ' . e(date_fr(substr((string) $a['prevue_le'], 0, 10))) . ' à ' . e(substr((string) $a['prevue_le'], 11, 5)) : '' ?> ?">Programmer l'envoi<?= !empty($a['prevue_le']) ? ' (' . e(date_fr(substr((string) $a['prevue_le'], 0, 10), false, false)) . ', ' . e(substr((string) $a['prevue_le'], 11, 5)) . ')' : '' ?></button>
+          <button type="submit" name="action" value="mailjet_envoyer" class="bouton bouton--petit" data-confirmer="Envoyer cette lettre MAINTENANT à la liste choisie ? Un envoi ne se rattrape pas.">Envoyer maintenant</button>
+        </div>
+        <p class="aide">Ce qui part est la lettre telle qu'elle est <strong>enregistrée</strong> (l'aperçu ci-dessous), avec pour objet son intitulé. <?= isset($mj_permises['reel']) ? '' : 'L\'envoi aux abonnés n\'est pas ouvert : seule la liste de test est proposée.' ?></p>
+      </form>
+      <?php endif; ?>
+    <?php endif; ?>
+  </div>
+  <?php endif; ?>
   <div class="carte" id="mise-en-page">
     <div class="carte__tete"><h2>Mise en page</h2><?php if ($modele_lettre): ?><span class="puce"><?= e($modele_lettre['nom']) ?></span><?php endif; ?></div>
     <?php if (!$modeles_lettre): ?>
@@ -548,6 +631,22 @@ foreach (STATUTS_COMMUNICATION as $k => $s) $statuts[$k] = $s[$lettre ? 1 : 0];
     </ul>
     <?php endif; ?>
   </div>
+  <?php $res = (!$lettre && $id) ? publication_resultats((int) $id) : null; ?>
+  <?php if ($res): ?>
+  <div class="carte" id="resultats">
+    <div class="carte__tete"><h2>Résultats <span class="discret">relevés sur <?= e(RESEAUX_SOCIAUX[$res['reseau']] ?? $res['reseau']) ?><?= $res['releve_le'] ? ', le ' . e(date_fr(substr((string) $res['releve_le'], 0, 10))) : '' ?></span></h2></div>
+    <ul class="mesures">
+      <?php foreach (['impressions' => 'Impressions', 'portee' => 'Portée', 'vues' => 'Vues', 'interactions' => 'Interactions', 'likes' => 'Mentions J\'aime', 'commentaires' => 'Commentaires', 'partages' => 'Partages', 'enregistrements' => 'Enregistrements', 'clics' => 'Clics'] as $k => $lib): if ($res[$k] === null) continue; ?>
+        <li><span class="mesures__valeur"><?= e(nombre_lisible((float) $res[$k])) ?></span><span class="mesures__libelle"><?= e($lib) ?></span></li>
+      <?php endforeach; ?>
+      <?php if ($res['engagement'] !== null): ?><li><span class="mesures__valeur"><?= e(str_replace('.', ',', (string) round((float) $res['engagement'], 2))) ?> %</span><span class="mesures__libelle">Engagement</span></li><?php endif; ?>
+    </ul>
+    <p class="aide">Mesures lues sur Metricool au dernier relevé (chaque nuit, ou « Relever maintenant » sur l'écran des résultats). Un chiffre absent n'est pas fourni par le réseau.
+      <?php if ((string) $res['lien'] !== ''): ?><a href="<?= e($res['lien']) ?>" target="_blank" rel="noopener noreferrer">Voir la publication</a> · <?php endif; ?><a href="<?= e(url('resultats')) ?>">Tous les résultats</a></p>
+  </div>
+  <?php elseif (!$lettre && $a && $a['statut'] === 'publiee' && isset(RESEAUX_SOCIAUX[$a['canal']])): ?>
+  <div class="carte" id="resultats"><h2>Résultats</h2><p class="rien">Pas encore de mesures pour cette publication : elles arrivent au prochain relevé de Metricool, une fois la publication rapprochée de cette action.</p></div>
+  <?php endif; ?>
   <div class="carte"><h2>Journal</h2><?= journal_afficher(journal_objet('communication', $id, 12)) ?></div>
   <?php endif; ?>
 </div>

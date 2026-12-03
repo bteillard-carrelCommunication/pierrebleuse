@@ -32,6 +32,12 @@ if (est_post()) {
         message('ok', $n ? pluriel($n, 'faux article supprimé', 'faux articles supprimés') . ', avec leurs médias inventés. Le site suivra à la prochaine publication.' : 'Il n\'y avait plus de faux article.');
         rediriger(url('presse'));
     }
+    if ($action === 'lot' && recu('quoi') === 'ton') {
+        // en masse : le ton des articles cochés est demandé à l'IA (ceux posés à la main sont laissés)
+        [$type, $texte] = ton_demander('articles', is_array($_POST['sel'] ?? null) ? $_POST['sel'] : []);
+        message($type, $texte);
+        rediriger(url('presse'));
+    }
     if ($action === 'lot' && in_array(recu('quoi'), ['publier', 'depublier', 'une', 'plus_une', 'accueil_ajouter', 'accueil_retirer'], true)) {
         // en masse : le même geste pour tous les articles cochés
         $quoi = recu('quoi');
@@ -173,13 +179,15 @@ $colonnes = 0;
       <button type="submit" name="quoi" value="plus_une" class="bouton bouton--petit">Retirer de la une</button></span>
     <span class="lot__groupe"><button type="submit" name="quoi" value="accueil_ajouter" class="bouton bouton--petit bouton--doux">Ajouter à l'accueil</button>
       <button type="submit" name="quoi" value="accueil_retirer" class="bouton bouton--petit">Retirer de l'accueil</button></span>
+    <?php if (ton_pret()): ?><span class="lot__groupe"><button type="submit" name="quoi" value="ton" class="bouton bouton--petit"<?= ia_configuree() ? '' : ' disabled title="L\'IA n\'est pas configurée"' ?> data-plein>Analyser le ton (IA)</button></span><?php endif; ?>
   </form>
   <p class="aide aide--haut">Cochez des articles (la case de chaque ligne, ou « Tout cocher » pour ceux qu'un filtre laisse voir), puis choisissez un geste : il vaut pour tous. Cliquez sur un en-tête pour trier (croissant, décroissant, puis l'ordre de la page Presse) ; l'entonnoir d'une colonne filtre ses valeurs. Les flèches ↑ ↓, qui règlent l'ordre de la page Presse, ne paraissent que sans tri ni filtre.</p>
   <div class="tableau-defile"><table class="tableau tableau--large" id="t-articles" data-tableau="articles">
     <thead><tr><th class="tableau__case"><span class="sr">Cocher</span></th><th data-tri="texte" data-filtre="liste">Média</th><th data-tri="texte" data-filtre="texte">Article</th><th data-filtre="liste">Type</th><th data-tri="date" data-filtre="liste">Date</th><th data-tri="nombre">Liens</th><th data-filtre="liste">État</th><th><span class="sr">Agir</span></th></tr></thead>
     <tbody>
     <?php foreach ($articles as $i => $a): $nc = (int) bd_valeur('SELECT COUNT(*) FROM articles_concerts WHERE article_id = ?', [$a['id']]); $nd = (int) bd_valeur('SELECT COUNT(*) FROM articles_disques WHERE article_id = ?', [$a['id']]);
-        $etats = array_filter([$a['publie'] ? 'publié' : 'dépublié', $a['accueil'] ? 'accueil' : '', $a['une'] ? 'à la une' : '', $a['exemple'] ? 'exemple' : '']);
+        $etats = array_filter([$a['publie'] ? 'publié' : 'dépublié', $a['accueil'] ? 'accueil' : '', $a['une'] ? 'à la une' : '', $a['exemple'] ? 'exemple' : '',
+            isset(TONS[$a['ton'] ?? '']) ? 'ton ' . mb_strtolower(TONS[$a['ton']][0]) : (ton_pret() ? 'ton non évalué' : '')]);
         $annee = preg_match('/^\d{4}/', (string) $a['date_article'], $an) ? $an[0] : ''; ?>
       <tr id="a-<?= (int) $a['id'] ?>"<?= $a['publie'] ? '' : ' class="passee"' ?>>
         <td class="tableau__case"><input type="checkbox" form="lot-presse" name="sel[]" value="<?= (int) $a['id'] ?>" aria-label="Cocher « <?= e($titre_article($a)) ?> »"></td>
@@ -191,7 +199,7 @@ $colonnes = 0;
         <td class="date" data-v="<?= e((string) $a['date_article']) ?>" data-f="<?= e($annee) ?>"><?= e($a['date_article']) ?: '<span class="discret">—</span>' ?></td>
         <td class="discret" data-v="<?= $nc + $nd ?>"><?= $nc ? e(pluriel($nc, 'concert', 'concerts')) : '' ?><?= $nc && $nd ? ', ' : '' ?><?= $nd ? e(pluriel($nd, 'album', 'albums')) : '' ?><?= $a['lien'] !== '' ? '' : (($nc || $nd) ? '<br>' : '') . 'sans adresse' ?></td>
         <td class="tableau__etats" data-f="<?= e(implode('|', $etats)) ?>"><?= $a['publie'] ? '<span class="puce puce--ok">publié</span>' : '<span class="puce puce--alerte">dépublié</span>' ?>
-          <?= $a['accueil'] ? '<span class="puce puce--accent">accueil</span>' : '' ?><?= $a['une'] ? ' <span class="puce puce--accent">à la une</span>' : '' ?><?= $a['exemple'] ? ' <span class="puce puce--erreur">exemple</span>' : '' ?></td>
+          <?= $a['accueil'] ? '<span class="puce puce--accent">accueil</span>' : '' ?><?= $a['une'] ? ' <span class="puce puce--accent">à la une</span>' : '' ?><?= $a['exemple'] ? ' <span class="puce puce--erreur">exemple</span>' : '' ?> <?= ton_puce($a) ?></td>
         <td class="tableau__actions">
           <form method="post" class="en-ligne"><?= champ_csrf() ?><input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
             <button type="submit" name="action" value="monter" class="outil outil--ordre" title="Monter dans la page Presse" aria-label="Monter cet article"<?= $i === 0 ? ' disabled' : '' ?>>↑</button>

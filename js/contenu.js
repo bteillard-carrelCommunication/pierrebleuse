@@ -115,6 +115,7 @@
     'lecteur.pause': ['Pause', 'Pause'],
     'lecteur.titres': ['Choisir la musique', 'Choose the music'],
     'lecteur.volume': ['Volume de la musique', 'Music volume'],
+    'ouverture.demarrer': ['Cliquez pour commencer', 'Click to start'],
     'lecteur.invite': ['Le site est en musique : un clic pour l\'entendre', 'This site has music: click anywhere to hear it'],
 
     'agenda.titre': ['Les prochains concerts', 'Upcoming concerts'],

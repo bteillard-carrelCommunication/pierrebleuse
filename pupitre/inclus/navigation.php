@@ -34,7 +34,9 @@ const NAVIGATION = [
         ['Modèles de publication', 'modeles', [], 'communication', ['modeles'], 'visuels'],
         ['Modèles de lettre', 'modeles_lettre', [], 'communication', ['modeles_lettre'], 'newsletter'],
         ['Résultats des publications', 'resultats', [], 'communication', ['resultats'], 'mesures'],
+        ['Comptes sociaux', 'comptes_sociaux', [], 'communication', ['comptes_sociaux'], 'mesures'],
         ['Veille', 'veille', [], 'communication', ['veille'], 'veille'],
+        ['Point de l\'équipe', 'point', [], 'communication', ['point'], 'newsletter'],
         ['Courrier', 'courrier', [], 'communication', ['courrier'], 'courrier'],
         ['Images des concerts', 'depots', [], 'communication', ['depots', 'depot'], 'depot'],
     ]],
@@ -71,6 +73,7 @@ const NAVIGATION = [
         ['Réglages', 'reglages', [], 'reglages', ['reglages'], 'reglages'],
         ['Base de données', 'base', [], 'reglages', ['base'], 'base'],
         ['Journal', 'journal', [], 'journal', ['journal'], 'journal'],
+        ['Consommation de l\'IA', 'ia', [], 'reglages', ['ia'], 'journal'],
         ['Bibliothèque d\'interface', 'interface', [], 'reglages', ['interface'], 'interface'],
     ]],
 ];

@@ -37,12 +37,15 @@ function ia_chercher(string $objet, string $systeme, string $demande, array $o =
     $r = ['ok' => false, 'texte' => '', 'sources' => [], 'recherches' => 0, 'erreur' => ''];
     $debut = microtime(true);
     $jetons = [0, 0];
-    $noter = function (string $issue, string $technique = '') use ($objet, $modele, $tache_id, $debut, &$jetons) {
+    $noter = function (string $issue, string $technique = '') use ($objet, $modele, $tache_id, $debut, &$jetons, &$r) {
+        // les recherches faites sont facturées à part des jetons : elles sont notées avec l'appel (colonne de la migration 021)
         bd_inserer('appels_ia', ['objet' => mb_substr($objet, 0, 80), 'modele' => mb_substr($modele, 0, 80), 'jetons_entree' => $jetons[0], 'jetons_sortie' => $jetons[1],
-            'duree_ms' => (int) round((microtime(true) - $debut) * 1000), 'resultat' => $issue, 'erreur' => mb_substr($technique, 0, 255), 'tache_id' => $tache_id]);
+            'duree_ms' => (int) round((microtime(true) - $debut) * 1000), 'resultat' => $issue, 'erreur' => mb_substr($technique, 0, 255), 'tache_id' => $tache_id]
+            + (ia_recherches_notees() ? ['recherches' => min(65535, (int) $r['recherches'])] : []));
     };
     if (!ia_configuree()) {
         $r['erreur'] = 'La clé de l\'API n\'est pas renseignée : ajoutez ANTHROPIC_API_KEY dans pupitre/.env.';
+        $noter('erreur', 'clé absente');
         return $r;
     }
     $outil = ['type' => IA_OUTIL_RECHERCHE, 'name' => 'web_search', 'max_uses' => max(1, min(12, (int) ($o['recherches'] ?? 5))), 'allowed_callers' => ['direct']];

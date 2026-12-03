@@ -7,6 +7,10 @@ fonctionnent toujours, on n'y modifie plus rien.
 Ouvrir : `http://localhost:8888/pierrebleuse/` (MAMP). Le site n'est pas en ligne :
 `<meta name="robots" content="noindex">` reste en place jusqu'au lancement.
 
+**Réponses, préconisations et décisions en attente du 03/12/2026 : `docs/REPONSES-ET-DECISIONS-2026-12-03.md`** (limites à connaître, mail à l'infogéreur, purge, règles de contenu des lettres, zones dynamiques).
+
+**Documentation technique pour un développeur : `docs/technique/00-LISEZ-MOI.md`** (architecture, technologies, versions, contrats de liaison, algorithmes, règles de gestion, rôle de l'IA, exploitation et passation).
+
 **Reprendre le travail depuis un autre poste : `docs/REPRISE-DU-TRAVAIL-2026-12-03.md`** (demandes et réalisations depuis le 28/11, règles à respecter, procédure, ce qui reste).
 
 Dernier état : **intervention du 03/12/2026** (presse en masse, phrase de l'ouverture : voir `pupitre/LISEZ-MOI.md`) ; avant elle, celle du **02/12/2026** (retours de recette et du client), décrite juste après ; avant elle,
@@ -17,6 +21,23 @@ est dans `data/`, au format que Pupitre écrit. Les sections plus bas décrivent
 qu'elle était après les retours du 13/11/2026 ; ce qui n'est pas repris dans « Intervention du
 27/11/2026 » n'a pas changé (nuée, moteur, matrice, barre du haut, aimantation, musique, lumière,
 pages légales), et là où les deux se contredisent, c'est la section du 27/11 qui dit vrai.
+
+## Intervention du 03/12/2026, retours de qualification : ce qui a changé sur le site
+
+Là où cette section et les suivantes se contredisent, c'est celle-ci qui dit vrai.
+
+- **« Click to start »** : quand le navigateur refuse la lecture automatique (aucun navigateur ne laisse lancer un son sans
+  geste : il n'existe pas de moyen de le forcer), l'invitation tient **le milieu de l'écran** : un bouton `[data-invite]`
+  (`.invite`, rond et mot en capitales, dans le dessin du bouton Scroll), libellé `ouverture.demarrer`. Un clic n'importe où,
+  ou une touche, lance la musique. Elle paraît sur l'ouverture et **de nouveau devant une vidéo qui a du son**, tant qu'aucun
+  geste n'a été fait (`inviteZone`, `js/main.js`) : la vidéo joue alors muette, et le premier clic lui rend le son.
+- **Niveaux de départ à 40 %** (`NIVEAU_DEFAUT`, `js/main.js`) pour la musique et pour les vidéos, tant que le visiteur n'a pas
+  réglé ses réglettes. Sur iPhone et iPad, le volume ne se règle pas par script : c'est celui de l'appareil.
+- **Téléphone : les citations de l'ouverture sont montrées** (`css/site.css`, sous 721 px) : le bloc de l'ouverture est affiché
+  en bas de l'écran, sans son lecteur (il est dans la barre du haut). La rotation ne s'arrête plus sur « barre pleine » mais
+  quand le bloc est réellement masqué (`js/sections.js`).
+- **Téléphone : listes de la carte** empilées dans l'ordre Europe, Asie, Amériques (`.orchestres-zone--<zone>`, propriété
+  `order`). L'ordre des colonnes sur ordinateur ne change pas. L'ordre du code (et du clavier) reste Amériques, Europe, Asie.
 
 ## Intervention du 02/12/2026, retour de préproduction : ce qui a changé sur le site
 

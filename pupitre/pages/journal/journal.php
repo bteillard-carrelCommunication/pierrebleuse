@@ -37,7 +37,7 @@ $appels = peut('reglages') ? bd_lignes('SELECT * FROM appels_ia ORDER BY id DESC
 
 <?php if ($appels): ?>
 <h2 style="margin-top:2rem">Appels à l'IA</h2>
-<p class="intro">Objet, modèle, jetons, durée, résultat. Ni le document envoyé ni la réponse ne sont conservés ici.</p>
+<p class="intro">Objet, modèle, jetons, durée, résultat. Ni le document envoyé ni la réponse ne sont conservés ici. Les totaux par mois, par service et par modèle sont sur l'écran <a href="<?= e(url('ia')) ?>">Consommation de l'IA</a>.</p>
 <div class="defile"><table class="tableau tableau--serre">
   <thead><tr><th>Quand</th><th>Objet</th><th>Modèle</th><th>Jetons lus</th><th>Jetons écrits</th><th>Durée</th><th>Résultat</th></tr></thead>
   <tbody><?php foreach ($appels as $a): ?>

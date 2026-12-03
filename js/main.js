@@ -255,7 +255,9 @@
   // dans les commandes de chaque bloc vidéo, la même valeur pour tous). Ce sont des niveaux MAÎTRES : ils
   // multiplient les volumes que les fondus et les relais calculent, sans rien changer à cette logique. Là où le
   // volume ne se règle pas par script (volumeFixe), il n'y a pas de réglette : ce sont les touches de l'appareil.
-  const lireNiveau = (cle) => { const x = parseFloat(local.lire(cle)); return isFinite(x) ? clamp01(x) : 1; };
+  // Sans choix du visiteur, la musique et les vidéos partent à 40 % (retour de qualification du 03/12/2026).
+  const NIVEAU_DEFAUT = 0.4;
+  const lireNiveau = (cle) => { const x = parseFloat(local.lire(cle)); return isFinite(x) ? clamp01(x) : NIVEAU_DEFAUT; };
   let niveauMusique = volumeFixe ? 1 : lireNiveau(CLE_VOLUME_MUSIQUE);
   let niveauVideo = volumeFixe ? 1 : lireNiveau(CLE_VOLUME_VIDEO);
   // La musique n'est jamais mise à zéro par sa réglette : l'horloge (js/sync.js) remettrait à 1 un volume nul au
@@ -391,9 +393,13 @@
   const TOUCHES_MUETTES = ['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Escape', 'CapsLock'];
   const GESTES = ['pointerdown', 'mousedown', 'pointerup', 'click', 'keydown', 'touchend'];
   const invites = $$('[data-invite]');
+  // « Click to start » (03/12/2026) : quand le navigateur refuse la lecture automatique, l'invitation tient le
+  // milieu de l'écran tant qu'aucun geste n'a été fait. Elle paraît sur l'ouverture, et de nouveau devant une vidéo
+  // qui a du son (elle joue muette tant que le visiteur n'a rien touché : un navigateur ne rend pas le son sans geste).
   let inviteVue = false;
+  let inviteZone = true;
   function majInvite() {
-    const voir = attenteGeste && !inviteVue && !gel;
+    const voir = attenteGeste && inviteZone && !gel;
     for (const n of invites) n.hidden = !voir;
     racineDoc.classList.toggle('invite-visible', voir);
   }
@@ -1050,7 +1056,8 @@
 
     // défilement : vitesse lissée, barre du haut, apparitions
     const y = window.scrollY;
-    if (!inviteVue && y > 40) { inviteVue = true; majInvite(); }      // on défile : l'invitation à la musique s'efface
+    { const z = y < 0.6 * L.vh || scenes.some((S) => S.actif && S.sonore && !S.youtube);
+      if (z !== inviteZone) { inviteZone = z; majInvite(); } }      // on défile : l'invitation à la musique s'efface
     const vBrut = yPrec === null || dt <= 0 ? 0 : (y - yPrec) / dt;
     yPrec = y;
     vLisse += (vBrut - vLisse) * (1 - Math.exp(-dt / 0.2));

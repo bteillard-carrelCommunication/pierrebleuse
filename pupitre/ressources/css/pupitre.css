@@ -888,6 +888,18 @@ audio, video.lecteur { width: 100%; max-width: 30rem; }
 textarea.code { font: 400 0.8rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow: auto; tab-size: 2; }
 /* une publication prévue sur plusieurs réseaux : les onglets de ses réseaux, sous le titre */
 .lot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin: -0.4rem 0 1.4rem; }
+/* mesures : les chiffres d'une publication ou d'un compte, en tuiles sobres ; la petite courbe d'une série */
+.mesures { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0.6rem; margin: 0 0 0.9rem; }
+.mesures > li { display: grid; gap: 0.1rem; padding: 0.7rem 0.85rem; border: 1px solid var(--trait); border-radius: var(--r-md); background: var(--surface); }
+.mesures__valeur { font: 600 1.35rem/1.15 var(--police-titre, var(--police)); color: var(--texte); }
+.mesures__libelle { font-size: var(--t-sm); color: var(--texte-doux); }
+.mesures__variation { font-size: var(--t-sm); }
+.mesures__variation--plus { color: var(--ok-encre, #1f5f37); }
+.mesures__variation--moins { color: var(--erreur-encre, #8a1f1f); }
+.courbe { display: block; width: 100%; height: 2.75rem; color: var(--primaire-encre, var(--texte)); }
+/* aperçu du point de l'équipe : le corps du mail, tel qu'il part (styles en ligne du message) */
+.point-apercu { padding: 1.1rem 1.3rem; border: 1px solid var(--trait); border-radius: var(--r-md); background: #fff; }
+.point-apercu > p:first-child { margin: 0 0 0.4rem; color: #586273; }
 .lot__groupe { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; padding-left: 1rem; border-left: 1px solid var(--trait); }
 .tableau__case { width: 2.2rem; text-align: center; }
 .lot__titre { font: 600 var(--t-sm)/1.2 var(--police-titre, var(--police)); color: var(--texte-doux); }

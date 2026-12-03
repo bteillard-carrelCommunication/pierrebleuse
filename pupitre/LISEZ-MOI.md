@@ -1021,6 +1021,65 @@ Dites pour l'utilisateur dans l'écran « Nouveautés » ; ici, pour qui reprend
   aucune citation sur le site, en français comme en anglais ; montrée, une.
 - **Notes de version** 1.4 : deux évolutions et une correction de plus (`pages/aide/versions.php`).
 
+## Évolutions du 03/12/2026 (soir) : Pupitre 1.5, migration 021
+
+Retours de qualification fonctionnelle, Metricool en écriture, suivi de l'IA. Détail des règles dans `docs/technique/`.
+
+- **Journal sans valeur sensible** : `journal_masquer()` (`inclus/journal.php`, `JOURNAL_MASQUES`) remplace par « (masqué) » ou
+  « (vide) » la valeur des champs `mot_de_passe`, `jeton`, `jeton_hache`, `cle_api`, `secret`. Avant, passer un compte au rôle
+  « artiste » écrivait l'ancienne empreinte au journal. La migration 021 nettoie les lignes existantes.
+- **Export pour un autre poste** (`sql/mise-a-jour.php`, `sql/installer-serveur.php`) : `journal` et `appels_ia` arrivent vides.
+- **Consommation de l'IA** (`inclus/ia_conso.php`, `pages/reglages/ia.php`, page `ia`, droit `reglages`) : totaux de `appels_ia`
+  par mois, service, modèle et jour ; colonne `recherches` (recherches sur le web d'un appel, notée par `ia_chercher()`) ; coût
+  **estimé** d'après des tarifs saisis à l'écran (réglage `ia_tarifs`, JSON : prix du million de jetons lus et écrits par modèle,
+  prix de mille recherches, devise, budget mensuel) ; export CSV. Pupitre ne connaît aucun prix : sans tarif, pas de coût. Un
+  modèle sans tarif est compté en jetons. Aucun appel n'est jamais bloqué par le budget : c'est un repère.
+- **Point de l'équipe** (`inclus/point_equipe.php`, `pages/communication/point.php`, page `point`, droit `communication`) : mail
+  interne programmé. Réglage `point_equipe` (JSON : actif, jour 1-7, heure, mois, destinataires, rubriques) ; `point_equipe_le` :
+  date du dernier envoi programmé. Rubriques (`POINT_RUBRIQUES`) : dates des N prochains mois (toutes les dates non annulées,
+  statut affiché, « ne pas diffuser » pour un embargo), publications prévues sous sept jours, alertes prioritaires. Envoi par
+  `point_lancer()` dans `travaux_reguliers()` : le jour dit, à partir de l'heure dite, une fois ; pas de rattrapage le lendemain.
+  Un mail par destinataire, par `envoyer_mail()` (option nouvelle `corps_html` de `mail_gabarit()`), nature de courrier `point`.
+- **Metricool en écriture** (`inclus/metricool_ecriture.php`) : `publication_envoyer_metricool()` (POST `/v2/scheduler/posts`),
+  `publication_retirer_metricool()` (DELETE). Réglage `metricool_ecriture` : `''` arrêtée (défaut), `test` (seulement en mode
+  test), `reel`. Réseaux : Instagram, Facebook, LinkedIn. Colonnes `communications.metricool_le`, `metricool_etat`. Les visuels
+  partent par une adresse signée (`media-public.php`, `media_signature()`, sept jours) ; d'un poste non joignable depuis
+  Internet l'envoi avec visuel est refusé (`adresse_du_poste()`). Jamais d'envoi automatique. **Éprouvé contre le faux Metricool
+  seulement** (`tests/metricool-ecriture.py`, `tests/faux-metricool.py`) : à essayer sur la marque de test.
+- **Comptes sociaux** (`pages/communication/comptes_sociaux.php`, page `comptes_sociaux`) : mesures des comptes lues par
+  `/v2/analytics/timelines` (`METRICOOL_COMPTES` : réseau → mesure → sujet, mesure de Metricool, nature « niveau » ou « flux »),
+  rangées dans `comptes_sociaux_mesures`, relevées avec la tâche `metricool_releve` (chaque nuit, ou « Relever maintenant »).
+  La clé qui porte la valeur d'un point n'étant pas documentée, `mesure_lire_valeur()` est tolérante. YouTube n'est pas relevé.
+- **Résultats d'une publication** : carte « Résultats » sur la fiche d'une action (`publication_resultats()` : la ligne de
+  `posts_sociaux` rapprochée de l'action).
+- **Envoi d'une lettre par Mailjet** (`inclus/mailjet_campagne.php`, migration 022, carte « Envoi par Mailjet » de la fiche
+  d'une lettre) : brouillon de campagne (`POST /v3/REST/campaigndraft`), contenu (`/detailcontent`), essai (`/test`),
+  programmation (`/schedule`), envoi (`/send`), annulation (`DELETE /schedule`), état (`/status`). Réglage `mailjet_envoi` :
+  `''` arrêté (défaut), `test` (liste de test seulement, réglage `mailjet_liste_test`), `reel` (aussi la liste des abonnés,
+  `MAILJET_LISTE_ID`). Colonnes `communications.mailjet_brouillon`, `mailjet_liste`, `mailjet_etat`, `mailjet_le`. Refus :
+  pas de mise en page, objet vide, marque de Pupitre non remplie, pas de `[[UNSUB_LINK_…]]` (sauf pour un essai), lettre déjà
+  partie ou programmée. `MAILJET_URL` n'est admise que vers `127.0.0.1` (`mailjet_base()`). `lettres_envois_verifier()`
+  (travaux réguliers) relit chez Mailjet les lettres programmées dont l'heure est passée. **Éprouvé contre un faux Mailjet
+  seulement** (`tests/faux-mailjet.py`, `tests/mailjet-campagne.py`, 25 contrôles). Le champ `Sender` de la création est rempli
+  du nom de l'expéditeur : la documentation de Mailjet est ambiguë (nom, ou identifiant de l'adresse) ; au premier essai réel,
+  un refus sera dit tel quel.
+- **Modèles de lettre** : règle `<!-- si-vide:zone --> … <!-- /si-vide -->` (`lettre_rendre()`), le pendant de `si:`.
+- **Concerts** : `concert_dupliquer()` (`inclus/agenda.php`, bouton « Dupliquer » de la fiche) copie la fiche, les dates, le
+  programme, les participants, les orchestres et les traductions ; la copie naît dépubliée, toutes ses dates « connues », sans
+  lien source ni embargo (rien ne sort sur le site sans une nouvelle annonce). La liste (`pages/agenda/liste.php`) s'ouvre sur
+  la période `prochains` : à venir d'abord (croissant), puis « Les concerts passés » des trois derniers mois (décroissant,
+  `CONCERTS_PASSES_MOIS`), puis « Voir tous les concerts » (`periode=tout`, même ordre). Les autres périodes restent chronologiques.
+- **Ton d'un article** (`inclus/ton.php`, consigne `inclus/consignes/ton.md`, tâche `ton_analyse`) : positif, neutre, négatif à
+  l'égard de l'artiste, sur `veille` et sur `articles` (colonnes `ton`, `ton_origine`, `ton_confiance`, `ton_raison`, `ton_le`).
+  À la main (`ton_poser()`) ou par l'IA (`ton_analyser()` : lots de 8, 80 éléments au plus, sortie contrainte à trois valeurs et
+  contrôlée ; `ton_matiere()` donne le titre, le média et le texte disponible, et relit la page d'un signalement trop court).
+  Un par un ou en masse (barres `data-lot` de la veille et de la presse). **Un ton posé à la main n'est jamais remplacé par
+  l'IA.** Classement interne : rien ne sort sur le site. Dixième service d'IA.
+- **Site** : libellé `ouverture.demarrer` (« Click to start »), réglable sur le bloc Ouverture ; classes
+  `orchestres-zone--<zone>` dans le repli des orchestres. Voir le LISEZ-MOI du site.
+- **Essais** : parties `ia` et `point` de `recette.py` ; `metricool-ecriture.py` (27 contrôles) ; `tests-site.py` adapté au
+  niveau de départ de 40 %.
+
 ## Rôles
 
 Les droits sont dans un seul fichier, `inclus/droits.php`, et vérifiés côté serveur à chaque page

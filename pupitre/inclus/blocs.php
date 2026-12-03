@@ -105,7 +105,7 @@ function blocs_description(): array
         'ouverture' => [
             'intro' => 'Le premier écran : la nuée, la citation et le lecteur de musique.',
             'textes' => ['citation'],
-            'libelles' => ['lecteur.play', 'lecteur.pause', 'lecteur.titres', 'ouverture.scroll', 'ouverture.defiler'],
+            'libelles' => ['ouverture.demarrer', 'lecteur.play', 'lecteur.pause', 'lecteur.titres', 'ouverture.scroll', 'ouverture.defiler'],
             'liens' => [['Playlist et morceau d\'ouverture', 'musiques', [], '']],
             'apercu' => ['CITATION' => ''],
         ],

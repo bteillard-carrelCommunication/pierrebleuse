@@ -158,11 +158,10 @@ sauvegarde à l'étape 5 (`pupitre/stockage/sauvegardes/`, hors web) : celle-ci 
 l'écran **« Base de données »** : y lire la liste ({{MIGRATIONS_A_JOUER}}), puis « **Passer les migrations** ». Attendu : « {{MIGRATIONS}}
 migrations passées, aucune en attente ». Retour sur `deploiement.php` › « Relancer les contrôles » : Base de données tout OK.
 
-Ce que fait `020-pages-legales-et-volume` : une table nouvelle, `pages_textes`, qui reçoit le texte des trois pages légales (mentions
-légales, confidentialité, crédits) en français et en anglais, repris tel quel des pages du site, avec une ligne de plus dans les
-crédits (la direction artistique de l'identité visuelle) ; et deux libellés du site (les réglettes de volume de la musique et des
-vidéos). Rien n'est supprimé ni modifié dans les contenus existants. Si `019-recette-du-2-decembre` attendait encore, elle passe du
-même geste (inscriptions directes à la lettre, libellés des vidéos et des citations).
+Ce que font les migrations de la version 1.5 : `021` ajoute le nombre de recherches à chaque appel à l'IA, retire du journal les
+empreintes de mot de passe qui s'y trouvaient, ajoute les colonnes de l'envoi à Metricool, la table des mesures des comptes sociaux,
+les colonnes du ton d'un article (veille, presse) et le libellé « Click to start » ; `022` ajoute les colonnes de l'envoi d'une lettre
+par Mailjet. Rien n'est supprimé dans les contenus. Si `019` ou `020` attendaient encore, elles passent du même geste.
 
 ### Étape 6 — Publier depuis Pupitre *(indispensable)*
 
@@ -175,16 +174,18 @@ la base. **Sans cette publication**, le site garderait les contenus du poste, et
 
 ### Étape 7 — Réglages et contenus de cette version
 
-- Site internet › **Pages légales** (nouveau) : les trois pages y sont, en français et en anglais. Relire, compléter les passages
-  « à compléter » (l'écran les compte), « Enregistrer », puis publier. Les crédits nomment la direction artistique de l'identité visuelle.
 - Administration › **Réglages** : « Adresse du site » = `{{DESTINATION}}/` (avec la barre finale ; la lettre d'information en a besoin).
 - Administration › **Base de données** : {{MIGRATIONS}} migrations, aucune en attente.
-- Musiques › **Playlist** : l'analyse des bandes-son se lance désormais en ligne (l'outil voyage avec Pupitre). Les titres ajoutés
-  avant ce dépôt portent « analyse à faire » : « Analyser », recharger la page, puis publier.
-- **Si ce n'est pas encore fait depuis la version 1.3** : les citations de l'ouverture (Presse › fiche de l'article › « Publié » et
-  « À la une », avec une « Citation principale ») ; la galerie de « Visuel 3 » (Blocs visuels › Visuel 3 › « Ajouter un élément à ce
-  bloc », « Publié » sur chaque vidéo, une vidéo en tête dans « Ordre des éléments ») ; les demandes d'inscription restées « à
-  confirmer » (Pilotage › Inscriptions à la lettre › « Inscrire »).
+- **Ce qui est ARRÊTÉ tant qu'un pilote ne l'ouvre pas** (Administration › Réglages) : l'écriture vers Metricool (carte « Réseaux
+  sociaux : Metricool ») et l'envoi d'une lettre par Mailjet (carte « Lettre : envoi par Mailjet »). **Ni l'un ni l'autre n'a encore
+  été essayé contre le vrai service** : ouvrir d'abord « comptes de test seulement » et « liste de test seulement », et faire un essai.
+- Pilotage › **Point de l'équipe** : saisir les destinataires, le jour et l'heure, cocher l'envoi hebdomadaire. Il dépend des tâches
+  de fond (étape 10).
+- Administration › **Consommation de l'IA** (pilotes) : saisir les tarifs du fournisseur pour avoir un coût estimé.
+- Pilotage › **Comptes sociaux** : « Relever maintenant » pour une première lecture des mesures des comptes.
+- Site internet › Blocs › **Ouverture** : le libellé « Click to start » s'y règle.
+- **Si ce n'est pas encore fait depuis la version 1.4** : les pages légales à compléter ; l'analyse des bandes-son (Musiques ›
+  Playlist › « Analyser ») ; les citations de l'ouverture (article « Publié » et « À la une », avec une « Citation principale »).
 
 ### Étape 8 — La médiathèque
 
@@ -240,6 +241,17 @@ Retourner sur `pupitre/deploiement.php`, relancer les contrôles une dernière f
 | Pupitre › menu | « Presse » au premier niveau, « Distinctions » sous « Albums » ; au pied du menu, « Nouveautés » : les notes de version, {{VERSION_PUPITRE}} en tête |
 | Pupitre › Tableau de bord › Actions à réaliser | cocher plusieurs lignes, « Valider » ou « Refuser » : les compteurs baissent sans rechargement |
 | Pupitre › Presse | un clic sur « Média » ou « Date » trie la collection ; l'entonnoir d'« État » la filtre |
+| Le site, lecture automatique refusée par le navigateur (première visite) | « Click to start » au milieu de l'écran ; un clic n'importe où lance la musique et l'efface |
+| Le site, musique et vidéos | elles partent à 40 % ; les réglettes du visiteur gardent leur rôle |
+| Le site sur un téléphone | les citations de l'ouverture sont visibles en bas de l'écran ; sous la carte, les listes s'empilent : Europe, Asie, Amériques |
+| Pupitre › Concerts | les prochains concerts d'abord, puis « Les concerts passés » des trois derniers mois, puis « Voir tous les concerts » ; « Dupliquer » sur une fiche crée une copie dépubliée |
+| Pupitre › Veille et Presse | un ton (positif, neutre, négatif) se pose à la main ; « Ton (IA) » et « Analyser le ton (IA) » le proposent ; un ton posé à la main n'est pas remplacé |
+| Pupitre › Pilotage › Point de l'équipe | l'aperçu montre les dates des trois prochains mois ; « M'envoyer un essai » part vers soi seul |
+| Pupitre › Pilotage › Comptes sociaux | après « Relever maintenant », les abonnés et les mesures par réseau (rien pour un réseau non connecté) |
+| Pupitre › une action Instagram, Facebook ou LinkedIn | carte « Metricool » : tant que l'écriture est arrêtée, elle le dit ; ouverte en test, « Programmer dans Metricool » et « Envoyer en brouillon » |
+| Pupitre › une lettre | carte « Envoi par Mailjet » : tant que l'envoi est arrêté, elle le dit ; ouvert en test, un essai puis la liste de test |
+| Pupitre › Administration › Consommation de l'IA | visible du pilote seulement ; appels, jetons, recherches par service et par modèle |
+| `{{DESTINATION}}/pupitre/media-public.php` (sans paramètre) | **404** |
 | Pupitre › Presse › La collection, cases à cocher | cocher deux articles : « 2 cochés », puis « Mettre à la une », « Retirer de la une », « Publier », « Dépublier », « Ajouter à l'accueil », « Retirer de l'accueil » agissent sur eux seuls, sans recharger la page ; un filtre ou une recherche décoche les lignes qu'il masque ; « Tout cocher » ne coche que les lignes visibles ; rien ne paraît sur le site avant « Publier » |
 | Pupitre › Blocs › Ouverture, case « Montrer la phrase de l'artiste » | décochée puis « Enregistrer » et « Publier » : plus aucune phrase sur le site, même texte saisi (français compris) ; recochée : elle revient |
 | Pupitre › Aperçus et validations | un nouvel aperçu se charge sans script manquant |

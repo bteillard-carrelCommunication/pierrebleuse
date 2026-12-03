@@ -4,6 +4,12 @@ Ce fichier est dans git : il suffit de `git pull` pour l'avoir. Il dit **où on 
 28/11/2026**, **comment reprendre** et **ce qui reste**. Le détail technique de chaque évolution est dans `pupitre/LISEZ-MOI.md`
 (sections « Évolutions du … ») et dans `LISEZ-MOI.md` (le site) ; les messages de commit résument chaque lot.
 
+> **Réponses, préconisations et décisions en attente** (limites, mail à l'infogéreur, purge, zones dynamiques de la lettre) :
+> `docs/REPONSES-ET-DECISIONS-2026-12-03.md`.
+>
+> **Documentation technique complète** (architecture, contrats de liaison, algorithmes, règles de gestion, rôle de l'IA, exploitation) :
+> `docs/technique/00-LISEZ-MOI.md`.
+>
 > **La mémoire de Claude Code n'est pas dans git.** Elle vit dans `~/.claude/` du poste d'origine et ne se transporte pas. Sur un
 > autre poste, demander à Claude de **lire ce fichier, `LISEZ-MOI.md` et `pupitre/LISEZ-MOI.md`** avant toute chose : tout ce qu'il
 > faut savoir y est.
@@ -35,6 +41,9 @@ Ce fichier est dans git : il suffit de `git pull` pour l'avoir. Il dit **où on 
 | 03/12 | « Je ne vois pas comment mettre plusieurs vidéos dans Visuel 3 avec défilement » | Rien à coder : explication de la galerie (la première vidéo publiée du bloc l'ouvre, toutes les vidéos publiées défilent dans l'ordre de la liste, « Ordre des éléments » dès deux éléments) | — |
 | 03/12 | « Le type de ce média ne se devine pas à son adresse » en ajoutant une vidéo | Liste « Type » à côté de l'adresse, refus de deux sources, refus expliqué des pages Vimeo, Drive, Dropbox, chaînes YouTube | `a89d877` |
 | 03/12 | Question sur « Rang sur l'accueil » et « À la une » ; le site réclamait encore la phrase de l'ouverture, et le français revenait après suppression | Règle expliquée (§ 3) ; **case « Montrer la phrase de l'artiste en ouverture »** (Blocs › Ouverture) ; **actions en masse dans Presse › La collection** (publier, dépublier, à la une, accueil) | voir `git log` (commit du 03/12 après-midi) |
+| 03/12 (soir) | Documentation technique pour confier le projet à un développeur | `docs/technique/` (7 chapitres) | voir `git log` |
+| 03/12 (soir) | Corriger l'empreinte au journal et l'export du journal ; suivi de la consommation de l'IA pour les pilotes ; passer Metricool en écriture (essais à faire sur les comptes de test) ; statistiques des comptes et des publications | Pupitre 1.5, migration 021 : `journal_masquer()`, écran « Consommation de l'IA », `inclus/metricool_ecriture.php` (programmation arrêtée par défaut), écran « Comptes sociaux », carte « Résultats » d'une publication | voir `git log` |
+| 03/12 (soir) | Retours de qualification : musique à l'ouverture ou « Click to start », vidéos et musique à 40 %, citations visibles sur mobile, ordre des listes de la carte sur mobile ; mailing hebdomadaire vers l'équipe | « Click to start » centré, niveaux de départ à 40 %, CSS mobile, écran « Point de l'équipe » (destinataires à saisir) | voir `git log` |
 
 ## 3. Règle à retenir sur la presse
 
@@ -50,10 +59,10 @@ Ce fichier est dans git : il suffit de `git pull` pour l'avoir. Il dit **où on 
 2. **PHP 8.4 en ligne de commande** et MySQL 8 (sur le poste d'origine : MAMP, `/Applications/MAMP/bin/php/php/bin/php`, MySQL
    sur 127.0.0.1:8889). Les commandes ci-dessous disent `php` : mettre le chemin du poste.
 3. `pupitre/.env` n'est **pas** dans git : le créer à partir de `pupitre/.env.exemple` et demander les valeurs au pilote du projet.
-4. Base de référence : `php pupitre/sql/restaurer.php mise-a-jour-base/pupitre-mise-a-jour-20261203.sql --oui`. Elle remplace 54
-   tables, garde les comptes du poste d'arrivée, et laisse vides les 7 tables liées à un poste ou à des personnes (aperçus,
-   dépôts, courriers, inscriptions à la lettre, tâches). Elle contient les contenus (concerts, albums, presse, textes, pages
-   légales) mais **aucun mot de passe ni clé**. Puis `php pupitre/sql/migrer.php --etat` : 20 migrations, aucune en attente.
+4. Base de référence : `php pupitre/sql/restaurer.php mise-a-jour-base/pupitre-mise-a-jour-20261203.sql --oui`. Elle remplace 53
+   tables, garde les comptes du poste d'arrivée, et laisse vides les 9 tables liées à un poste ou à des personnes (aperçus,
+   dépôts, courriers, inscriptions à la lettre, tâches, journal, appels à l'IA). Elle contient les contenus (concerts, albums, presse, textes, pages
+   légales) mais **aucun mot de passe ni clé**. Puis `php pupitre/sql/migrer.php --etat` : 22 migrations, aucune en attente.
    Pour la regénérer : `php pupitre/sql/mise-a-jour.php` ; sauvegarde complète (non versionnée) : `php pupitre/sql/sauvegarder.php`.
 5. Les **paquets de déploiement** sont dans `../_deploy/pierre-bleuse/` (à côté du dépôt, **hors git**). Ils se refabriquent :
    `python3 outils/paquet/fabriquer-paquet.py --env qualif --mise-a-jour` (voir l'en-tête du script ; sans paquet de référence,
@@ -69,15 +78,27 @@ Ce fichier est dans git : il suffit de `git pull` pour l'avoir. Il dit **où on 
 
 ## 5. Où en est la préproduction (production.carrel-communication.com/pierrebleuse/)
 
-- En ligne : Pupitre 1.4, site publié en version `20261203f` (publié depuis Pupitre en ligne). Dépôts passés : paquets des
-  30/11, 01/12, 02/12 (0208) et 02/12 (1657).
-- **Paquet prêt, non déposé : `_deploy_pierre-bleuse_qualif_2026-12-03-1446`** (30 fichiers écrasés, 2 nouveaux, aucune migration).
-  Il **contient** les deux correctifs du 03/12 (`…0007_correctif`, `…0101_correctif-2`) : **ne déposer que lui**. Après le dépôt :
-  page de contrôle (« Mettre en place » si FTP refuse des fichiers), puis **Publier depuis Pupitre en ligne**, puis effacer
-  l'outillage (`deploiement.php`, `deploy/`). Marche à suivre complète : le `LISEZ-MOI.md` du paquet.
-- Le service qui appelle `pupitre/cron.php?cle=…` toutes les cinq minutes n'est pas confirmé en place (dernier tour connu : 01/12).
+- **En ligne au 03/12/2026 (soir)** : le paquet `_deploy_pierre-bleuse_qualif_2026-12-03-1446` (Pupitre 1.4 avec les actions en
+  masse de la presse et la case de la phrase d'ouverture), vérifié par l'empreinte de `js/sections.js` ; son outillage de
+  déploiement est effacé (`deploiement.php` répond 404). Site publié en ligne en version `20261203e`.
+- **Paquet prêt, non déposé : celui de la version 1.5**, fabriqué le 03/12 au soir (le plus récent dossier
+  `_deploy_pierre-bleuse_qualif_2026-12-03-…` de `../_deploy/pierre-bleuse/`). Il porte les migrations 021 et 022. Après le dépôt :
+  page de contrôle (« Mettre en place » si FTP refuse des fichiers), **passer les migrations dans Pupitre**, **publier depuis
+  Pupitre en ligne**, puis effacer l'outillage. Marche à suivre complète : le `LISEZ-MOI.md` du paquet.
+- Le service qui appelle `pupitre/cron.php?cle=…` toutes les cinq minutes n'est pas confirmé en place.
 
 ## 6. Ce qui reste, côté utilisateur ou à décider
+
+**Après la version 1.5 (03/12 au soir)** :
+
+- Passer la migration 021 en ligne (au prochain dépôt), puis publier.
+- **Metricool en écriture : à essayer sur la marque de test** avant tout envoi réel. Réglages › Metricool : mode « comptes de
+  test », écriture « permise vers les comptes de test seulement ». Elle n'a tourné que contre un faux Metricool.
+- Saisir les destinataires du point de l'équipe (Pilotage › Point de l'équipe), puis cocher l'envoi hebdomadaire.
+- Saisir les tarifs de l'IA (Administration › Consommation de l'IA) si l'on veut un coût estimé.
+- Question à l'infogéreur : le serveur frontal transmet-il l'adresse du visiteur (`X-Forwarded-For`) et faut-il s'y fier
+  pour le blocage des tentatives de connexion ?
+- Décider d'une politique de purge (sauvegardes, copies de publication, journal, appels à l'IA).
 
 - Déposer le paquet `…1446`, publier en ligne, effacer l'outillage de déploiement.
 - Lire dans Réglages › « Analyse des bandes-son » les versions de Python et ffmpeg du serveur ; si l'analyse d'une bande-son échoue

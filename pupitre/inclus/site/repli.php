@@ -164,7 +164,7 @@ function repli_biographie(array $paragraphes, string $langue): array
 
 /**
  * L'ouverture, pour qui n'a pas de script (et pour un moteur de recherche) : la phrase de l'artiste si elle existe
- * et si elle est montrée (l'appelant donne un champ vide quand le réglage « citation_phrase » la masque) ;
+ * et si elle est montrée (l'appelant donne un champ vide quand SITE.citations.phrase vaut faux) ;
  * sinon la première citation de presse « à la une », dans sa langue, avec sa source (auteur, média, année) ; sinon
  * rien. Le site, lui, fait tourner la phrase et toutes ces citations (js/sections.js, rendreCitations), et remplace
  * ce repli par son diaporama.
@@ -386,7 +386,7 @@ function repli_orchestres(array $orchestres, string $langue): array
 {
     $l = [];
     foreach (['ameriques', 'europe-afrique', 'asie-oceanie'] as $z) {
-        $l[] = '<div class="orchestres-zone">';
+        $l[] = '<div class="orchestres-zone orchestres-zone--' . $z . '">';
         $l[] = '  <h4 class="orchestres-zone__titre" data-t="parcours.zone.' . $z . '">' . site_html(site_libelle($z, $langue)) . '</h4>';
         $l[] = '  <ul class="orchestres">';
         foreach ($orchestres as $o) {
@@ -542,7 +542,9 @@ function repli_zones(array $exports, ?string $langue = null): array
     $z = [
         'LANGUES' => $site ? repli_langues($site, $langue) : [],
         'DESCRIPTION' => $description !== '' ? ['<meta name="description" content="' . site_attribut($description) . '">'] : [],
-        'CITATION' => repli_citation(citation_phrase_active() ? ($t['citation'] ?? '') : '', $d['PRESSE'] ?? [], $langue),
+        // la phrase de l'artiste est masquée quand le site le dit (SITE.citations.phrase à faux) : lu dans les données
+        // exportées, jamais dans la base (ce fichier ne lit que ce qui est exporté)
+        'CITATION' => repli_citation(($site['citations']['phrase'] ?? true) === false ? '' : ($t['citation'] ?? ''), $d['PRESSE'] ?? [], $langue),
         'BIOGRAPHIE' => repli_biographie($t['biographie'] ?? [], $langue),
         'SAISON' => repli_texte('p', 'mention', 'agenda.mention', $t['saison'] ?? '', $langue),
         'LETTRE' => repli_texte('p', 'texte', 'lettre.texte', $t['lettre'] ?? '', $langue),

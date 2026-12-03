@@ -16,6 +16,10 @@ Parties (toutes par défaut) :
   presse     collection : tri par les en-têtes (trois clics), filtre d'une colonne, recherche, publier sans perdre le tri
              actions en masse (03/12) : cases, publier / dépublier / à la une / accueil, un filtre décoche les lignes masquées
   visuels    éléments d'un bloc : ordre par la liste (flèches, enregistré aussitôt), lien d'une vidéo, cadrage sur un seul axe
+  concerts   dupliquer un concert ; liste : les prochains d'abord, puis les passés des trois derniers mois, « Voir tous les concerts » (03/12)
+  ton        ton d'un article (veille, presse) : à la main, par l'IA (fausse API), en masse ; le ton posé à la main n'est pas remplacé (03/12)
+  point      point de l'équipe : mail interne programmé (dates des prochains mois), réglage, envoi dû, aperçu (03/12)
+  ia         consommation de l'IA (pilote) : totaux, coût estimé, tarifs, export ; journal sans valeur sensible (03/12)
   citations  réglage de la durée, export (data/site.js), zone de repli de l'ouverture
              et interrupteur de la phrase de l'artiste (03/12 : réglage citation_phrase, case du bloc Ouverture)
   lettre     inscription sans double confirmation : confirmée d'emblée, mail de bienvenue consigné, piège renommé
@@ -531,7 +535,8 @@ def partie_citations(c):
         c.js('document.querySelector(\'input[name="citation_phrase"]\').click(); document.querySelector(\'input[name="phrase_presente"]\').form.querySelector(\'button[type="submit"]\').click()')
         time.sleep(1.2)
         verifier('décochée puis enregistrée : la phrase est masquée', php("echo citation_phrase_active() ? 'oui' : 'non';") == 'non')
-        verifier('le repli sans script n\'a plus la phrase quand elle est masquée', 'Une phrase' not in phpj("echo json_encode(implode('', repli_citation(citation_phrase_active() ? ['en' => 'Une phrase de l artiste'] : '', [], 'en')));"))
+        z = phpj("$e = site_exports(); $t = export_textes()['citation']; $phrase = is_array($t) ? (string) reset($t) : (string) $t; $z = repli_zones($e); echo json_encode(['phrase' => $phrase, 'zone' => implode('', $z['CITATION'] ?? []), 'site' => json_decode(json_encode($e), true)['SITE']['citations']['phrase'] ?? null]);")
+        verifier('le repli sans script n\'a plus la phrase quand elle est masquée (lu dans les données exportées, pas dans la base)', z['site'] is False and (z['phrase'] == '' or z['phrase'] not in z['zone']), z)
     finally:
         php("reglage_ecrire('citation_phrase', %s);" % json.dumps(p0 or '1'))
     aller(c, 'reglages')
@@ -554,6 +559,212 @@ def partie_citations(c):
         verifier('ni phrase ni citation : la zone reste vide', r['rien'] == '', r['rien'])
     finally:
         php("bd_modifier('articles', ['une' => %d], ['id' => %d]);" % (int(art['une']), int(art['id'])))
+
+
+# ------------------------------------------------------------------ consommation de l'IA, journal sans valeur sensible
+def partie_ia(c):
+    print('\n== consommation de l\'IA (pilote) ; journal sans valeur sensible')
+    t0 = php("echo reglage('ia_tarifs');")
+    try:
+        verifier('la migration 021 a posé la colonne des recherches', php("echo ia_recherches_notees() ? 'oui' : 'non';") == 'oui')
+        php("bd_requete(\"DELETE FROM appels_ia WHERE objet LIKE 'essai recette%'\");"
+            "bd_inserer('appels_ia', ['objet' => 'essai recette lecture', 'modele' => 'modele-essai', 'jetons_entree' => 1000000, 'jetons_sortie' => 500000, 'recherches' => 4, 'duree_ms' => 4000, 'resultat' => 'ok']);"
+            "bd_inserer('appels_ia', ['objet' => 'essai recette lecture', 'modele' => 'modele-essai', 'jetons_entree' => 0, 'jetons_sortie' => 0, 'duree_ms' => 100, 'resultat' => 'erreur', 'erreur' => 'essai']);"
+            "bd_inserer('appels_ia', ['objet' => 'essai recette veille', 'modele' => 'modele-sans-tarif', 'jetons_entree' => 2000, 'jetons_sortie' => 1000, 'duree_ms' => 900, 'resultat' => 'ok']);")
+        php("reglage_ecrire('ia_tarifs', json_encode(['devise' => '$', 'recherche' => 5, 'budget' => 10, 'modeles' => ['modele-essai' => ['entree' => 2, 'sortie' => 10]]]));")
+        r = phpj("$c = ia_conso(date('Y-m')); echo json_encode(['essai' => $c['modeles']['modele-essai'] ?? null, 'sans' => $c['modeles']['modele-sans-tarif'] ?? null, 'service' => $c['services']['essai recette lecture'] ?? null]);")
+        verifier('totaux par modèle : appels, jetons, recherches', r['essai'] and r['essai']['appels'] == 2 and r['essai']['reussis'] == 1 and r['essai']['entree'] == 1000000 and r['essai']['sortie'] == 500000 and r['essai']['recherches'] == 4, r['essai'])
+        verifier('coût estimé = jetons lus + jetons écrits + recherches, d\'après les tarifs saisis', r['essai'] and abs(float(r['essai']['cout']) - 7.02) < 0.001, r['essai'])
+        verifier('un appel sans jeton ne compte pas comme « non chiffré »', r['essai'] and r['essai']['sans_tarif'] == 0, r['essai'])
+        verifier('un modèle sans tarif est compté en jetons, sans coût inventé', r['sans'] and r['sans']['cout'] is None and r['sans']['sans_tarif'] == 1, r['sans'])
+        verifier('totaux par service', r['service'] and r['service']['appels'] == 2, r['service'])
+        verifier('une saisie « 12,5 » se lit 12.5 ; une saisie vide ou fausse vaut 0', phpj("echo json_encode([ia_prix_lire('12,5'), ia_prix_lire(''), ia_prix_lire('abc'), ia_prix_lire('-3')]);") == [12.5, 0, 0, 0])
+        aller(c, 'ia')
+        saine(c, 'consommation de l\'IA')
+        corps = c.js('document.querySelector("main") ? document.querySelector("main").textContent : document.body.textContent') or ''
+        verifier('l\'écran montre les services, les modèles et le coût estimé', 'essai recette lecture' in corps and 'modele-essai' in corps and 'Coût estimé' in corps and '7,02' in corps, corps[:300])
+        verifier('… et la jauge du budget mensuel', 'Budget de' in corps and c.js('document.querySelectorAll(".jauge").length') >= 1)
+        verifier('… et les appels non chiffrés sont dits', 'non chiffré' in corps or 'sans tarif' in corps)
+        verifier('l\'entrée « Consommation de l\'IA » est au menu du pilote', c.js('!!document.querySelector(\'a[href*="page=ia"]\')'))
+        # le formulaire des tarifs enregistre
+        c.js('(function(){ var i = document.querySelector(\'input[name="tarif[modele-essai][entree]"]\'); i.value = "3"; i.form.querySelector(\'button[type="submit"]\').click(); })()')
+        time.sleep(1.2)
+        verifier('le formulaire enregistre un tarif', phpj("echo json_encode(ia_tarifs()['modeles']['modele-essai']['entree'] ?? null);") == 3)
+        saine(c, 'consommation de l\'IA après enregistrement')
+        # l'export CSV
+        csv = c.js('''(function(){ var x = new XMLHttpRequest(); x.open('GET', 'index.php?page=ia&export=csv&mois=' + new Date().toISOString().slice(0, 7), false); x.send(); return x.responseText; })()''') or ''
+        verifier('l\'export CSV du mois : une ligne par appel, sans contenu', 'date;service;modele;jetons_lus' in csv and 'essai recette lecture' in csv, csv[:200])
+        # réservé aux pilotes
+        verifier('la page est réservée au droit « reglages » (pilote seul)', phpj("echo json_encode([role_peut('pilote', 'reglages'), role_peut('editeur', 'reglages'), role_peut('artiste', 'reglages'), str_contains((string) file_get_contents(RACINE . '/index.php'), \"'ia' => ['reglages/ia.php', 'reglages']\")]);") == [True, False, False, True])
+        # le journal ne garde aucune valeur sensible
+        m = phpj("echo json_encode(journal_masquer(['mot_de_passe' => '$2y$10$abcdefghijk', 'jeton' => null, 'nom' => 'Essai', 'secret' => '(ancien)']));")
+        verifier('journal : une empreinte devient « (masqué) », un vide « (vide) », le reste est gardé', m == {'mot_de_passe': '(masqué)', 'jeton': '(vide)', 'nom': 'Essai', 'secret': '(ancien)'}, m)
+        php("journaliser('modification', 'compte', null, 'essai recette masque', ['mot_de_passe' => '$2y$10$abcdefghijk', 'role' => 'editeur'], ['mot_de_passe' => null, 'role' => 'artiste']);")
+        l = phpj("echo json_encode(bd_ligne(\"SELECT avant, apres FROM journal WHERE objet_libelle = 'essai recette masque' ORDER BY id DESC LIMIT 1\"));")
+        verifier('… une ligne écrite au journal ne porte pas l\'empreinte', l and '$2y$' not in (l['avant'] or '') and 'masqu' in (l['avant'] or '') and 'vide' in (l['apres'] or ''), l)
+    finally:
+        php("bd_requete(\"DELETE FROM appels_ia WHERE objet LIKE 'essai recette%%'\"); bd_requete(\"DELETE FROM journal WHERE objet_libelle = 'essai recette masque'\"); reglage_ecrire('ia_tarifs', %s);" % json.dumps(t0 or ''))
+
+
+# ------------------------------------------------------------------ concerts : dupliquer, à venir d'abord
+def partie_concerts(c):
+    print('\n== concerts : dupliquer ; les prochains d\'abord, puis les passés')
+    o = phpj("echo json_encode(bd_ligne(\"SELECT c.id, c.cle, c.titre_en FROM concerts c WHERE c.type <> 'disque' AND (SELECT COUNT(*) FROM representations r WHERE r.concert_id = c.id) > 0 ORDER BY (SELECT COUNT(*) FROM programme p WHERE p.concert_id = c.id) DESC, c.id LIMIT 1\"));")
+    if not o:
+        print('  (aucun concert dans cette base : non essayé)')
+        return
+    compter = "['reps' => (int) bd_valeur('SELECT COUNT(*) FROM representations WHERE concert_id = ?', [%d]), 'prog' => (int) bd_valeur('SELECT COUNT(*) FROM programme WHERE concert_id = ?', [%d]), 'part' => (int) bd_valeur('SELECT COUNT(*) FROM participants WHERE concert_id = ?', [%d]), 'orch' => (int) bd_valeur('SELECT COUNT(*) FROM concerts_orchestres WHERE concert_id = ?', [%d]), 'trad' => (int) bd_valeur(\"SELECT COUNT(*) FROM traductions WHERE objet = 'concerts' AND objet_id = ?\", ['%d']), 'tprog' => (int) bd_valeur(\"SELECT COUNT(*) FROM traductions t JOIN programme p ON t.objet = 'programme' AND t.objet_id = p.id WHERE p.concert_id = ?\", [%d])]"
+    copie = 0
+    try:
+        aller(c, 'concert', id=int(o['id']))
+        saine(c, 'fiche d\'un concert')
+        verifier('la fiche d\'un concert porte le bouton « Dupliquer »', c.js('!!document.querySelector(\'button[name="action"][value="dupliquer"]\')'))
+        avant = phpj("echo json_encode(%s);" % (compter % ((int(o['id']),) * 6)))
+        copie = int(php("echo concert_dupliquer(%d);" % int(o['id'])))
+        apres = phpj("echo json_encode(%s);" % (compter % ((copie,) * 6)))
+        k = phpj("echo json_encode(bd_ligne('SELECT cle, titre_en, publie, temps_fort FROM concerts WHERE id = ?', [%d]));" % copie)
+        verifier('la copie est une autre entrée : même titre, identifiant à elle, dépubliée', copie != int(o['id']) and k['titre_en'] == o['titre_en'] and k['cle'] != o['cle'] and int(k['publie']) == 0 and int(k['temps_fort']) == 0, k)
+        verifier('… avec les mêmes dates, programme, participants, orchestres et traductions', apres == avant, (avant, apres))
+        st = phpj("echo json_encode(bd_lignes('SELECT statut, lien_source, embargo_le, raison FROM representations WHERE concert_id = ?', [%d]));" % copie)
+        verifier('… toutes ses dates redeviennent « connues », sans lien source ni embargo : rien ne sort sur le site', all(x['statut'] == 'connue' and x['lien_source'] == '' and x['embargo_le'] is None and x['raison'] == '' for x in st), st[:2])
+        verifier('… l\'original n\'a pas bougé', phpj("echo json_encode(%s);" % (compter % ((int(o['id']),) * 6))) == avant)
+        aller(c, 'concert', id=copie)
+        saine(c, 'fiche de la copie')
+        # la liste : à venir d'abord, puis les passés des trois derniers mois, puis « Voir tous les concerts »
+        aller(c, 'agenda')
+        saine(c, 'liste des concerts')
+        lire = '''(function(){ var auj = new Date(); var j = auj.getFullYear() + '-' + ('0' + (auj.getMonth() + 1)).slice(-2) + '-' + ('0' + auj.getDate()).slice(-2);
+          var titre = document.getElementById('passes'), lignes = Array.prototype.slice.call(document.querySelectorAll('tr[data-date]'));
+          var avant = [], apres = [];
+          lignes.forEach(function (l) { ((titre && (titre.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING)) ? apres : avant).push(l.getAttribute('data-date')); });
+          return { jour: j, avant: avant, apres: apres, titre: titre ? titre.textContent.replace(/\\s+/g, ' ').trim() : '', tous: !!document.querySelector('a[href*="periode=tout"]') }; })()'''
+        e = c.js(lire)
+        croissant = lambda l: all(l[i] <= l[i + 1] for i in range(len(l) - 1))
+        verifier('à l\'ouverture : les prochains concerts d\'abord, du plus proche au plus lointain', all(d >= e['jour'] for d in e['avant']) and croissant(e['avant']), e['avant'][:6])
+        borne = phpj("echo json_encode(date('Y-m-d', strtotime(aujourdhui() . ' -3 months')));")
+        verifier('… puis « Les concerts passés » des trois derniers mois, du plus récent au plus ancien', all(borne <= d < e['jour'] for d in e['apres']) and croissant(list(reversed(e['apres']))) and (not e['apres'] or 'Les concerts passés' in e['titre']), (e['titre'], e['apres'][:6]))
+        verifier('… et le lien « Voir tous les concerts »', e['tous'])
+        aller(c, 'agenda', periode='tout')
+        saine(c, 'tous les concerts')
+        t = c.js(lire)
+        total = phpj("echo json_encode(count(agenda_representations(['type_sauf' => 'disque'])));")
+        verifier('« Voir tous les concerts » montre tout : à venir, puis tous les passés', len(t['avant']) + len(t['apres']) == total and len(t['apres']) >= len(e['apres']) and all(d >= t['jour'] for d in t['avant']) and all(d < t['jour'] for d in t['apres']), (len(t['avant']), len(t['apres']), total))
+        aller(c, 'agenda', periode='saison')
+        saine(c, 'concerts de la saison')
+    finally:
+        if copie:
+            php("concert_supprimer(%d);" % copie)
+
+
+# ------------------------------------------------------------------ ton d'un article (veille, revue de presse)
+def partie_ton(c):
+    print('\n== ton d\'un article : à la main, par l\'IA, un par un et par sélection')
+    import socket
+    s0 = socket.socket(); s0.bind(('127.0.0.1', 0)); port = s0.getsockname()[1]; s0.close()
+    faux = subprocess.Popen([sys.executable, os.path.join(RACINE, 'pupitre', 'tests', 'faux-services.py'), str(port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(60):
+        try:
+            socket.create_connection(('127.0.0.1', port), timeout=0.5).close(); break
+        except OSError:
+            time.sleep(0.25)
+
+    def php_ia(code):
+        env = {**os.environ, 'ANTHROPIC_API_KEY': 'cle-essai', 'ANTHROPIC_URL': 'http://127.0.0.1:%d/anthropic/v1/messages' % port}
+        r = subprocess.run([PHP, '-d', 'display_errors=stderr', '-r', 'require "%s/pupitre/inclus/amorce.php"; %s' % (RACINE, code)], capture_output=True, text=True, env=env)
+        if r.returncode != 0 or r.stderr.strip():
+            raise RuntimeError('PHP : ' + (r.stderr.strip() or r.stdout.strip())[:800])
+        return json.loads(r.stdout.strip())
+
+    try:
+        verifier('la migration 021 a posé les colonnes du ton', php("echo ton_pret() ? 'oui' : 'non';") == 'oui')
+        php("bd_requete(\"DELETE FROM veille WHERE lien LIKE 'https://essai.pupitre.test/ton-%'\");"
+            "foreach ([['A superb evening in Madrid', 'The orchestra played with rare intensity under his baton, a triumph.'], ['A disappointing Ravel', 'The reading never took off.'], ['Concert announced for March', 'Dates and programme.'], ['Posé à la main', 'x']] as $i => [$t, $x])"
+            " bd_inserer('veille', ['source' => 'manuel', 'nature' => 'presse', 'lien' => 'https://essai.pupitre.test/ton-' . $i, 'titre' => $t, 'extrait' => str_repeat($x . ' ', 30), 'site' => 'Journal essai', 'statut' => 'a_lire', 'mention' => 'cite', 'paru_le' => date('Y-m-d')]);")
+        ids = phpj("echo json_encode(array_map('intval', bd_colonne(\"SELECT id FROM veille WHERE lien LIKE 'https://essai.pupitre.test/ton-%' ORDER BY lien\")));")
+        verifier('poser un ton à la main ; une valeur inconnue est refusée', phpj("echo json_encode([ton_poser('veille', %d, 'positif'), ton_poser('veille', %d, 'positif'), ton_poser('veille', %d, 'enthousiaste')]);" % (ids[3], ids[3], ids[3])) == [True, False, False])
+        verifier('sans IA configurée : la demande le dit, rien n\'est déposé', phpj("echo json_encode(ton_demander('veille', [%d]));" % ids[0])[0] == 'alerte')
+        b = php_ia("echo json_encode(ton_analyser('veille', %s));" % json.dumps(ids))
+        t = {int(x['id']): x for x in phpj("echo json_encode(bd_lignes(\"SELECT id, ton, ton_origine, ton_confiance, ton_raison FROM veille WHERE lien LIKE 'https://essai.pupitre.test/ton-%'\"));")}
+        verifier('l\'IA propose un ton pour chaque signalement demandé, sauf celui posé à la main', b['analyses'] == 3 and b['main'] == 1 and b['erreur'] == '', b)
+        verifier('… positif, négatif, neutre, marqués « ia », avec confiance et raison', [t[ids[0]]['ton'], t[ids[1]]['ton'], t[ids[2]]['ton']] == ['positif', 'negatif', 'neutre'] and all(t[i]['ton_origine'] == 'ia' and t[i]['ton_raison'] for i in ids[:3]) and t[ids[2]]['ton_confiance'] == 'faible', t)
+        verifier('… le ton posé à la main n\'est pas remplacé', t[ids[3]]['ton'] == 'positif' and t[ids[3]]['ton_origine'] == 'main', t[ids[3]])
+        verifier('une clé que Pupitre n\'a pas demandée est ignorée', phpj("echo json_encode((int) bd_valeur('SELECT COUNT(*) FROM veille WHERE id = 99999999'));") == 0)
+        verifier('la puce dit le ton et son origine', phpj("echo json_encode([str_contains(ton_puce(['ton' => 'negatif', 'ton_origine' => 'ia', 'ton_raison' => 'r', 'ton_confiance' => 'haute']), '(IA)'), str_contains(ton_puce(['ton' => 'positif', 'ton_origine' => 'main']), '(IA)'), ton_puce(['ton' => ''])]);") == [True, False, ''])
+        # la veille à l'écran : la puce, la raison, la correction à la main
+        aller(c, 'veille')
+        saine(c, 'veille (ton)')
+        corps = c.js('document.body.textContent') or ''
+        verifier('la veille montre le ton, « (IA) » et la raison', 'ton négatif' in corps and '(IA)' in corps and 'Réponse du faux service' in corps, corps[:200])
+        verifier('la barre d\'actions en masse porte « Analyser le ton (IA) »', c.js('!!document.querySelector(\'#lot-veille button[value="ton"]\')'))
+        c.js('''(function(id){ var a = document.getElementById('v-' + id); a.querySelector('details').open = true; var s = a.querySelector('select[name="ton"]'); s.value = 'neutre'; s.form.querySelector('button[type="submit"]').click(); })(%d)''' % ids[1])
+        time.sleep(1.5)
+        l = phpj("echo json_encode(bd_ligne('SELECT ton, ton_origine, ton_raison FROM veille WHERE id = ?', [%d]));" % ids[1])
+        verifier('corriger le ton à la main : il devient « posé à la main », la raison de l\'IA s\'efface', l == {'ton': 'neutre', 'ton_origine': 'main', 'ton_raison': ''}, l)
+        aller(c, 'veille')
+        c.js('''(function(id){ var a = document.getElementById('v-' + id); a.querySelector('details').open = true; a.querySelector('select[name="ton"]').form.querySelector('button[type="submit"]').click(); })(%d)''' % ids[0])
+        time.sleep(1.5)
+        l = phpj("echo json_encode(bd_ligne('SELECT ton, ton_origine FROM veille WHERE id = ?', [%d]));" % ids[0])
+        verifier('enregistrer sans toucher au ton : il reste « proposé par l\'IA »', l == {'ton': 'positif', 'ton_origine': 'ia'}, l)
+        # la revue de presse : un article, par l'IA puis à la main
+        art = phpj("echo json_encode((int) bd_valeur('SELECT id FROM articles ORDER BY id LIMIT 1'));")
+        a0 = phpj("echo json_encode(bd_ligne('SELECT ton, ton_origine, ton_confiance, ton_raison, ton_le FROM articles WHERE id = ?', [%d]));" % art)
+        try:
+            m = phpj("$m = ton_matiere('articles', %d); echo json_encode([array_keys($m), mb_strlen($m['texte']) <= TON_TEXTE_MAX]);" % art)
+            verifier('la matière d\'un article : titre, média, langue, texte borné', m == [['titre', 'media', 'langue', 'texte'], True], m)
+            b = php_ia("echo json_encode(ton_analyser('articles', [%d]));" % art)
+            verifier('l\'IA propose le ton d\'un article de la revue de presse', b['analyses'] == 1, b)
+            aller(c, 'presse')
+            saine(c, 'revue de presse (ton)')
+            verifier('la collection montre le ton et l\'offre en filtre et en action de masse', 'ton ' in (texte(c, '#a-%d .tableau__etats' % art) or '') and c.js('!!document.querySelector(\'#lot-presse button[value="ton"]\')'), texte(c, '#a-%d .tableau__etats' % art))
+            aller(c, 'article', id=art)
+            saine(c, 'fiche d\'un article (ton)')
+            verifier('la fiche porte le champ « Ton » et dit « Proposé par l\'IA »', c.js('!!document.querySelector(\'select[name="ton"]\')') and 'Proposé par l\'IA' in (c.js('document.body.textContent') or ''))
+        finally:
+            php("bd_modifier('articles', json_decode(base64_decode('%s'), true), ['id' => %d]);" % (b64(a0), art))
+    finally:
+        faux.terminate()
+        php("bd_requete(\"DELETE FROM veille WHERE lien LIKE 'https://essai.pupitre.test/ton-%%'\"); bd_requete(\"DELETE FROM journal WHERE objet_libelle LIKE 'Ton %%'\");")
+
+
+# ------------------------------------------------------------------ point de l'équipe (mail interne programmé)
+def partie_point(c):
+    print('\n== point de l\'équipe : mail interne programmé')
+    r0 = php("echo reglage('point_equipe');")
+    le0 = php("echo reglage('point_equipe_le');")
+    try:
+        a = phpj("echo json_encode(point_adresses_lire(\"Un@Essai.Pupitre.Test, deux@essai.pupitre.test\\npas-une-adresse ; un@essai.pupitre.test\"));")
+        verifier('la liste des destinataires se lit ligne à ligne, sans doublon, les fautes sont nommées', a == [['un@essai.pupitre.test', 'deux@essai.pupitre.test'], ['pas-une-adresse']], a)
+        php("reglage_ecrire('point_equipe', json_encode(['actif' => true, 'jour' => 1, 'heure' => 8, 'mois' => 3, 'destinataires' => ['un@essai.pupitre.test', 'deux@essai.pupitre.test'], 'rubriques' => ['dates', 'publications', 'vigilance']])); reglage_ecrire('point_equipe_le', '');")
+        # lundi 7 décembre 2026 : 7 h trop tôt, 8 h dû ; mardi non ; déjà envoyé ce jour non
+        du = phpj("$l7 = strtotime('2026-12-07 07:30'); $l9 = strtotime('2026-12-07 09:10'); $m = strtotime('2026-12-08 09:10');"
+                  "$r = [point_du(null, $l7), point_du(null, $l9), point_du(null, $m)]; reglage_ecrire('point_equipe_le', '2026-12-07'); $r[] = point_du(null, $l9); reglage_ecrire('point_equipe_le', ''); echo json_encode($r);")
+        verifier('envoi dû le jour dit, à partir de l\'heure dite, une seule fois ce jour-là', du == [False, True, False, False], du)
+        verifier('sans destinataire ou décoché : jamais dû', phpj("echo json_encode([point_du(['actif' => true, 'jour' => 1, 'heure' => 0, 'destinataires' => []], strtotime('2026-12-07 10:00')), point_du(['actif' => false, 'jour' => 1, 'heure' => 0, 'destinataires' => ['un@essai.pupitre.test']], strtotime('2026-12-07 10:00'))]);") == [False, False])
+        d = phpj("$d = point_donnees(); echo json_encode(['du' => $d['du'], 'au' => $d['au'], 'n' => array_sum(array_map('count', $d['dates'])), 'attendu' => count(agenda_representations(['du' => $d['du'], 'au' => $d['au'], 'sauf_annulees' => 1, 'type_sauf' => 'disque'])), 'texte' => point_texte($d), 'html' => point_html($d), 'sujet' => point_sujet($d)]);")
+        verifier('les dates des trois prochains mois : toutes celles de l\'agenda, hors annulées', d['n'] == d['attendu'] and 'LES DATES DES 3 PROCHAINS MOIS' in d['texte'], (d['n'], d['attendu']))
+        verifier('le mail a un objet daté, une version texte et une version HTML par rubriques', d['sujet'].startswith('Point de l') and 'Points de vigilance' in d['html'] and 'PUBLICATIONS ET LETTRES' in d['texte'], d['sujet'])
+        l = phpj("echo json_encode([point_ligne_date(['date' => '2026-12-07', 'heure' => '20:00', 'titre' => 'Essai', 'ensemble' => 'Orchestre', 'salle' => 'Salle', 'ville' => 'Ville', 'pays' => '', 'statut' => 'embargo', 'une' => false, 'depublie' => false]), point_ligne_date(['date' => '2026-12-07', 'heure' => '', 'titre' => 'Essai', 'ensemble' => 'Essai', 'salle' => '', 'ville' => '', 'pays' => '', 'statut' => 'connue', 'une' => true, 'depublie' => false])]);")
+        verifier('une date sous embargo est marquée « ne pas diffuser », une date connue « pas encore annoncée »', l[0][0] == 'lundi 7 décembre, 20 h' and l[0][3] == 'Sous embargo' and 'ne pas diffuser' in l[0][4] and 'pas encore annoncée' in l[1][4] and l[1][1] == 'Essai', l)
+        # l'envoi programmé : les adresses d'essai ne reçoivent rien, l'envoi est noté, il ne repart pas
+        b = phpj("$b = point_envoyer(); echo json_encode($b);")
+        verifier('envoi : un message par destinataire ; une adresse d\'essai n\'en reçoit jamais', b['adresses'] == 2 and b['envoyes'] == 0 and b['echecs'] == 2, b)
+        n = phpj("echo json_encode((int) bd_valeur(\"SELECT COUNT(*) FROM courriers WHERE nature = 'point' AND correspondant_email LIKE '%@essai.pupitre.test'\"));")
+        verifier('… chaque envoi est noté au courrier (nature « point »)', n >= 2, n)
+        aller(c, 'point')
+        saine(c, 'point de l\'équipe')
+        corps = c.js('document.querySelector("main") ? document.querySelector("main").textContent : document.body.textContent') or ''
+        verifier('l\'écran dit « programmé », montre l\'aperçu et les rubriques', 'programmé' in corps and 'Aperçu' in corps and 'Les dates des 3 prochains mois' in corps, corps[:200])
+        verifier('l\'entrée « Point de l\'équipe » est au menu', c.js('!!document.querySelector(\'a[href*="page=point"]\')'))
+        c.js('(function(){ var t = document.querySelector(\'textarea[name="destinataires"]\'); t.value = "trois@essai.pupitre.test\\nquatre@essai.pupitre.test\\ncinq@essai.pupitre.test"; document.querySelector(\'select[name="jour"]\').value = "3"; t.form.querySelector(\'button[type="submit"]\').click(); })()')
+        time.sleep(1.2)
+        r = phpj("echo json_encode(point_reglages());")
+        verifier('le formulaire enregistre le jour et les destinataires', r['jour'] == 3 and r['destinataires'] == ['trois@essai.pupitre.test', 'quatre@essai.pupitre.test', 'cinq@essai.pupitre.test'] and r['actif'] is True, r)
+        c.js('(function(){ var t = document.querySelector(\'textarea[name="destinataires"]\'); t.value = "pas une adresse"; t.form.querySelector(\'button[type="submit"]\').click(); })()')
+        time.sleep(1.2)
+        verifier('une adresse illisible est refusée et nommée, rien n\'est enregistré', 'Adresse illisible' in (c.js('document.body.textContent') or '') and len(phpj("echo json_encode(point_reglages()['destinataires']);")) == 3)
+        saine(c, 'point de l\'équipe après une erreur de saisie')
+    finally:
+        php("reglage_ecrire('point_equipe', %s); reglage_ecrire('point_equipe_le', %s); bd_requete(\"DELETE FROM courriers WHERE nature = 'point' AND correspondant_email LIKE '%%@essai.pupitre.test'\");" % (json.dumps(r0 or ''), json.dumps(le0 or '')))
 
 
 # ------------------------------------------------------------------ lettre : inscription directe
@@ -677,9 +888,9 @@ def partie_versions(c):
     v = c.js('''Array.prototype.map.call(document.querySelectorAll('section.version'), function (s) {
       var t = Array.prototype.map.call(s.querySelectorAll('h3'), function (h) { return h.textContent.replace(/\\s+/g, ' ').trim(); });
       return { numero: s.querySelector('h2').textContent.trim(), service: /version en service/.test(s.textContent), titres: t, lignes: s.querySelectorAll('.version__liste li').length }; })''')
-    verifier('une section par version, la plus récente d\'abord, depuis la première mise en préproduction', [x['numero'] for x in v] == ['Version 1.4', 'Version 1.3', 'Version 1.2', 'Version 1.1', 'Version 1.0'], [x['numero'] for x in v])
+    verifier('une section par version, la plus récente d\'abord, depuis la première mise en préproduction', [x['numero'] for x in v] == ['Version 1.5', 'Version 1.4', 'Version 1.3', 'Version 1.2', 'Version 1.1', 'Version 1.0'], [x['numero'] for x in v])
     verifier('la version en service est signalée', bool(v) and v[0]['service'] and not any(x['service'] for x in v[1:]), v[:1])
-    verifier('chaque version distingue « Évolutions » et « Corrections »', all(any(t.startswith('Évolutions') for t in x['titres']) for x in v) and all(any(t.startswith('Corrections') for t in x['titres']) for x in v[1:4]), [x['titres'] for x in v])
+    verifier('chaque version distingue « Évolutions » et « Corrections »', all(any(t.startswith('Évolutions') for t in x['titres']) for x in v) and all(any(t.startswith('Corrections') for t in x['titres']) for x in v[0:5]), [x['titres'] for x in v])
     verifier('des lignes dans chaque version', all(x['lignes'] >= 5 for x in v), [x['lignes'] for x in v])
     longues = c.js('Array.prototype.filter.call(document.querySelectorAll(".version__liste li"), function (l) { return l.textContent.length > 260; }).length')
     verifier('des formulations courtes : aucune ligne de plus de 260 caractères', longues == 0, longues)
@@ -715,7 +926,7 @@ def nettoyer():
 
 
 PARTIES = {'menu': partie_menu, 'bord': partie_bord, 'notifs': partie_notifs, 'veille': partie_veille, 'presse': partie_presse,
-           'visuels': partie_visuels, 'citations': partie_citations, 'lettre': partie_lettre, 'pages': partie_pages, 'versions': partie_versions}
+           'visuels': partie_visuels, 'citations': partie_citations, 'ia': partie_ia, 'point': partie_point, 'ton': partie_ton, 'concerts': partie_concerts, 'lettre': partie_lettre, 'pages': partie_pages, 'versions': partie_versions}
 
 
 def main():

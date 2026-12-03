@@ -51,10 +51,10 @@ if (est_post() && recu('action') === 'reglages') {
 }
 if (est_post() && recu('action') === 'metricool') {
     // les deux marques (vrais comptes, comptes de test) et le mode actif
-    $avant = ['reelle' => reglage('metricool_marque_reelle'), 'test' => reglage('metricool_marque_test'), 'mode' => metricool_mode()];
+    $avant = ['reelle' => reglage('metricool_marque_reelle'), 'test' => reglage('metricool_marque_test'), 'mode' => metricool_mode(), 'ecriture' => metricool_ecriture()];
     $noms = [];
     foreach (is_array($_POST['noms'] ?? null) ? $_POST['noms'] : [] as $id => $nom) $noms[preg_replace('/\D/', '', (string) $id)] = mb_substr((string) $nom, 0, 120);
-    $apres = ['reelle' => preg_replace('/\D/', '', recu('marque_reelle')), 'test' => preg_replace('/\D/', '', recu('marque_test')), 'mode' => recu('mode') === 'test' ? 'test' : 'reel'];
+    $apres = ['reelle' => preg_replace('/\D/', '', recu('marque_reelle')), 'test' => preg_replace('/\D/', '', recu('marque_test')), 'mode' => recu('mode') === 'test' ? 'test' : 'reel', 'ecriture' => isset(METRICOOL_ECRITURES[recu('ecriture')]) ? recu('ecriture') : ''];
     if ($apres['mode'] === 'test' && $apres['test'] === '') $erreurs[] = 'Pour passer en mode test, choisissez d\'abord la marque des comptes de test.';
     if ($apres['reelle'] !== '' && $apres['reelle'] === $apres['test']) $erreurs[] = 'La marque de test doit être une autre marque que celle des vrais comptes.';
     if (!$erreurs) {
@@ -63,11 +63,29 @@ if (est_post() && recu('action') === 'metricool') {
         reglage_ecrire('metricool_marque_test', $apres['test']);
         reglage_ecrire('metricool_marque_test_nom', $noms[$apres['test']] ?? (recu('marque_test') === $avant['test'] ? reglage('metricool_marque_test_nom') : ''));
         reglage_ecrire('metricool_mode', $apres['mode']);
+        reglage_ecrire('metricool_ecriture', $apres['ecriture']);
         journaliser('modification', 'reglages', null, 'Réglages : Metricool', $avant, $apres);
         message('ok', $apres['mode'] !== $avant['mode']
             ? ($apres['mode'] === 'test' ? 'Mode test : Pupitre lit désormais les comptes de test, pas ceux de l\'artiste.' : 'Retour aux vrais comptes de l\'artiste.')
             : 'Réglages de Metricool enregistrés.');
         rediriger(url('reglages') . '#metricool');
+    }
+}
+if (est_post() && recu('action') === 'mailjet_lettre') {
+    // l'envoi d'une lettre par Mailjet : arrêté, vers la liste de test, ou aussi vers les abonnés ; la liste de test
+    $avant = ['envoi' => mailjet_envoi(), 'liste_test' => reglage('mailjet_liste_test')];
+    $apres = ['envoi' => isset(MAILJET_ENVOIS[recu('mailjet_envoi')]) ? recu('mailjet_envoi') : '', 'liste_test' => preg_replace('/\D/', '', recu('mailjet_liste_test'))];
+    $liste_abonnes = preg_replace('/\D/', '', (string) env('MAILJET_LISTE_ID'));
+    if ($apres['envoi'] !== '' && $apres['liste_test'] === '') $erreurs[] = 'Pour ouvrir l\'envoi, choisissez d\'abord la liste de test.';
+    if ($apres['liste_test'] !== '' && $apres['liste_test'] === $liste_abonnes) $erreurs[] = 'La liste de test doit être une autre liste que celle des abonnés.';
+    if ($apres['envoi'] === 'reel' && $liste_abonnes === '') $erreurs[] = 'La liste des abonnés n\'est pas réglée (MAILJET_LISTE_ID dans pupitre/.env) : l\'envoi aux abonnés ne peut pas être ouvert.';
+    if (!$erreurs) {
+        reglage_ecrire('mailjet_envoi', $apres['envoi']);
+        reglage_ecrire('mailjet_liste_test', $apres['liste_test']);
+        reglage_ecrire('mailjet_liste_test_nom', mb_substr((string) (is_array($_POST['noms_listes'] ?? null) ? ($_POST['noms_listes'][$apres['liste_test']] ?? '') : ''), 0, 120));
+        journaliser('modification', 'reglages', null, 'Réglages : envoi de la lettre par Mailjet', $avant, $apres);
+        message('ok', $apres['envoi'] === '' ? 'Envoi par Mailjet arrêté : la lettre se télécharge, comme avant.' : ($apres['envoi'] === 'test' ? 'Envoi ouvert vers la liste de test seulement.' : 'Envoi ouvert, y compris vers la liste des abonnés.'));
+        rediriger(url('reglages') . '#mailjet-lettre');
     }
 }
 if (est_post() && recu('action') === 'maisons') {
@@ -137,6 +155,33 @@ $analyse = analyse_possible();
       // une marque déjà réglée reste proposée même si la liste n'a pas pu être lue
       foreach (['reelle', 'test'] as $k) { $id = reglage('metricool_marque_' . $k); if ($id !== '' && !isset($mc_choix[$id])) $mc_choix[$id] = (reglage('metricool_marque_' . $k . '_nom') ?: 'Marque') . ' · n° ' . $id; }
     ?>
+    <?php /* la lettre : envoi par Mailjet (inclus/mailjet_campagne.php) */
+      $mj_pret = env('MAILJET_CLE') !== '' && env('MAILJET_SECRET') !== '';
+      [$mj_listes, $mj_erreur] = $mj_pret ? mailjet_listes() : [[], ''];
+      $mj_test = reglage('mailjet_liste_test');
+      $mj_abonnes = preg_replace('/\D/', '', (string) env('MAILJET_LISTE_ID'));
+      $mj_choix = [];
+      foreach ($mj_listes as $x) if ($x['id'] !== $mj_abonnes) $mj_choix[$x['id']] = $x['nom'] . ' · ' . pluriel($x['abonnes'], 'contact', 'contacts');
+      if ($mj_test !== '' && !isset($mj_choix[$mj_test])) $mj_choix[$mj_test] = (reglage('mailjet_liste_test_nom') ?: 'Liste') . ' (n° ' . $mj_test . ')';
+      $mj_nom_abonnes = ''; foreach ($mj_listes as $x) if ($x['id'] === $mj_abonnes) $mj_nom_abonnes = $x['nom'] . ' · ' . pluriel($x['abonnes'], 'contact', 'contacts');
+    ?>
+    <form method="post" class="carte" id="mailjet-lettre">
+      <?= champ_csrf() ?><input type="hidden" name="action" value="mailjet_lettre">
+      <div class="carte__tete"><h2>Lettre : envoi par Mailjet</h2><?= mailjet_envoi() === '' ? '<span class="puce">arrêté</span>' : (mailjet_envoi() === 'test' ? '<span class="puce puce--alerte">liste de test seulement</span>' : '<span class="puce puce--ok">ouvert</span>') ?></div>
+      <?php if (!$mj_pret): ?>
+        <p class="message message--alerte">Mailjet n'est pas relié : renseignez <code>MAILJET_CLE</code>, <code>MAILJET_SECRET</code> et <code>MAIL_EXPEDITEUR</code> dans <code>pupitre/.env</code>.</p>
+      <?php elseif ($mj_erreur !== ''): ?><p class="message message--alerte"><?= e($mj_erreur) ?></p><?php endif; ?>
+      <p class="aide aide--haut">Par défaut, une lettre se compose dans Pupitre, se télécharge et s'envoie depuis Mailjet. Ouvert, l'envoi se fait depuis la fiche de la lettre : un essai, puis la programmation ou l'envoi, toujours sur un bouton, jamais tout seul. Commencez par une liste de test (créez-la dans Mailjet, avec vos propres adresses).</p>
+      <?= champ_choix('mailjet_envoi', 'Envoi depuis Pupitre', MAILJET_ENVOIS, est_post() && recu('action') === 'mailjet_lettre' ? recu('mailjet_envoi') : mailjet_envoi()) ?>
+      <?php if ($mj_choix): ?>
+        <?= champ_choix('mailjet_liste_test', 'Liste de test', $mj_choix, est_post() && recu('action') === 'mailjet_lettre' ? recu('mailjet_liste_test') : $mj_test, ['vide' => '— aucune —', 'aide' => 'Une liste de Mailjet qui ne contient que des adresses de l\'équipe.']) ?>
+        <?php foreach ($mj_listes as $x): ?><input type="hidden" name="noms_listes[<?= e($x['id']) ?>]" value="<?= e($x['nom']) ?>"><?php endforeach; ?>
+      <?php else: ?>
+        <?= champ('mailjet_liste_test', 'Liste de test (son numéro dans Mailjet)', est_post() && recu('action') === 'mailjet_lettre' ? recu('mailjet_liste_test') : $mj_test, ['max' => 12, 'classe' => 'champ--court', 'aide' => 'Mailjet › Contacts › la liste › son identifiant.']) ?>
+      <?php endif; ?>
+      <p class="aide">Liste des abonnés (celle où entrent les inscrits du site, <code>MAILJET_LISTE_ID</code>) : <?= $mj_abonnes === '' ? 'non réglée' : e($mj_nom_abonnes !== '' ? $mj_nom_abonnes : 'n° ' . $mj_abonnes) ?>.</p>
+      <div class="actions"><button type="submit" class="bouton bouton--plein">Enregistrer</button></div>
+    </form>
     <form method="post" class="carte" id="metricool">
       <?= champ_csrf() ?><input type="hidden" name="action" value="metricool">
       <div class="carte__tete"><h2>Réseaux sociaux : Metricool</h2><?= $mc_mode === 'test' ? '<span class="puce puce--alerte">mode test</span>' : '<span class="puce puce--ok">vrais comptes</span>' ?></div>
@@ -156,12 +201,14 @@ $analyse = analyse_possible();
         </div>
       <?php endif; ?>
       <fieldset class="champ"><legend>Mode actif</legend>
-        <div class="champ--case"><input type="radio" id="mc-reel" name="mode" value="reel"<?= $mc_mode === 'reel' ? ' checked' : '' ?>><label for="mc-reel">Vrais comptes : Pupitre lit (et, demain, publie sur) les comptes de l'artiste</label></div>
+        <div class="champ--case"><input type="radio" id="mc-reel" name="mode" value="reel"<?= $mc_mode === 'reel' ? ' checked' : '' ?>><label for="mc-reel">Vrais comptes : Pupitre lit les comptes de l'artiste (et y programme, si l'écriture est ouverte vers eux)</label></div>
         <div class="champ--case"><input type="radio" id="mc-test" name="mode" value="test"<?= $mc_mode === 'test' ? ' checked' : '' ?>><label for="mc-test">Comptes de test : tout passe par la marque de test, le temps d'un essai</label></div>
       </fieldset>
+      <?= champ_choix('ecriture', 'Écriture vers Metricool', METRICOOL_ECRITURES, metricool_ecriture(), ['aide' => 'Arrêtée, Pupitre ne fait que lire. Ouverte, la fiche d\'une action propose « Programmer dans Metricool » et « Envoyer en brouillon » (Instagram, Facebook, LinkedIn) : toujours un bouton, jamais un envoi automatique. Commencez par les comptes de test.']) ?>
       <p class="aide">Basculer ne supprime rien : les publications relevées restent rangées avec leur marque, et l'écran « Résultats des publications » ne montre que celles du mode actif. Un bandeau rappelle le mode test tant qu'il est actif.</p>
       <div class="actions"><button type="submit" class="bouton bouton--plein">Enregistrer</button>
-        <?php if (peut('communication')): ?><a class="bouton" href="<?= e(url('resultats')) ?>"><?= icone('mesures') ?>Résultats des publications</a><?php endif; ?></div>
+        <?php if (peut('communication')): ?><a class="bouton" href="<?= e(url('resultats')) ?>"><?= icone('mesures') ?>Résultats des publications</a>
+          <a class="bouton" href="<?= e(url('comptes_sociaux')) ?>"><?= icone('mesures') ?>Comptes sociaux</a><?php endif; ?></div>
     </form>
     <div class="carte">
       <h2>Ce poste</h2>

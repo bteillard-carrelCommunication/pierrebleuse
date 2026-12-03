@@ -25,6 +25,25 @@ function differences(?array $avant, ?array $apres): array
 }
 
 /**
+ * Champs dont la valeur n'entre jamais au journal (03/12/2026) : une empreinte de mot de passe, un jeton. Le journal est
+ * lu par les pilotes et les éditeurs, et il voyage dans les sauvegardes : on y garde le fait (« le mot de passe a été
+ * retiré »), jamais la valeur. Une valeur déjà écrite entre parenthèses (« (ancien) », « (nouveau) ») est gardée telle quelle.
+ */
+const JOURNAL_MASQUES = ['mot_de_passe', 'jeton', 'jeton_hache', 'cle_api', 'secret'];
+
+function journal_masquer(?array $valeurs): ?array
+{
+    if ($valeurs === null) return null;
+    foreach (JOURNAL_MASQUES as $k) {
+        if (!array_key_exists($k, $valeurs)) continue;
+        $v = $valeurs[$k];
+        if (is_string($v) && preg_match('/^\(.*\)$/su', $v)) continue;
+        $valeurs[$k] = ($v === null || $v === '') ? '(vide)' : '(masqué)';
+    }
+    return $valeurs;
+}
+
+/**
  * Écrit une ligne du journal. $action : creation, modification, suppression, statut, publication,
  * retour, validation, connexion… Une modification sans différence n'est pas journalisée.
  */
@@ -34,6 +53,7 @@ function journaliser(string $action, string $type, ?int $id, string $libelle, ?a
         [$avant, $apres] = differences($avant, $apres);
         if (!$avant && !$apres) return;
     }
+    [$avant, $apres] = [journal_masquer($avant), journal_masquer($apres)];
     $c = en_cli() ? null : compte();
     $json = fn($v) => $v === null ? null : json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     bd_inserer('journal', [

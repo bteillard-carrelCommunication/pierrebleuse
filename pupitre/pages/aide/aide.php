@@ -225,6 +225,8 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <div><dt><?= $ecran('Règles de préparation', 'regles') ?></dt><dd>Ce que Pupitre prépare de lui-même (la lettre du mois, l'annonce de chaque concert) et ses réglages. Voir <a href="#regles">Régler les règles de préparation</a>.</dd></div>
       <div><dt><?= $ecran('Modèles de publication', 'modeles') ?></dt><dd>« Annonce de concert », « Les concerts du mois », « Retour sur un concert » : pour chacun, la consigne donnée à l'IA, un texte-type et l'image de fond du visuel. Voir <a href="#modeles-publication">Les modèles de publication</a>.</dd></div>
       <div><dt><?= $ecran('Modèles de lettre', 'modeles_lettre') ?></dt><dd>Les mises en page HTML des lettres, avec leurs zones actives. Voir <a href="#modeles-lettre">Charger la mise en page d'une lettre</a>.</dd></div>
+      <div><dt><?= $ecran('Comptes sociaux', 'comptes_sociaux') ?></dt><dd>Les abonnés, les impressions, les interactions et les mentions J'aime de chaque compte, sur 30 jours à 12 mois. Les chiffres sont lus dans Metricool, chaque nuit ou à la demande.</dd></div>
+      <div><dt><?= $ecran('Point de l\'équipe', 'point') ?></dt><dd>Le mail interne qui part chaque semaine vers l'équipe : les dates des prochains mois, les publications prévues, les points de vigilance. On y règle le jour, l'heure et les destinataires.</dd></div>
       <div><dt><?= $ecran('Résultats des publications', 'resultats') ?></dt><dd>Ce qui a été publié sur les réseaux, par Pupitre ou autrement, et ce que chaque publication a donné. Les chiffres sont lus dans Metricool.</dd></div>
       <div><dt><?= $ecran('Veille', 'veille') ?></dt><dd>Ce qui se publie sur <?= e($artiste) ?> : chaque signalement se lit, puis se retient, se partage ou s'écarte, un par un ou plusieurs d'un coup (cases à cocher). Les « Sources suivies » : des flux RSS ou Atom, des pages à surveiller, des adresses annoncées, relevés à la fréquence choisie.</dd></div>
       <div><dt><?= $ecran('Courrier', 'courrier') ?></dt><dd>Les mails envoyés par Pupitre, et ce qui en est revenu : réponses, messages d'absence, avis de non-remise.</dd></div>
@@ -308,6 +310,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <div><dt><?= $ecran('Comptes', 'comptes') ?></dt><dd>Créer un compte, changer un rôle, envoyer un lien de connexion, désactiver (pilote).</dd></div>
       <div><dt><?= $ecran('Réglages', 'reglages') ?></dt><dd>L'artiste et son site (dont la durée des citations de l'ouverture), les maisons, Metricool, et l'état des connexions de ce poste (pilote).</dd></div>
       <div><dt><?= $ecran('Base de données', 'base') ?></dt><dd>Les sauvegardes et les mises à niveau de la base (pilote).</dd></div>
+      <div><dt><?= $ecran('Consommation de l\'IA', 'ia') ?></dt><dd>Ce que Pupitre a demandé à l'IA : appels, jetons et recherches par service et par modèle, coût estimé d'après les tarifs saisis, budget du mois (pilote).</dd></div>
       <div><dt><?= $ecran('Journal', 'journal') ?></dt><dd>Tout ce qui a été créé, modifié, supprimé, validé : par qui, quand.</dd></div>
       <div><dt><?= $ecran('Bibliothèque d\'interface', 'interface') ?></dt><dd>La charte de Pupitre sur pièces (pilote) : sans usage au quotidien.</dd></div>
     </dl>
@@ -495,6 +498,80 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <li><strong>À la main.</strong> Le champ « Date de publication » reste modifiable : pour une publication faite hors Metricool, ou YouTube, dont les publications parues ne se lisent pas. Une action passée à « Publiée » à la main n'est plus jamais KO.</li>
     </ul>
     <p class="aide-note">Si une publication est reportée (nouvelle date ou heure prévue), un ancien verdict KO ne compte plus : elle sera contrôlée à sa nouvelle heure.</p>
+  </section>
+
+  <section class="carte aide-carte" id="faire-metricool">
+    <h3>Programmer une publication dans Metricool depuis Pupitre</h3>
+    <p>Par défaut, Pupitre ne fait que <strong>lire</strong> Metricool. Un pilote peut ouvrir l'écriture (<?= $ecran('Réglages', 'reglages') ?>, carte « Metricool », « Écriture vers Metricool ») : d'abord vers les comptes de test seulement, puis, une fois les essais faits, vers les vrais comptes.</p>
+    <ul class="aide-liste">
+      <li><strong>Où.</strong> Sur la fiche d'une action Instagram, Facebook ou LinkedIn, sous la date prévue : « Programmer dans Metricool » ou « Envoyer en brouillon ». YouTube se programme dans Metricool.</li>
+      <li><strong>Ce qui part.</strong> L'action telle qu'elle est <strong>enregistrée</strong> : son texte, sa date et son heure prévues, ses visuels joints. Enregistrez avant d'envoyer.</li>
+      <li><strong>Programmer.</strong> La publication entre au planning de Metricool et paraîtra à l'heure dite. L'action passe à « programmée » ; Pupitre contrôle ensuite la parution, comme pour toute publication programmée.</li>
+      <li><strong>Brouillon.</strong> Elle arrive en brouillon dans Metricool : rien ne paraît sans un geste là-bas. L'action reste « à préparer ».</li>
+      <li><strong>Corriger.</strong> « Retirer de Metricool », modifier l'action, l'enregistrer, la renvoyer. Une action déjà envoyée ne repart pas deux fois.</li>
+      <li><strong>Ce que Pupitre refuse</strong>, en le disant : un texte vide, une date passée, Instagram sans image ni vidéo, un envoi vers les vrais comptes quand l'écriture n'est ouverte que pour les comptes de test.</li>
+      <li><strong>Jamais tout seul.</strong> Aucune règle, aucune tâche de fond n'envoie à Metricool : c'est toujours un bouton, sur une action.</li>
+    </ul>
+    <p class="aide-note">Les visuels sont lus par Metricool à une adresse que Pupitre signe pour sept jours. Il faut donc envoyer depuis le Pupitre en ligne : d'un poste de travail, Metricool ne peut pas les lire, et Pupitre le dit.</p>
+  </section>
+
+  <section class="carte aide-carte" id="faire-regles-lettre">
+    <h3>Écrire les règles de contenu d'une lettre</h3>
+    <p>Une mise en page de lettre est du HTML ordinaire, où des <strong>marques</strong> disent à Pupitre quoi poser, et à quelle condition. Elles s'écrivent dans le fichier de la mise en page (<?= $ecran('Modèles de lettre', 'modeles_lettre') ?>) ; à l'enregistrement, Pupitre liste les zones qu'il a reconnues.</p>
+    <div class="defile"><table class="tableau tableau--serre">
+      <thead><tr><th>Marque</th><th>Ce qu'elle fait</th></tr></thead>
+      <tbody>
+        <tr><td><code>{{objet}}</code> <code>{{mois}}</code> <code>{{annee}}</code> <code>{{artiste}}</code> <code>{{lien_site}}</code> <code>{{date_envoi}}</code></td><td>Une valeur simple, posée telle quelle.</td></tr>
+        <tr><td><code>{{zone:edito}}</code></td><td>Une zone, dans le rendu par défaut de Pupitre.</td></tr>
+        <tr><td><code>&lt;!-- zone:concerts --&gt;</code> … <code>{{item.titre}}</code> … <code>&lt;!-- /zone --&gt;</code></td><td>Une zone dont <strong>vous</strong> écrivez un élément : il est répété pour chaque concert, article ou publication.</td></tr>
+        <tr><td><code>&lt;!-- si:grandes_dates --&gt;</code> … <code>&lt;!-- /si --&gt;</code></td><td><strong>Règle « s'il y en a »</strong> : le passage n'existe que si la zone a du contenu. Sert à ne montrer un titre de rubrique que si la rubrique n'est pas vide.</td></tr>
+        <tr><td><code>&lt;!-- si-vide:concerts --&gt;</code> … <code>&lt;!-- /si-vide --&gt;</code></td><td><strong>Règle « s'il n'y en a pas »</strong> : le passage n'existe que si la zone est vide (« Pas de concert ce mois-ci »).</td></tr>
+        <tr><td><code>&lt;!-- si-item:billetterie --&gt;</code> … <code>&lt;!-- /si-item --&gt;</code></td><td>Dans un élément : le passage n'existe que si ce champ a une valeur (un bouton « Tickets » seulement s'il y a une billetterie).</td></tr>
+      </tbody>
+    </table></div>
+    <ul class="aide-liste">
+      <li><strong>Les zones que Pupitre remplit</strong> : <code>concerts</code> (ceux du mois, cochés sur la lettre), <code>grandes_dates</code> (concerts « à la une » des douze mois), <code>a_venir</code> (après le mois de la lettre), <code>presse</code>, <code>publications</code>, <code>edito</code>.</li>
+      <li><strong>Vos propres zones</strong> : tout autre nom (<code>{{zone:mot_du_chef}}</code>) devient une zone libre, un texte saisi sur la fiche de la lettre. Les règles <code>si:</code> et <code>si-vide:</code> valent aussi pour elle : remplie ou non.</li>
+      <li><strong>Champs d'un concert</strong> : <code>date</code>, <code>date_longue</code>, <code>heure</code>, <code>titre</code>, <code>orchestre</code>, <code>salle</code>, <code>ville</code>, <code>pays</code>, <code>lieu</code>, <code>programme</code>, <code>solistes</code>, <code>lien</code>, <code>billetterie</code>, <code>description</code>. D'un article : <code>media</code>, <code>titre</code>, <code>date</code>, <code>auteur</code>, <code>extrait</code>, <code>lien</code>. D'une publication : <code>reseau</code>, <code>titre</code>, <code>texte</code>, <code>date</code>, <code>lien</code>.</li>
+      <li><strong>Ce que les règles ne savent pas faire</strong> : comparer une valeur (« si la ville est Paris »), s'imbriquer l'une dans l'autre avec la même marque, ni compter. Une règle porte sur une chose : la zone a du contenu, ou ce champ a une valeur.</li>
+      <li><strong>Les marques de Mailjet</strong> (<code>[[UNSUB_LINK_EN]]</code>, <code>{{var:prenom}}</code>) ne sont pas touchées : elles arrivent telles quelles chez Mailjet. Le lien de désinscription est exigé pour un envoi à une liste.</li>
+    </ul>
+  </section>
+
+  <section class="carte aide-carte" id="faire-envoi-lettre">
+    <h3>Envoyer la lettre par Mailjet depuis Pupitre</h3>
+    <p>Par défaut, la lettre se télécharge et s'envoie depuis Mailjet. Un pilote peut ouvrir l'envoi depuis Pupitre (<?= $ecran('Réglages', 'reglages') ?>, carte « Lettre : envoi par Mailjet ») : d'abord vers une <strong>liste de test</strong>, puis vers la liste des abonnés.</p>
+    <ol class="aide-etapes">
+      <li>Composez la lettre, enregistrez-la : ce qui part est ce que montre l'aperçu, avec pour objet l'intitulé de la lettre.</li>
+      <li>Carte « Envoi par Mailjet » : <strong>envoyez un essai</strong> à votre adresse (cinq au plus). L'essai ne va pas à la liste.</li>
+      <li>Choisissez la liste (son nom et son nombre de contacts sont affichés), puis « Programmer l'envoi » (à la date prévue) ou « Envoyer maintenant ».</li>
+      <li>Un envoi programmé s'annule tant qu'il n'est pas parti. Une lettre partie ne repart pas.</li>
+    </ol>
+    <p class="aide-note">Un envoi ne se rattrape pas : Pupitre demande confirmation, et refuse une lettre sans lien de désinscription, sans objet, ou dont des marques ne sont pas remplies. Aucune règle, aucune tâche de fond n'envoie de lettre : c'est toujours un bouton.</p>
+  </section>
+
+  <section class="carte aide-carte" id="faire-ton">
+    <h3>Connaître le ton d'un article</h3>
+    <p>Chaque signalement de la veille et chaque article de la revue de presse peut porter un <strong>ton</strong> : positif, neutre ou négatif <strong>à l'égard de l'artiste</strong>. C'est un classement interne : il ne paraît jamais sur le site.</p>
+    <ul class="aide-liste">
+      <li><strong>À la main.</strong> Dans la veille, « Identifié ou seulement cité ? Le ton ? » ; dans la fiche d'un article, « Ton de l'article ».</li>
+      <li><strong>Par l'IA, un par un.</strong> « Ton (IA) » sur un signalement ; « Demander le ton à l'IA » sur la fiche d'un article.</li>
+      <li><strong>Par l'IA, pour une sélection.</strong> Cochez des signalements ou des articles, puis « Analyser le ton (IA) » dans la barre d'actions. 80 au plus à la fois.</li>
+      <li><strong>Ce que l'IA rend.</strong> L'un des trois tons, sa confiance, et une phrase qui dit sur quoi elle s'appuie. Sans matière (un titre seul), elle rend « neutre », confiance faible.</li>
+      <li><strong>Vous gardez la main.</strong> Le ton de l'IA est marqué « (IA) » ; corrigez-le d'un geste. Un ton posé à la main n'est jamais remplacé par l'IA : remettez-le à « non évalué » pour le redemander.</li>
+      <li><strong>Filtrer.</strong> Dans la collection de la presse, l'entonnoir de la colonne « État » propose les tons.</li>
+    </ul>
+  </section>
+
+  <section class="carte aide-carte" id="faire-point">
+    <h3>Envoyer le point de l'équipe chaque semaine</h3>
+    <ol class="aide-etapes">
+      <li><?= $ecran('Point de l\'équipe', 'point') ?> : donnez les destinataires, une adresse par ligne.</li>
+      <li>Choisissez le jour et l'heure, la période des dates (trois mois par défaut) et les rubriques.</li>
+      <li>Cochez « Envoyer le point chaque semaine », enregistrez. L'aperçu montre ce qui partirait aujourd'hui.</li>
+      <li>« M'envoyer un essai » ne part que vers vous. « Envoyer à toute la liste » part tout de suite, sans changer l'envoi programmé.</li>
+    </ol>
+    <p class="aide-note">C'est un mail interne : il nomme aussi les dates « connues » et « sous embargo », marquées comme telles. L'envoi programmé dépend des tâches de fond ; l'écran prévient si elles ne tournent pas.</p>
   </section>
 
   <section class="carte aide-carte" id="faire-lettre">

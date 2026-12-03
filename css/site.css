@@ -409,8 +409,15 @@ main a.hint[href], main a.hint[href]:hover { text-decoration: none; }
 @media (max-width: 720px) {
   /* téléphone (13/11/2026) : le bloc de l'ouverture (citation, lecteur) n'est pas affiché. Seule la
      barre du haut l'est, entière dès le haut de la page (menu, petit lecteur), comme après le début
-     du défilement sur ordinateur : js/main.js tient --barre à 1 sous 721 px. */
-  .ouverture__texte { display: none; }
+     du défilement sur ordinateur : js/main.js tient --barre à 1 sous 721 px.
+     (03/12/2026) Les citations de l'ouverture (phrase de l'artiste, revue de presse) y sont de nouveau montrées,
+     en bas de l'écran ; seul le lecteur du bloc reste masqué, puisqu'il est dans la barre. */
+  .ouverture__texte { left: var(--marge); right: var(--marge); bottom: 6.4rem; width: auto; min-width: 0; }
+  .ouverture__bloc { opacity: 1; }
+  .js.barre-pleine .ouverture__bloc { visibility: visible; }
+  .ouverture__bloc .lecteur { display: none; }
+  .ouverture__citation { font-size: 1.3rem; }
+  .citation__source { margin-top: .6rem; }
   .hint { bottom: .7rem; gap: .36rem; }
   .hint__rond { width: 2.2rem; height: 2.2rem; }
 }
@@ -751,6 +758,10 @@ main a.concert-fiche__article[href]:hover .concert-fiche__citation, main a.conce
   .parcours .bloc-droite + .bloc-droite { margin-top: 0; }
   .parcours__liste { margin-top: 5vh; }
   .orchestres-zones { grid-template-columns: 1fr; row-gap: 2.4rem; }
+  /* empilées (03/12/2026) : l'Europe d'abord, puis l'Asie, puis les Amériques ; sur ordinateur, l'ordre des colonnes ne change pas */
+  .orchestres-zone--europe-afrique { order: 1; }
+  .orchestres-zone--asie-oceanie { order: 2; }
+  .orchestres-zone--ameriques { order: 3; }
 }
 
 /* ------- presse : une composition éditoriale. Chaque article occupe une, deux ou quatre colonnes de
@@ -1124,18 +1135,35 @@ html.js-timeout .visuel--lumiere:not(.lumiere-prete) img.visuel__media { filter:
    30/11/2026 · invitation à la musique, vidéo de la nuée (mode allégé), lettre d'information,
    tableau de l'accueil déplié, replis pour les navigateurs d'avant 2021
    ========================================================================== */
-/* Invitation à la musique : une ligne discrète au-dessus du bouton Scroll, tant que la lecture
-   automatique attend un geste (js/main.js, data-invite) ; elle s'efface au premier défilement. */
+/* « Click to start » (03/12/2026) : quand le navigateur refuse la lecture automatique, l'invitation tient le
+   milieu de l'écran, dans le dessin du bouton Scroll (un rond fin, un mot en capitales espacées). Un clic
+   n'importe où la fait disparaître et lance la musique (js/main.js, data-invite). */
 .invite {
-  position: fixed; left: 50%; bottom: 5.9rem; z-index: 9;
-  max-width: min(80vw, 30rem); margin: 0; padding: .35rem .9rem; transform: translateX(-50%);
-  font-family: var(--sans); font-size: .58rem; font-weight: 300; letter-spacing: .3em; text-transform: uppercase; line-height: 1.6; text-align: center;
-  color: rgba(241, 236, 228, .82); text-shadow: 0 0 6px rgb(var(--bg-rvb)), 0 1px 10px rgb(var(--bg-rvb) / .9);
-  pointer-events: none; animation: invite-arrive 1.2s ease .8s both;
+  position: fixed; left: 50%; top: 50%; z-index: 9;
+  display: flex; flex-direction: column; align-items: center; gap: .9rem;
+  margin: 0; padding: 1rem 1.4rem; border: 0; background: none; cursor: pointer;
+  transform: translate(-50%, -50%);
+  color: #fff; text-shadow: 0 0 8px rgb(var(--bg-rvb)), 0 1px 14px rgb(var(--bg-rvb) / .9);
+  animation: invite-arrive 1.2s ease .6s both;
 }
-@keyframes invite-arrive { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
-.panneau-ouvert .invite, .barre-visible .invite { display: none; }
+.invite[hidden] { display: none; }
+.invite__rond {
+  display: flex; align-items: center; justify-content: center; width: 4.2rem; height: 4.2rem;
+  border: 1px solid rgba(241, 236, 228, .7); border-radius: 50%;
+  background: rgb(var(--bg-rvb) / .35); transition: border-color .3s, background .3s;
+}
+.invite__rond svg { width: 1.5rem; height: 1.5rem; margin-left: .15rem; }
+.invite__mot {
+  font-family: var(--sans); font-size: .72rem; font-weight: 400; letter-spacing: .34em; text-transform: uppercase; line-height: 1.6;
+  white-space: nowrap; margin-right: -.34em;        /* l'interlettrage ne décentre pas le mot */
+}
+.invite:hover .invite__rond { border-color: #fff; background: rgb(var(--bg-rvb) / .55); }
+.invite:focus-visible { outline: none; }
+.invite:focus-visible .invite__rond { border-color: #fff; background: rgb(var(--bg-rvb) / .55); }
+@keyframes invite-arrive { from { opacity: 0; transform: translate(-50%, calc(-50% + 6px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
+.panneau-ouvert .invite { display: none; }
 .reduit .invite { animation: none; }
+@media (prefers-reduced-motion: reduce) { .invite { animation: none; } }
 
 /* Vidéo de la nuée : à la place de la nuée quand elle manque (html.sans-nuee : WebGL2 absent ou refusé,
    ?nuee=0). La section d'ouverture est déjà « position: relative » (.nuee-premier-plan) ; la vidéo reste

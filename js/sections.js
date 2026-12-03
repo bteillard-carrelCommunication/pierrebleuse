@@ -733,7 +733,7 @@
         return '<li tabindex="0" data-ville="' + o.pointVille + '">' + h(o.nom) +
           (ville ? '<span class="orchestres__ville">' + h(ville) + '</span>' : '') + '</li>';
       }).join('');
-      return '<div class="orchestres-zone">' +
+      return '<div class="orchestres-zone orchestres-zone--' + z + '">' +
         '<h4 class="orchestres-zone__titre">' + h(C.t('parcours.zone.' + z)) + '</h4>' +
         '<ul class="orchestres">' + lignes + '</ul></div>';
     }).join('');
@@ -1013,8 +1013,9 @@
     }
     function tour() {
       window.setTimeout(tour, duree);
-      /* à l'arrêt : pointeur ou focus dessus, animation en pause, page cachée, ou bloc effacé par le défilement */
-      if (retenue || document.hidden || racineDoc.classList.contains('animation-en-pause') || racineDoc.classList.contains('barre-pleine')) return;
+      /* à l'arrêt : pointeur ou focus dessus, animation en pause, page cachée, ou bloc effacé par le défilement (sur
+         ordinateur, la barre du haut le masque ; sur téléphone il reste visible, donc il tourne : 03/12/2026) */
+      if (retenue || document.hidden || racineDoc.classList.contains('animation-en-pause') || window.getComputedStyle(bloc).visibility === 'hidden') return;
       montrer(courant + 1);
     }
     window.setTimeout(tour, duree);

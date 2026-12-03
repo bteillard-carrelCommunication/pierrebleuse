@@ -198,6 +198,53 @@ function concert_cle(string $titre, ?int $sauf = null): string
 }
 
 /**
+ * Duplique un concert (03/12/2026) : une autre entrée avec les mêmes informations, qu'il ne reste qu'à modifier.
+ * Sont copiés : la fiche (titre, ensemble, lieu, textes, liens, contact communication), les dates avec leur heure et leur
+ * lieu, le programme, les participants et leurs fiches, les orchestres associés, et les traductions de tout cela.
+ * Ne sont PAS copiés, parce qu'ils tiennent à l'original : le statut des dates (toutes redeviennent « connues » : rien ne
+ * sort sur le site sans une nouvelle annonce), leur lien source, leur embargo, la marque « à la une », les notes de
+ * l'artiste, la zone de dépôt, les actions de communication, les articles de presse liés.
+ * La copie naît DÉPUBLIÉE, avec un identifiant à elle. Rend l'identifiant du nouveau concert.
+ */
+function concert_dupliquer(int $id): int
+{
+    $c = bd_ligne('SELECT * FROM concerts WHERE id = ?', [$id]);
+    if (!$c) throw new ErreurLisible('Concert introuvable.');
+    $nouveau = bd_transaction(function () use ($c, $id) {
+        // les traductions d'une ligne suivent sa copie (toutes les langues, avec leur statut)
+        $traductions = function (string $table, int $de, int $vers) {
+            bd_requete('INSERT INTO traductions (objet, objet_id, champ, langue, texte, statut, origine, empreinte)
+                SELECT objet, ?, champ, langue, texte, statut, origine, empreinte FROM traductions WHERE objet = ? AND objet_id = ?', [(string) $vers, $table, (string) $de]);
+        };
+        $d = array_diff_key($c, array_flip(['id', 'cree_le', 'modifie_le']));
+        $d['cle'] = concert_cle((string) $c['titre_en']);
+        $d['publie'] = 0;
+        $d['temps_fort'] = 0;
+        $d['notes_internes'] = trim('Copie de « ' . preg_replace('/\*/', '', (string) $c['titre_en']) . ' » (' . $c['cle'] . '), faite le ' . date_fr(aujourdhui()) . ".\n" . (string) $c['notes_internes']);
+        $n = bd_inserer('concerts', $d);
+        $traductions('concerts', $id, $n);
+        foreach (bd_lignes('SELECT * FROM representations WHERE concert_id = ? ORDER BY date, heure, id', [$id]) as $r) {
+            $x = array_diff_key($r, array_flip(['id', 'cree_le', 'modifie_le']));
+            $x = ['concert_id' => $n, 'statut' => 'connue', 'embargo_le' => null, 'lien_source' => '', 'raison' => '', 'origine' => 'main'] + $x;
+            $traductions('representations', (int) $r['id'], bd_inserer('representations', $x));
+        }
+        foreach (bd_lignes('SELECT * FROM programme WHERE concert_id = ? ORDER BY ordre, id', [$id]) as $l) {
+            $traductions('programme', (int) $l['id'], bd_inserer('programme', ['concert_id' => $n] + array_diff_key($l, ['id' => 1])));
+        }
+        foreach (bd_lignes('SELECT * FROM participants WHERE concert_id = ? ORDER BY ordre, id', [$id]) as $l) {
+            $p = bd_inserer('participants', ['concert_id' => $n] + array_diff_key($l, ['id' => 1]));
+            $traductions('participants', (int) $l['id'], $p);
+            bd_requete('INSERT INTO participants_fiches (participant_id, fiche_id) SELECT ?, fiche_id FROM participants_fiches WHERE participant_id = ?', [$p, (int) $l['id']]);
+        }
+        bd_requete('INSERT INTO concerts_orchestres (concert_id, fiche_id, ordre) SELECT ?, fiche_id, ordre FROM concerts_orchestres WHERE concert_id = ?', [$n, $id]);
+        return $n;
+    });
+    $GLOBALS['traductions_perimees'] = true;
+    journaliser('creation', 'concert', (int) $nouveau, preg_replace('/\*/', '', (string) $c['titre_en']) . ' (copie)', null, ['copie_de' => $c['cle']]);
+    return (int) $nouveau;
+}
+
+/**
  * Heure de l'artiste pour une représentation : l'heure de la salle lue dans le fuseau de
  * l'artiste (réglage). Calcul d'affichage seulement ; '' si le fuseau de la salle est inconnu.
  */

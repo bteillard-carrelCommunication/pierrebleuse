@@ -68,6 +68,15 @@ if (est_post()) {
         veille_decider((int) $v['id'], $action);
     } elseif ($v && $action === 'mention' && isset(MENTIONS_VEILLE[recu('mention')])) {
         bd_modifier('veille', ['mention' => recu('mention'), 'note' => mb_substr(recu('note'), 0, 500)], ['id' => $v['id']]);
+        // le ton, posé à la main : seulement s'il change (un ton proposé par l'IA et laissé tel quel reste « proposé par l'IA »)
+        if (ton_pret() && isset($_POST['ton']) && recu('ton') !== (string) ($v['ton'] ?? '')) ton_poser('veille', (int) $v['id'], recu('ton'));
+    } elseif ($v && $action === 'ton_ia') {
+        [$type, $texte] = ton_demander('veille', [(int) $v['id']]);
+        message($type, $texte);
+    } elseif ($action === 'lot' && recu('quoi') === 'ton') {
+        // en masse : le ton des signalements cochés est demandé à l'IA (ceux posés à la main sont laissés)
+        [$type, $texte] = ton_demander('veille', is_array($_POST['sel'] ?? null) ? $_POST['sel'] : []);
+        message($type, $texte);
     } elseif ($action === 'lot' && in_array(recu('quoi'), ['retenue', 'ecartee', 'a_lire'], true)) {
         // en masse : les signalements cochés prennent tous le même état
         $ids = array_slice(array_unique(array_filter(array_map('intval', is_array($_POST['sel'] ?? null) ? $_POST['sel'] : []))), 0, 300);
@@ -135,6 +144,7 @@ $cachees = '<input type="hidden" name="f_statut" value="' . e($filtres['statut']
       <?php if ($filtres['statut'] !== 'retenue'): ?><button type="submit" name="quoi" value="retenue" class="bouton bouton--petit bouton--doux">Retenir</button><?php endif; ?>
       <?php if ($filtres['statut'] !== 'ecartee'): ?><button type="submit" name="quoi" value="ecartee" class="bouton bouton--petit">Écarter</button><?php endif; ?>
       <?php if ($filtres['statut'] !== 'a_lire'): ?><button type="submit" name="quoi" value="a_lire" class="bouton bouton--petit">Remettre à lire</button><?php endif; ?>
+      <?php if (ton_pret()): ?><span class="lot__groupe"><button type="submit" name="quoi" value="ton" class="bouton bouton--petit"<?= ia_configuree() ? '' : ' disabled title="L\'IA n\'est pas configurée"' ?> data-plein>Analyser le ton (IA)</button></span><?php endif; ?>
     </form>
   <?php endif; ?>
   <?php foreach ($signalements as $v): ?>
@@ -144,6 +154,7 @@ $cachees = '<input type="hidden" name="f_statut" value="' . e($filtres['statut']
         <span class="puce <?= STATUTS_VEILLE[$v['statut']][1] ?>"><?= e(mb_strtolower(STATUTS_VEILLE[$v['statut']][0])) ?></span>
         <span class="etiquette etiquette--<?= $v['nature'] === 'presse' ? 'presse' : ($v['nature'] === 'social' ? 'social' : 'web') ?>"><?= e(NATURES_VEILLE[$v['nature']] ?? $v['nature']) ?></span>
         <span class="puce <?= MENTIONS_VEILLE[$v['mention']][1] ?>"><?= e(mb_strtolower(MENTIONS_VEILLE[$v['mention']][0])) ?></span>
+        <?= ton_puce($v) ?>
         <span class="discret"><?= $v['paru_le'] ? e(date_fr($v['paru_le'])) : 'date inconnue' ?> · <?= e(mb_strtolower(SOURCES_VEILLE[$v['source']] ?? $v['source'])) ?><?= $v['langue'] !== '' ? ' · ' . e(strtoupper($v['langue'])) : '' ?></span>
       </p>
       <h2 class="signalement__titre"><a href="<?= e($v['lien']) ?>" target="_blank" rel="noopener noreferrer"><?= e($v['titre']) ?></a></h2>
@@ -156,12 +167,15 @@ $cachees = '<input type="hidden" name="f_statut" value="' . e($filtres['statut']
         <?php if ($v['statut'] !== 'retenue'): ?><button type="submit" name="action" value="retenue" class="bouton bouton--petit">Retenir</button><?php endif; ?>
         <?php if ($v['statut'] !== 'ecartee'): ?><button type="submit" name="action" value="ecartee" class="bouton bouton--petit">Écarter</button>
         <?php else: ?><button type="submit" name="action" value="a_lire" class="bouton bouton--petit">Remettre à lire</button><?php endif; ?>
+        <?php if (ton_pret() && ia_configuree() && !((string) ($v['ton'] ?? '') !== '' && ($v['ton_origine'] ?? '') === 'main')): ?><button type="submit" name="action" value="ton_ia" class="bouton bouton--petit" data-plein title="L'IA propose : positif, neutre ou négatif à l'égard de l'artiste"><?= (string) ($v['ton'] ?? '') === '' ? 'Ton (IA)' : 'Redemander le ton (IA)' ?></button><?php endif; ?>
         <?php if ($v['communication_id']): ?><a class="bouton bouton--petit" href="<?= e(url('communication', ['id' => $v['communication_id']])) ?>">Voir le partage</a><?php endif; ?>
       </form>
-      <details class="repli"><summary>Identifié ou seulement cité ? Une note ?</summary>
+      <?php if ((string) ($v['ton_raison'] ?? '') !== '' && ($v['ton_origine'] ?? '') === 'ia'): ?><p class="discret">Ton, d'après l'IA<?= ($v['ton_confiance'] ?? '') !== '' ? ' (confiance ' . e($v['ton_confiance']) . ')' : '' ?> : <?= e($v['ton_raison']) ?></p><?php endif; ?>
+      <details class="repli"><summary>Identifié ou seulement cité ? Le ton ? Une note ?</summary>
         <form method="post"><?= champ_csrf() ?><input type="hidden" name="action" value="mention"><input type="hidden" name="id" value="<?= (int) $v['id'] ?>"><?= $cachees ?>
           <div class="colonnes">
             <?= champ_choix('mention', 'L\'artiste y est', array_map(fn($m) => $m[0], MENTIONS_VEILLE), $v['mention'], ['aide' => '« Identifié » : la page mène à son site ou à l\'un de ses comptes. « Cité » : elle le nomme seulement.']) ?>
+            <?php if (ton_pret()): ?><?= champ_choix('ton', 'Ton de l\'article', ['' => '— non évalué —'] + array_map(fn($t) => $t[0], TONS), (string) ($v['ton'] ?? ''), ['aide' => 'À l\'égard de l\'artiste. Posé à la main, il n\'est plus remplacé par l\'IA.']) ?><?php endif; ?>
             <?= champ('note', 'Note', $v['note'], ['max' => 500]) ?>
           </div>
           <button type="submit" class="bouton bouton--petit">Enregistrer</button></form></details>

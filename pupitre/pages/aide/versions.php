@@ -13,6 +13,30 @@
 defined('PUPITRE') or exit;
 
 const NOTES_DE_VERSION = [
+    '1.5' => [
+        'date' => '2026-12-03',
+        'titre' => 'Retours de qualification, Metricool, suivi de l\'IA',
+        'evolutions' => [
+            'Site, ouverture : quand le navigateur refuse de lancer la musique seul, « Click to start » tient le milieu de l\'écran. Un clic n\'importe où lance la musique.',
+            'Site : la musique et les vidéos partent à 40 % du volume. Le visiteur garde ses réglettes.',
+            'Site, téléphone : les citations de l\'ouverture (phrase de l\'artiste, revue de presse) sont de nouveau montrées.',
+            'Site, téléphone : sous la carte, les listes s\'empilent dans l\'ordre Europe, Asie, Amériques. Rien ne change sur ordinateur.',
+            'Communication › Point de l\'équipe : un mail interne programmé (chaque lundi, par exemple) avec les dates des trois prochains mois, les publications de la semaine et les points de vigilance.',
+            'Metricool : une action Instagram, Facebook ou LinkedIn peut être programmée ou envoyée en brouillon depuis sa fiche. L\'écriture est arrêtée tant qu\'un pilote ne l\'ouvre pas (Réglages).',
+            'Communication › Comptes sociaux : abonnés, impressions, interactions et mentions J\'aime de chaque compte, sur 30 jours à 12 mois, relevés sur Metricool.',
+            'Fiche d\'une publication : une carte « Résultats » (impressions, portée, J\'aime, commentaires, partages) dès que la publication parue est rapprochée.',
+            'Lettre : elle peut partir de Pupitre par Mailjet (essai, programmation, envoi, annulation), vers une liste de test puis vers les abonnés. L\'envoi est arrêté tant qu\'un pilote ne l\'ouvre pas.',
+            'Modèles de lettre : une règle de plus, <!-- si-vide:zone -->, pour un passage qui ne paraît que si la zone est vide. Le mode d\'emploi liste toutes les règles de contenu.',
+            'Concerts : « Dupliquer » crée un autre concert avec les mêmes informations (dates, programme, participants), dépublié, qu\'il ne reste qu\'à modifier.',
+            'Concerts : la liste montre d\'abord les prochains concerts, puis « Les concerts passés » des trois derniers mois ; « Voir tous les concerts » affiche le reste.',
+            'Veille et Presse : le ton d\'un article (positif, neutre, négatif à l\'égard de l\'artiste), posé à la main ou proposé par l\'IA, un par un ou pour toute une sélection.',
+            'Administration › Consommation de l\'IA (pilotes) : appels, jetons et recherches par service et par modèle, coût estimé d\'après les tarifs saisis, budget mensuel, export.',
+        ],
+        'corrections' => [
+            'Journal : l\'empreinte d\'un mot de passe n\'y entre plus (elle y était écrite quand un compte passait au rôle « artiste »). Les lignes existantes sont nettoyées.',
+            'Export de la base pour un autre poste : le journal et les appels à l\'IA n\'en font plus partie.',
+        ],
+    ],
     '1.4' => [
         'date' => '2026-12-02',
         'titre' => 'Retour de préproduction',

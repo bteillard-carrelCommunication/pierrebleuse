@@ -142,6 +142,9 @@ def partie_musique():
         e = etat(c)
         verifier('musique : lecture automatique refusée → attente d\'un geste', bool(e and e['attenteGeste'] and not e['ecoute']), e and {k: e[k] for k in ('attenteGeste', 'ecoute')})
         verifier('musique : l\'invitation est visible', bool(e and e['invite']), e and e.get('invite'))
+        inv = c.js('''(function(){ var n = document.querySelector('[data-invite]'); if (!n) return null; var r = n.getBoundingClientRect();
+          return { texte: n.textContent.replace(/\\s+/g, ' ').trim(), dx: Math.abs(r.left + r.width / 2 - innerWidth / 2), dy: Math.abs(r.top + r.height / 2 - innerHeight / 2), bouton: n.tagName }; })()''')
+        verifier('musique : l\'invitation dit « Click to start », au milieu de l\'écran, et c\'est un bouton', bool(inv) and inv['texte'] == 'Click to start' and inv['dx'] < 3 and inv['dy'] < 3 and inv['bouton'] == 'BUTTON', inv)
         c.cliquer(180, 420)                     # un clic n'importe où, loin du lecteur
         c.pomper(2.5)
         e = etat(c)
@@ -253,7 +256,7 @@ def partie_videos():
         ok = attendre(c, lambda: (lambda v, e: v and v['actif'] and not v['enPause'] and e['musiqueEnPause'] and v)(*scene(c)), 9)
         v, e = scene(c)
         verifier('vidéos : sur la vidéo, la musique se tait (elle est en pause, pas seulement baissée)', bool(ok) and e['musiqueEnPause'] and not e['audible'], {k: e[k] for k in ('musiqueEnPause', 'audible', 'duck', 'enRelais')})
-        verifier('vidéos : … et la vidéo joue avec son son', bool(v) and not v['enPause'] and not v['muette'] and v['son'] and v['volume'] > 0.9, v)
+        verifier('vidéos : … et la vidéo joue avec son son, à 40 % (niveau de départ)', bool(v) and not v['enPause'] and not v['muette'] and v['son'] and 0.35 < v['volume'] < 0.45, v)
         verifier('vidéos : le lecteur de la barre du haut montre que la musique ne s\'entend pas', c.js("document.querySelector('.mini [data-ecouter]').getAttribute('data-etat')") != 'lecture' and c.js("document.documentElement.classList.contains('musique-couverte')"), c.js("document.querySelector('.mini [data-ecouter]').getAttribute('data-etat')"))
         etats = lambda: c.js("(function () { var s = document.getElementById('visuel-2'); return [s.querySelector('[data-video-lecture]').getAttribute('data-etat'), s.querySelector('[data-video-son]').getAttribute('data-etat')]; })()")
         verifier('vidéos : ses pictogrammes disent « en lecture » et « son »', etats() == ['lecture', 'son'], etats())
@@ -277,9 +280,9 @@ def partie_videos():
         verifier('vidéos : « son » le rend', not v['muette'] and v['son'] and etats() == ['lecture', 'son'], (v, etats()))
         # le lecteur de la barre du haut ne commande que la musique : la demander ici la ramène, et la vidéo se tait
         c.cliquer_sel('.mini [data-ecouter]')
-        ok = attendre(c, lambda: (lambda v, e: e['audible'] and not e['musiqueEnPause'] and e['volumeMusique'] > 0.9 and e)(*scene(c)), 6)   # le temps du fondu
+        ok = attendre(c, lambda: (lambda v, e: e['audible'] and not e['musiqueEnPause'] and e['volumeMusique'] > 0.85 * e['niveauMusique'] and e)(*scene(c)), 6)   # le temps du fondu ; le volume attendu est le niveau du visiteur (40 % au départ)
         v, e = scene(c)
-        verifier('vidéos : le bouton de la barre du haut ramène la musique ; la vidéo continue, muette', bool(ok) and v['muette'] and not v['enPause'] and v['musiqueVoulue'] and e['volumeMusique'] > 0.5, (v, {k: e[k] for k in ('audible', 'musiqueEnPause', 'volumeMusique')}))
+        verifier('vidéos : le bouton de la barre du haut ramène la musique ; la vidéo continue, muette', bool(ok) and v['muette'] and not v['enPause'] and v['musiqueVoulue'] and e['volumeMusique'] > 0.85 * e['niveauMusique'], (v, {k: e[k] for k in ('audible', 'musiqueEnPause', 'volumeMusique')}))
         c.cliquer_sel('.mini [data-ecouter]')
         c.pomper(0.8)
         v, e = scene(c)
@@ -313,7 +316,7 @@ def partie_videos():
         c.defiler(0, attente=0.6)
         ok = attendre(c, lambda: (lambda v, e: e['audible'] and not e['musiqueEnPause'] and v['enPause'] and e)(*scene(c)), 9)
         v, e = scene(c)
-        verifier('vidéos : en quittant la vidéo, elle s\'arrête et la musique reprend', bool(ok) and e['volumeMusique'] > 0.9, (v and v['enPause'], {k: e[k] for k in ('audible', 'musiqueEnPause', 'volumeMusique')}))
+        verifier('vidéos : en quittant la vidéo, elle s\'arrête et la musique reprend, à son niveau', bool(ok) and e['volumeMusique'] > 0.85 * e['niveauMusique'], (v and v['enPause'], {k: e[k] for k in ('audible', 'musiqueEnPause', 'volumeMusique')}))
         verifier('vidéos : aucune erreur de console', not erreurs(c), erreurs(c))
     # musique coupée par le visiteur : la vidéo arrive muette, et son bouton de son la rend sonore
     with Chrome(autoplay=True) as c:
@@ -440,18 +443,18 @@ def partie_volume():
         if not e or e['volumeFixe']:
             verifier('volume : ce navigateur laisse régler le volume', False, e and e['volumeFixe'], informatif=True)
             return
-        verifier('volume : au départ, les deux niveaux sont à 1 et la musique à plein volume', e['niveauMusique'] == 1 and e['niveauVideo'] == 1 and e['volumeMusique'] > 0.9, {k: e[k] for k in ('niveauMusique', 'niveauVideo', 'volumeMusique')})
+        verifier('volume : au départ, les deux niveaux sont à 40 % et la musique à ce volume', e['niveauMusique'] == 0.4 and e['niveauVideo'] == 0.4 and 0.35 < e['volumeMusique'] < 0.45, {k: e[k] for k in ('niveauMusique', 'niveauVideo', 'volumeMusique')})
         c.defiler(500, attente=1.2)                       # la barre du haut porte son lecteur dès qu'on défile
         m = rect(c, '.mini [data-volume-musique]')
         b = rect(c, '.mini [data-playlist]')
-        verifier('volume : une réglette pour la musique dans le lecteur de la barre du haut, à droite de ses boutons', bool(m) and not m['cache'] and m['l'] >= 50 and m['x'] >= b['x'] + b['l'] - 1 and m['libelle'] == 'Music volume' and m['valeur'] == '100', m)
+        verifier('volume : une réglette pour la musique dans le lecteur de la barre du haut, à droite de ses boutons', bool(m) and not m['cache'] and m['l'] >= 50 and m['x'] >= b['x'] + b['l'] - 1 and m['libelle'] == 'Music volume' and m['valeur'] == '40', m)
         verifier('volume : pas de réglette dans le lecteur de l\'ouverture', c.js("document.querySelectorAll('[data-volume-musique]').length") == 1)
         g = c.js("(function () { var l = document.querySelector('.logo').getBoundingClientRect(), d = document.querySelector('.barre__droite').getBoundingClientRect(); return { logo: l.right, droite: d.left, large: document.documentElement.scrollWidth, vw: window.innerWidth }; })()")
         verifier('volume : la barre du haut tient sur sa ligne (1440 px), sans défilement horizontal', g['droite'] > g['logo'] + 8 and g['large'] <= g['vw'] + 1, g)
-        regler(c, '.mini [data-volume-musique]', 0.3)
+        regler(c, '.mini [data-volume-musique]', 0.7)
         e = etat(c)
         n1 = e['niveauMusique']
-        verifier('volume : un clic sur la réglette règle le niveau de la musique', 0.2 <= n1 <= 0.4, n1)
+        verifier('volume : un clic sur la réglette règle le niveau de la musique', 0.6 <= n1 <= 0.8, n1)
         verifier('volume : … le volume réel de la musique le suit aussitôt', abs(e['volumeMusique'] - n1) < 0.03 and not e['musiqueMuette'] and not e['musiqueEnPause'], {k: e[k] for k in ('volumeMusique', 'musiqueMuette', 'musiqueEnPause')})
         verifier('volume : … et il est mémorisé (localStorage)', abs(float(memoire(c, 'pb-volume-musique') or -1) - n1) < 0.011, memoire(c, 'pb-volume-musique'))
         c.js("document.querySelector('.mini [data-volume-musique]').focus()")
@@ -463,19 +466,19 @@ def partie_volume():
         # la vidéo : la musique s'efface, la vidéo se fait entendre à SON niveau
         haut = next(z['haut'] for z in e['sections'] if z['id'] == 'visuel-2')
         c.defiler(haut, attente=0.6)
-        ok = attendre(c, lambda: (lambda v, e: v and v['actif'] and not v['enPause'] and e['musiqueEnPause'] and v['volume'] > 0.9 and v)(*scene(c)), 9)
+        ok = attendre(c, lambda: (lambda v, e: v and v['actif'] and not v['enPause'] and e['musiqueEnPause'] and v['volume'] > 0.35 and v)(*scene(c)), 9)
         v, e = scene(c)
-        verifier('volume : sur la vidéo, le relais se fait comme avant (musique en pause, vidéo à plein volume : niveau vidéo 1)', bool(ok) and not v['muette'] and v['volume'] > 0.9 and e['musiqueEnPause'], (v, e['musiqueEnPause']))
+        verifier('volume : sur la vidéo, le relais se fait comme avant (musique en pause, vidéo à son niveau de départ : 40 %)', bool(ok) and not v['muette'] and 0.35 < v['volume'] < 0.45 and e['musiqueEnPause'], (v, e['musiqueEnPause']))
         r = rect(c, '#visuel-2 [data-video-volume]')
         geo = c.js("""(function () { var s = document.getElementById('visuel-2'), q = function (x) { var n = s.querySelector(x); if (!n || n.hidden) return null; var b = n.getBoundingClientRect(); return b.width && b.height ? { x: b.left, y: b.top, d: b.right, b: b.bottom } : null; };
           var v = q('[data-video-volume]'), autres = ['[data-video-precedente]', '[data-video-suivante]', '.visuel__points', '[data-video-cartel]', '[data-video-lecture]', '[data-video-son]'].map(q).filter(Boolean), sc = q('.visuel__scene');
           return { dans: v && v.x >= sc.x && v.d <= sc.d && v.y >= sc.y && v.b <= sc.b, croise: autres.filter(function (a) { return !(a.x >= v.d || a.d <= v.x || a.y >= v.b || a.b <= v.y); }).length, son: q('[data-video-son]'), v: v }; })()""")
-        verifier('volume : une réglette pour les vidéos dans les commandes du bloc, à droite du bouton de son', bool(r) and not r['cache'] and r['libelle'] == 'Video volume' and r['valeur'] == '100' and geo['v']['x'] >= geo['son']['d'] - 1, (r, geo))
+        verifier('volume : une réglette pour les vidéos dans les commandes du bloc, à droite du bouton de son', bool(r) and not r['cache'] and r['libelle'] == 'Video volume' and r['valeur'] == '40' and geo['v']['x'] >= geo['son']['d'] - 1, (r, geo))
         verifier('volume : elle tient dans la vidéo et ne recouvre ni flèches, ni points, ni cartel, ni boutons', bool(geo['dans']) and geo['croise'] == 0, geo)
-        regler(c, '#visuel-2 [data-video-volume]', 0.5)
+        regler(c, '#visuel-2 [data-video-volume]', 0.65)
         v, e = scene(c)
         n2 = e['niveauVideo']
-        verifier('volume : un clic règle le niveau des vidéos ; le volume réel de la vidéo le suit', 0.4 <= n2 <= 0.6 and abs(v['volume'] - n2) < 0.03 and not v['muette'] and v['son'], (n2, v))
+        verifier('volume : un clic règle le niveau des vidéos ; le volume réel de la vidéo le suit', 0.5 <= n2 <= 0.9 and abs(v['volume'] - n2) < 0.03 and not v['muette'] and v['son'], (n2, v))
         verifier('volume : … sans toucher au niveau de la musique, et il est mémorisé', abs(e['niveauMusique'] - n1) < 0.001 and abs(float(memoire(c, 'pb-volume-video') or -1) - n2) < 0.011, (e['niveauMusique'], memoire(c, 'pb-volume-video')))
         c.js("document.querySelector('#visuel-2 [data-video-volume]').focus()")
         c.touche('Home')

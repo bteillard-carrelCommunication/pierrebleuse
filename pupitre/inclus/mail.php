@@ -37,7 +37,8 @@ function mail_adresse_essai(string $adresse): bool
  *   repondre_a  l'adresse qui recevra la réponse (par défaut : l'expéditeur, dont Pupitre peut lire la boîte) ;
  *   nature      ce qu'est ce message (connexion, apercu, depot…), pour le courrier ;
  *   objet       [table, id] : ce à quoi il se rapporte, pour le courrier ;
- *   secret      vrai : le texte porte un lien personnel, il n'est pas conservé dans le courrier.
+ *   secret      vrai : le texte porte un lien personnel, il n'est pas conservé dans le courrier ;
+ *   html        un message HTML déjà composé (sinon le gabarit, d'après le texte) ; corps_html : du HTML ajouté au gabarit, après le texte.
  * Renvoie vrai si Mailjet a accepté le message.
  */
 function envoyer_mail(string $a, string $nom, string $sujet, string $texte, array $o = []): bool
@@ -135,7 +136,7 @@ function mail_gabarit(string $titre, string $texte, array $o = []): string
         . '<tr><td bgcolor="#12263F" style="background:#12263F;padding:28px 36px"><img src="' . e($base) . '/ressources/marque/mailing/logo-email-inverse.png" width="140" alt="Pupitre" style="display:block;border:0;width:140px;height:auto"></td></tr>'
         . '<tr><td style="padding:36px 36px 28px">'
         . '<h1 style="margin:0 0 16px;font-family:Outfit,Arial,Helvetica,sans-serif;font-size:28px;line-height:1.15;font-weight:bold;color:#12263F">' . e($titre) . '</h1>'
-        . $paragraphes . $action
+        . $paragraphes . ($o['corps_html'] ?? '') . $action      // corps_html : un contenu déjà composé (tableaux du point de l'équipe), après les paragraphes
         . '</td></tr>'
         . '<tr><td style="padding:18px 36px 22px;border-top:1px solid #EAE3D9;' . $police . ';font-size:13px;line-height:1.5;color:#586273">' . e($pied) . '</td></tr>'
         . '</table></td></tr></table></body></html>';
