@@ -17,6 +17,8 @@ Parties (toutes par défaut) :
              actions en masse (03/12) : cases, publier / dépublier / à la une / accueil, un filtre décoche les lignes masquées
   visuels    éléments d'un bloc : ordre par la liste (flèches, enregistré aussitôt), lien d'une vidéo, cadrage sur un seul axe
   concerts   dupliquer un concert ; liste : les prochains d'abord, puis les passés des trois derniers mois, « Voir tous les concerts » (03/12)
+  concerts_masse  enrichir les fiches de concert avec l'IA par cases à cocher : ce qui part, ce qui est laissé de côté, le plafond (05/12)
+  statuts    mode d'emploi : le chapitre des statuts, un tableau par objet, libellés du code (05/12)
   ton        ton d'un article (veille, presse) : à la main, par l'IA (fausse API), en masse ; le ton posé à la main n'est pas remplacé (03/12)
   point      point de l'équipe : mail interne programmé (dates des prochains mois), réglage, envoi dû, aperçu (03/12)
   ia         consommation de l'IA (pilote) : totaux, coût estimé, tarifs, export ; journal sans valeur sensible (03/12)
@@ -657,6 +659,179 @@ def partie_concerts(c):
 
 
 # ------------------------------------------------------------------ ton d'un article (veille, revue de presse)
+def partie_concerts_masse(c):
+    print('\n== concerts : enrichir les fiches avec l\'IA, en masse')
+    import socket
+    o = phpj("echo json_encode(bd_ligne(\"SELECT c.id FROM concerts c WHERE c.type = 'concert' AND (SELECT COUNT(*) FROM representations r WHERE r.concert_id = c.id) = 1 ORDER BY c.id LIMIT 1\") ?: bd_ligne(\"SELECT c.id FROM concerts c WHERE c.type <> 'disque' AND (SELECT COUNT(*) FROM representations r WHERE r.concert_id = c.id) > 0 ORDER BY c.id LIMIT 1\"));")
+    if not o:
+        print('  (aucun concert dans cette base : non essayé)')
+        return
+    source = int(o['id'])
+    VIDES = "['ensemble_en' => '', 'salle_en' => '', 'ville_en' => '', 'pays_en' => '', 'lien_billetterie' => '', 'page_organisateur' => '', 'description_en' => '', 'mentions_en' => '']"
+    PLEINS = "['ensemble_en' => 'Orchestre essai', 'salle_en' => 'Salle', 'ville_en' => 'Ville', 'pays_en' => 'France', 'lien_billetterie' => 'https://essai.pupitre.test/b', 'page_organisateur' => 'https://essai.pupitre.test/o', 'description_en' => 'Texte.', 'mentions_en' => 'Mention.']"
+
+    def copie(nom, complet=False):
+        """Une copie du concert, nommée, incomplète (tout ce que l'IA peut chercher est vide) ou complète."""
+        return int(php("$id = concert_dupliquer(%d); bd_modifier('concerts', ['titre_en' => 'Essai masse %s', 'type' => 'concert'] + %s, ['id' => $id]);"
+                       "bd_requete('DELETE FROM programme WHERE concert_id = ?', [$id]); bd_requete('DELETE FROM participants WHERE concert_id = ?', [$id]);"
+                       "bd_requete('UPDATE representations SET heure = ? WHERE concert_id = ?', [%s, $id]);"
+                       "%s echo $id;" % (source, nom, PLEINS if complet else VIDES, "'20:00'" if complet else 'null',
+                                        "bd_inserer('programme', ['concert_id' => $id, 'ordre' => 0, 'compositeur_en' => 'Ravel', 'oeuvre_en' => 'La Valse']); bd_inserer('participants', ['concert_id' => $id, 'ordre' => 0, 'nom' => 'Soliste', 'role_en' => 'piano']);" if complet else '')))
+
+    taches = lambda: phpj("echo json_encode(array_map(fn($t) => ['id' => (int) (json_decode($t['charge'], true)['id'] ?? 0), 'statut' => $t['statut']], bd_lignes(\"SELECT charge, statut FROM taches WHERE type = 'objet_infos' AND id > %d ORDER BY id\")));" % tache0)
+    props = lambda ids: {int(k): int(v) for k, v in phpj("$l = []; foreach (bd_lignes(\"SELECT objet_id, COUNT(*) n FROM propositions_ia WHERE objet = 'concert' AND etat = 'propose' AND objet_id IN (%s) GROUP BY objet_id\") as $x) $l[$x['objet_id']] = $x['n']; echo json_encode((object) $l);" % ','.join(str(i) for i in ids)).items()}
+    cocher = lambda ids: c.js("""(function(ids){ Array.prototype.forEach.call(document.querySelectorAll('input[form="lot-concerts"]'), function (x) {
+        x.checked = ids.indexOf(Number(x.value)) >= 0; x.dispatchEvent(new Event('change', {bubbles: true})); }); })(%s)""" % json.dumps(ids))
+    messages = lambda: c.js('Array.prototype.map.call(document.querySelectorAll(".message"), function (m) { return m.textContent.replace(/\\s+/g, " ").trim(); }).join(" | ")') or ''
+
+    def envoyer():
+        c.js('window.confirm = function () { return true; }')
+        c.js('document.querySelector(\'#lot-concerts button[value="infos"]\').click()')
+        attendre_page(c, 1.5)
+
+    def finir(env, delai=90):
+        """Attend la fin des recherches ; si le poste ne lance rien en fond, les fait tourner ici."""
+        fin = time.time() + delai
+        relance = False
+        while time.time() < fin:
+            t = taches()
+            if t and all(x['statut'] in ('terminee', 'echec') for x in t):
+                return t
+            if not relance and time.time() > fin - delai + 12 and all(x['statut'] == 'en_attente' for x in t):
+                relance = True
+                subprocess.run([PHP, os.path.join(RACINE, 'pupitre', 'cron', 'taches.php')], capture_output=True, text=True, env=env)
+            time.sleep(1)
+        return taches()
+
+    # le ménage se fait par le titre : une copie restée d'un essai interrompu part aussi
+    menage = lambda: php("foreach (bd_colonne(\"SELECT id FROM concerts WHERE titre_en LIKE 'Essai masse %'\") as $i) { bd_requete(\"DELETE FROM propositions_ia WHERE objet = 'concert' AND objet_id = ?\", [$i]); concert_supprimer((int) $i); }")
+    crees, faux, serveur = [], None, None
+    menage()
+    tache0 = tache_debut = int(php("echo (int) bd_valeur('SELECT COALESCE(MAX(id), 0) FROM taches');"))
+    journal0 = int(php("echo (int) bd_valeur('SELECT COALESCE(MAX(id), 0) FROM journal');"))
+    try:
+        a, b, plein, relire = copie('A'), copie('B'), copie('C', True), copie('D')
+        crees += [a, b, plein, relire]
+        php("bd_inserer('propositions_ia', ['objet' => 'concert', 'objet_id' => %d, 'champ' => 'salle', 'cle' => '', 'valeur' => 'Salle déjà proposée', 'source' => 'https://essai.pupitre.test/s', 'confiance' => 'haute']);" % relire)
+        m = phpj("echo json_encode([infos_a_chercher(infos_manques('concert', infos_fiche('concert', %d))), infos_a_chercher(infos_manques('concert', infos_fiche('concert', %d)))]);" % (a, plein))
+        verifier('une fiche vidée a de quoi chercher, une fiche remplie n\'a plus rien', m == [True, False], m)
+
+        # --- l'écran, sans IA configurée
+        aller(c, 'agenda', periode='tout', q='Essai masse')
+        saine(c, 'liste des concerts (cases)')
+        n_lignes = c.js('document.querySelectorAll("tr[data-date]").length')
+        verifier('chaque date a sa case, reliée à la barre « lot-concerts »', n_lignes >= 4 and c.js('document.querySelectorAll(\'tr[data-date] input[form="lot-concerts"][name="sel[]"]\').length') == n_lignes, n_lignes)
+        verifier('la barre porte « Tout cocher », le compte et « Enrichir avec l\'IA »', 'Enrichir avec l\'IA' in (texte(c, '#lot-concerts') or '') and c.js('!!document.querySelector("#lot-concerts [data-cocher]") && !!document.querySelector("#lot-concerts [data-lot-compte]")'), texte(c, '#lot-concerts'))
+        verifier('rien de coché : le geste attend une sélection', c.js('document.querySelector(\'#lot-concerts button[value="infos"]\').disabled') is True)
+        verifier('la fiche qui a déjà des infos à relire le dit, avec un lien vers sa carte', c.js('(function(){ var l = document.querySelector(\'a.puce[href*="id=%d"][href$="#infos-ia"]\'); return !!l && /infos de l.IA à relire/.test(l.textContent); })()' % relire))
+        c.js('document.querySelector("#lot-concerts [data-cocher]").click()')
+        verifier('« Tout cocher » coche toutes les dates affichées', c.js('document.querySelectorAll(\'input[form="lot-concerts"]:checked\').length') == n_lignes and ('%d cochés' % n_lignes) in (texte(c, '#lot-concerts [data-lot-compte]') or ''), texte(c, '#lot-concerts [data-lot-compte]'))
+        cocher([a])
+        envoyer()
+        verifier('sans IA configurée : l\'écran le dit, aucune recherche n\'est déposée', 'IA n\'est pas configurée' in messages() and taches() == [], (messages()[:200], taches()))
+
+        # --- avec l'IA (fausse) : un second serveur de la même copie, qui porte la clé d'essai
+        def port_libre():
+            s0 = socket.socket(); s0.bind(('127.0.0.1', 0)); p0 = s0.getsockname()[1]; s0.close(); return p0
+        port_ia, port_web = port_libre(), port_libre()
+        faux = subprocess.Popen([sys.executable, os.path.join(RACINE, 'pupitre', 'tests', 'faux-services.py'), str(port_ia)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        env = {**os.environ, 'ANTHROPIC_API_KEY': 'cle-essai', 'ANTHROPIC_URL': 'http://127.0.0.1:%d/anthropic/v1/messages' % port_ia}
+        serveur = subprocess.Popen([PHP, '-S', '127.0.0.1:%d' % port_web, '-t', RACINE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+        for p0 in (port_ia, port_web):
+            for _ in range(60):
+                try:
+                    socket.create_connection(('127.0.0.1', p0), timeout=0.5).close(); break
+                except OSError:
+                    time.sleep(0.25)
+        liste = 'http://127.0.0.1:%d/pupitre/index.php?%s' % (port_web, urllib.parse.urlencode({'page': 'agenda', 'periode': 'tout', 'q': 'Essai masse'}))
+        avant = phpj("echo json_encode(bd_lignes('SELECT id, salle_en, ville_en, description_en FROM concerts WHERE id IN (%d, %d) ORDER BY id'));" % (a, b))
+        c.ouvrir(liste, 0.8)
+        cocher([a, b, plein, relire])
+        envoyer()
+        dit = messages()
+        t = taches()
+        verifier('quatre concerts cochés : une recherche déposée pour chacune des deux fiches incomplètes, pas plus', sorted(x['id'] for x in t) == sorted([a, b]), t)
+        verifier('… l\'écran dit combien partent, et que rien n\'entre dans une fiche', 'pour 2 concerts' in dit and 'Rien n\'entre dans une fiche' in dit, dit[:300])
+        verifier('… et ce qui est laissé de côté : la fiche complète, celle dont des infos attendent', '1 fiche déjà complète' in dit and '1 fiche dont des infos attendent déjà' in dit, dit[:400])
+        t = finir(env)
+        verifier('les recherches aboutissent', len(t) == 2 and all(x['statut'] == 'terminee' for x in t), t)
+        pr = props([a, b, plein, relire])
+        verifier('l\'IA a déposé des propositions sur les deux fiches cherchées, aucune sur la fiche complète', pr.get(a, 0) >= 3 and pr.get(b, 0) >= 3 and plein not in pr, pr)
+        verifier('… les infos qui attendaient déjà d\'être relues n\'ont pas été remplacées', pr.get(relire) == 1 and php("echo bd_valeur(\"SELECT valeur FROM propositions_ia WHERE objet = 'concert' AND objet_id = %d\");" % relire) == 'Salle déjà proposée', pr)
+        apres = phpj("echo json_encode(bd_lignes('SELECT id, salle_en, ville_en, description_en FROM concerts WHERE id IN (%d, %d) ORDER BY id'));" % (a, b))
+        verifier('… aucune fiche n\'a été modifiée : tout attend d\'être repris', apres == avant, apres)
+        aller(c, 'agenda', periode='tout', q='Essai masse')
+        saine(c, 'liste des concerts (après la recherche)')
+        verifier('la liste signale les fiches à relire, avec un lien vers la carte de chaque fiche', c.js('[%d, %d].every(function (id) { return !!document.querySelector(\'a.puce[href*="id=\' + id + \'"][href$="#infos-ia"]\'); })' % (a, b)))
+        aller(c, 'concert', '#infos-ia', id=a)
+        saine(c, 'fiche d\'un concert enrichi')
+        verifier('la fiche montre les infos trouvées, à cocher, avec « Reprendre ce qui est coché »', c.js('document.querySelectorAll(\'#infos-ia input[name="prop[]"]\').length') == pr.get(a) and 'Reprendre ce qui est coché' in (texte(c, '#infos-ia') or ''), texte(c, '#infos-ia'))
+        # redemander : rien ne repart tant que les infos attendent
+        c.ouvrir(liste, 0.8)
+        cocher([a, b])
+        envoyer()
+        verifier('redemander les mêmes : rien ne repart, l\'écran dit pourquoi', len(taches()) == 2 and '2 fiches dont des infos attendent déjà' in messages(), messages()[:300])
+
+        # --- le plafond par envoi, et un concert à deux dates
+        plafond = 8      # CONCERTS_INFOS_LOT (pages/agenda/liste.php)
+        lot = [copie('E%02d' % i) for i in range(plafond + 1)]
+        crees += lot
+        php("$r = bd_ligne('SELECT * FROM representations WHERE concert_id = ? LIMIT 1', [%d]); unset($r['id']); $r['date'] = date('Y-m-d', strtotime($r['date'] . ' +1 day')); bd_inserer('representations', $r);" % lot[0])
+        tache0 = int(php("echo (int) bd_valeur('SELECT COALESCE(MAX(id), 0) FROM taches');"))
+        c.ouvrir(liste, 0.8)
+        verifier('un concert à deux dates a une case par date', c.js('document.querySelectorAll(\'input[form="lot-concerts"][value="%d"]\').length' % lot[0]) == 2)
+        cocher(lot)
+        envoyer()
+        dit = messages()
+        t = taches()
+        verifier('neuf concerts cochés : huit recherches au plus par envoi, une seule pour le concert à deux dates', len(t) == plafond and len(set(x['id'] for x in t)) == plafond and lot[0] in [x['id'] for x in t], (len(t), dit[:200]))
+        verifier('… l\'écran dit qu\'un concert n\'a pas été pris', '1 concert n\'a pas été pris' in dit and 'au plus %d par envoi' % plafond in dit, dit[:400])
+        t = finir(env, 180)
+        verifier('… les huit recherches aboutissent', len(t) == plafond and all(x['statut'] == 'terminee' for x in t), [x['statut'] for x in t])
+        # une recherche restée en attente sans que rien ne tourne : ouvrir la liste la fait repartir
+        reste = [i for i in lot if i not in [x['id'] for x in t]][0]
+        tache0 = int(php("echo (int) bd_valeur('SELECT COALESCE(MAX(id), 0) FROM taches');"))
+        php("$t = tache_creer('objet_infos', ['objet' => 'concert', 'id' => %d]); bd_requete('UPDATE taches SET cree_le = ? WHERE id = ?', [date('Y-m-d H:i:s', time() - 120), $t]);" % reste)
+        c.ouvrir(liste, 0.8)
+        verifier('une recherche en attente se lit sur la liste : « recherche de l\'IA en cours »', 'recherche de l\'IA en cours' in (c.js('document.body.textContent') or ''))
+        t = finir(env, 60)
+        verifier('… et l\'ouverture de la liste relance les tâches de fond : elle aboutit', len(t) == 1 and t[0]['statut'] == 'terminee', t)
+        verifier('le journal garde la demande en masse', int(php("echo (int) bd_valeur(\"SELECT COUNT(*) FROM journal WHERE objet_type = 'concert' AND objet_libelle LIKE 'Recherche d\\\\'infos par l\\\\'IA demandée en masse%'\");")) >= 2)
+    finally:
+        for p0 in (serveur, faux):
+            if p0:
+                p0.terminate()
+        menage()
+        php("bd_requete(\"DELETE FROM taches WHERE type = 'objet_infos' AND id > ?\", [%d]); bd_requete('DELETE FROM journal WHERE id > ?', [%d]);" % (tache_debut, journal0))
+
+
+def partie_statuts(c):
+    print('\n== mode d\'emploi : les statuts et ce qu\'ils veulent dire')
+    aller(c, 'aide', '#statuts')
+    saine(c, 'mode d\'emploi (statuts)')
+    e = c.js("""(function(){ var s = document.getElementById('statuts'); if (!s) return null;
+      var cartes = Array.prototype.map.call(s.querySelectorAll('.aide-carte'), function (k) {
+        return { titre: k.querySelector('h3').textContent.trim(), lignes: k.querySelectorAll('tbody tr').length, entetes: k.querySelectorAll('thead th').length,
+                 vides: Array.prototype.filter.call(k.querySelectorAll('tbody tr > *'), function (x) { return x.textContent.trim() === ''; }).length }; });
+      return { titre: s.querySelector('h2').textContent.replace(/\\s+/g, ' ').trim(), cartes: cartes, texte: s.textContent.replace(/\\s+/g, ' '),
+               sommaire: !!document.querySelector('a[href="#statuts"]') }; })()""")
+    verifier('le mode d\'emploi a un chapitre « Les statuts et ce qu\'ils veulent dire », au sommaire', bool(e) and 'Les statuts et ce qu\'ils veulent dire' in e['titre'] and e['sommaire'], e and e['titre'])
+    if not e:
+        return
+    titres = [k['titre'] for k in e['cartes']]
+    attendus = ['Une date de concert', 'Un concert', 'Un article de presse', 'Une action de communication', 'Une traduction', 'Un extrait de l\'agence', 'Un signalement de la veille',
+                'Un compte de réseau social', 'Une information trouvée par l\'IA', 'Une alerte', 'Un aperçu du site', 'Une zone de dépôt', 'Un inscrit à la lettre', 'Un mail envoyé par Pupitre']
+    verifier('un tableau par objet : concert, article, action, traduction, extrait, veille, compte, alerte, aperçu, dépôt, inscrit, mail…', all(any(t.startswith(a) for t in titres) for a in attendus), titres)
+    verifier('chaque tableau a trois colonnes (statut, sens, ce qui le fait changer) et aucune case vide', all(k['entetes'] == 3 and k['lignes'] >= 3 and k['vides'] == 0 for k in e['cartes']), [k for k in e['cartes'] if k['vides'] or k['entetes'] != 3 or k['lignes'] < 3])
+    libelles = phpj("echo json_encode(array_merge(array_values(STATUTS), array_values(STATUTS_SENS), array_map(fn($x) => $x[0], array_values(STATUTS_COMMUNICATION)), array_values(ETATS_TRADUCTION), array_values(NATURES_IMPORT),"
+                    " array_map(fn($x) => $x[0], array_values(STATUTS_VEILLE)), array_values(ETATS_COMPTE), array_map(fn($x) => $x[0], array_values(DECISIONS_APERCU)), array_map(fn($x) => $x[0], array_values(STATUTS_DEPOT)), array_map(fn($x) => $x[0], array_values(STATUTS_ENVOI))));")
+    propre = lambda x: ' '.join(x.split())
+    manquants = [l for l in libelles if propre(l) not in e['texte'] and propre(l).lower() not in e['texte']]
+    verifier('les libellés sont ceux du code : chaque statut d\'une date, d\'une action, d\'une traduction, d\'un import… y figure', not manquants, manquants[:6])
+    verifier('l\'exemple demandé y est : une date « Connue », « Publiée », avec son sens', 'Connue' in e['texte'] and 'Publiée' in e['texte'] and 'Présente dans la dernière publication du site' in e['texte'])
+    verifier('le tableau « Comment faire » y renvoie, et cite l\'enrichissement en masse', c.js('!!document.querySelector(\'.aide-corps td a[href="#statuts"]\')') and 'Enrichir plusieurs concerts' in (c.js('document.body.textContent') or ''))
+
+
 def partie_ton(c):
     print('\n== ton d\'un article : à la main, par l\'IA, un par un et par sélection')
     import socket
@@ -888,9 +1063,9 @@ def partie_versions(c):
     v = c.js('''Array.prototype.map.call(document.querySelectorAll('section.version'), function (s) {
       var t = Array.prototype.map.call(s.querySelectorAll('h3'), function (h) { return h.textContent.replace(/\\s+/g, ' ').trim(); });
       return { numero: s.querySelector('h2').textContent.trim(), service: /version en service/.test(s.textContent), titres: t, lignes: s.querySelectorAll('.version__liste li').length }; })''')
-    verifier('une section par version, la plus récente d\'abord, depuis la première mise en préproduction', [x['numero'] for x in v] == ['Version 1.5', 'Version 1.4', 'Version 1.3', 'Version 1.2', 'Version 1.1', 'Version 1.0'], [x['numero'] for x in v])
+    verifier('une section par version, la plus récente d\'abord, depuis la première mise en préproduction', [x['numero'] for x in v] == ['Version 1.6', 'Version 1.5', 'Version 1.4', 'Version 1.3', 'Version 1.2', 'Version 1.1', 'Version 1.0'], [x['numero'] for x in v])
     verifier('la version en service est signalée', bool(v) and v[0]['service'] and not any(x['service'] for x in v[1:]), v[:1])
-    verifier('chaque version distingue « Évolutions » et « Corrections »', all(any(t.startswith('Évolutions') for t in x['titres']) for x in v) and all(any(t.startswith('Corrections') for t in x['titres']) for x in v[0:5]), [x['titres'] for x in v])
+    verifier('chaque version distingue « Évolutions » et « Corrections »', all(any(t.startswith('Évolutions') for t in x['titres']) for x in v) and all(any(t.startswith('Corrections') for t in x['titres']) for x in v[0:6]), [x['titres'] for x in v])
     verifier('des lignes dans chaque version', all(x['lignes'] >= 5 for x in v), [x['lignes'] for x in v])
     longues = c.js('Array.prototype.filter.call(document.querySelectorAll(".version__liste li"), function (l) { return l.textContent.length > 260; }).length')
     verifier('des formulations courtes : aucune ligne de plus de 260 caractères', longues == 0, longues)
@@ -926,7 +1101,7 @@ def nettoyer():
 
 
 PARTIES = {'menu': partie_menu, 'bord': partie_bord, 'notifs': partie_notifs, 'veille': partie_veille, 'presse': partie_presse,
-           'visuels': partie_visuels, 'citations': partie_citations, 'ia': partie_ia, 'point': partie_point, 'ton': partie_ton, 'concerts': partie_concerts, 'lettre': partie_lettre, 'pages': partie_pages, 'versions': partie_versions}
+           'visuels': partie_visuels, 'citations': partie_citations, 'ia': partie_ia, 'point': partie_point, 'ton': partie_ton, 'concerts': partie_concerts, 'concerts_masse': partie_concerts_masse, 'statuts': partie_statuts, 'lettre': partie_lettre, 'pages': partie_pages, 'versions': partie_versions}
 
 
 def main():

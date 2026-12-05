@@ -112,6 +112,12 @@ Le retour à la publication précédente repasse ces dates à `annoncee`. Chaque
 - **Dupliquer un concert** (version 1.5) : la copie reprend la fiche, les dates, le programme, les participants, les orchestres et
   les traductions. Elle naît **dépubliée**, ses dates repassent à « connue », sans lien source ni embargo ; les notes de l'artiste,
   la zone de dépôt, les actions de communication et les articles liés ne sont pas copiés.
+- **Enrichir des concerts avec l'IA, en masse** (version 1.6, `pages/agenda/liste.php`) : pour chaque concert coché, une tâche
+  `objet_infos` (la recherche de la fiche). **Aucune fiche n'est modifiée** : les propositions attendent sur chaque fiche.
+  Laissés de côté : fiche complète (`infos_a_chercher()` faux), fiche qui a déjà des propositions à relire, recherche déjà en
+  attente ou en cours. Au plus **8 concerts par envoi** (`CONCERTS_INFOS_LOT`). Un concert à plusieurs dates n'est cherché
+  qu'une fois. L'ouverture de la liste relance les tâches de fond si des recherches attendent depuis plus de 30 secondes et que
+  rien ne tourne.
 - **Liste des concerts** : à l'ouverture, les prochains concerts d'abord, puis les concerts passés des trois derniers mois ;
   « Voir tous les concerts » montre toute la collection dans le même ordre.
 - **Doublons signalés** : même concert et même heure le même jour ; même titre le même jour ; même ensemble, même ville et même heure.

@@ -122,6 +122,11 @@ Envoyé : la fiche telle qu'elle est et la liste de ce qui manque. Consigne : ri
 déjà rempli. Résultat : table `propositions_ia`, état `propose`, chaque proposition avec sa source. Geste humain : cocher puis
 « Reprendre » ou « Écarter ». **Ce qui a été saisi entre-temps n'est jamais écrasé.** Une proposition écartée n'est pas reproposée.
 
+Depuis la version 1.6, la même recherche se demande **en masse** depuis la liste des concerts (cases à cocher, « Enrichir avec
+l'IA ») : une tâche par concert, huit concerts au plus par envoi, soit au plus 48 recherches sur le web par envoi. Le geste humain
+ne change pas : chaque fiche se relit une à une. Une fiche dont des propositions attendent n'est pas recherchée de nouveau en
+masse, pour ne pas remplacer ce qui n'a pas été lu.
+
 ### 3.9 Veille par recherche
 
 Envoyé : nom de l'artiste, période, langues, recherches de l'équipe, 12 concerts au plus, les 60 dernières adresses déjà signalées.

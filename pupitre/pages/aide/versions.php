@@ -13,6 +13,19 @@
 defined('PUPITRE') or exit;
 
 const NOTES_DE_VERSION = [
+    '1.6' => [
+        'date' => '2026-12-05',
+        'titre' => 'Statuts expliqués, concerts enrichis en masse',
+        'evolutions' => [
+            'Mode d\'emploi : un chapitre « Les statuts et ce qu\'ils veulent dire ». Pour chaque objet (date de concert, article, action, traduction, alerte…), chaque mot d\'état, son sens, et ce qui le fait changer.',
+            'Concerts : chaque ligne de la liste a sa case. « Enrichir avec l\'IA » lance, pour les concerts cochés, la recherche de ce qui manque à leur fiche (salle, heures, programme, solistes, billetterie).',
+            'Concerts : rien n\'entre dans une fiche sans vous. Ce que l\'IA trouve attend sur chaque fiche ; la liste le signale par la puce « infos de l\'IA à relire », qui y mène.',
+            'Concerts : huit concerts au plus par envoi. Une fiche complète, ou dont des infos attendent déjà d\'être relues, est laissée de côté ; l\'écran le dit.',
+        ],
+        'corrections' => [
+            'Concerts : une recherche de l\'IA restée en attente repart quand on ouvre la liste des concerts.',
+        ],
+    ],
     '1.5' => [
         'date' => '2026-12-03',
         'titre' => 'Retours de qualification, Metricool, suivi de l\'IA',

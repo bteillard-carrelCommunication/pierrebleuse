@@ -417,6 +417,42 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 1.15rem; height
   .defile--pile-large > .tableau > tbody > tr:hover > * { background: none; }
   .carte .defile--pile-large > .tableau > tbody > tr { padding-left: 0.5rem; padding-right: 0.5rem; }
 }
+/* une barre du bas posée dans la page, hors d'une carte : pas de marges négatives (elles débordaient de 2 px sur téléphone) */
+.actions--bas.actions--hors-carte { margin: 1.25rem 0 0; border-radius: 16px; }
+/* la liste des concerts avec ses cases à cocher (actions en masse, 05/12/2026) : une colonne de plus, en tête */
+.tableau--agenda.tableau--cochable thead th:nth-child(1) { width: 2.6rem; }
+.tableau--agenda.tableau--cochable thead th:nth-child(2) { width: 9rem; }
+.tableau--agenda.tableau--cochable thead th:nth-child(3) { width: 5.5rem; }
+.tableau--agenda.tableau--cochable thead th:nth-child(4) { width: auto; }
+.tableau--agenda.tableau--cochable thead th:nth-child(5) { width: 20%; }
+.tableau--agenda.tableau--cochable thead th:nth-child(6) { width: 10.5rem; }
+.tableau--agenda.tableau--cochable thead th:nth-child(7) { width: 12.5rem; }
+.tableau--cochable .tableau__case input { width: 1.1rem; height: 1.1rem; margin: 0; vertical-align: middle; }
+@container (max-width: 62rem) {
+  .tableau--agenda.tableau--cochable > tbody > tr { grid-template-columns: 1.6rem 6.5rem auto minmax(0, 1fr) auto; grid-template-areas: "case date titre titre statut" "case date lieu lieu lieu" "case date heure maison maison"; }
+  .tableau--agenda.tableau--cochable > tbody > tr > :nth-child(1) { grid-area: case; width: auto; text-align: left; font-size: inherit; color: inherit; }
+  .tableau--agenda.tableau--cochable > tbody > tr > :nth-child(2) { grid-area: date; font-size: inherit; color: inherit; }
+  .tableau--agenda.tableau--cochable > tbody > tr > :nth-child(3) { grid-area: heure; font-size: var(--t-sm); color: var(--texte-doux); }
+  .tableau--agenda.tableau--cochable > tbody > tr > :nth-child(4) { grid-area: titre; font-size: inherit; color: inherit; }
+  .tableau--agenda.tableau--cochable > tbody > tr > :nth-child(5) { grid-area: lieu; font-size: var(--t-sm); color: var(--texte-doux); }
+  .tableau--agenda.tableau--cochable > tbody > tr > :nth-child(6) { grid-area: maison; justify-self: stretch; text-align: left; }
+  .tableau--agenda.tableau--cochable > tbody > tr > :nth-child(7) { grid-area: statut; justify-self: end; text-align: right; }
+}
+@container (max-width: 30rem) {
+  /* sur un téléphone, la case se pose au-dessus de la date, dans la même colonne : une colonne de plus ferait sortir la fiche de son cadre à 320 px */
+  .tableau--agenda.tableau--cochable > tbody > tr { grid-template-columns: 6.5rem auto minmax(0, 1fr); grid-template-areas: "case titre titre" "date lieu lieu" "date heure maison" "date statut statut"; }
+  .tableau--agenda.tableau--cochable > tbody > tr > :nth-child(6) { justify-self: stretch; margin-top: 0; }
+  .tableau--agenda.tableau--cochable > tbody > tr > :nth-child(7) { justify-self: start; text-align: left; margin-top: 0.25rem; }
+}
+a.puce { text-decoration: none; }
+a.puce:hover, a.puce:focus-visible { text-decoration: underline; }
+/* mode d'emploi : les tableaux de statuts */
+.aide-tableau.aide-statuts th[scope="row"] { width: 34%; min-width: 15rem; font-weight: 400; }
+.aide-statuts th[scope="row"] .puce { margin: 0.1rem 0.15rem 0.1rem 0; }
+.aide-statuts td:last-child { width: 28%; }
+/* trois colonnes : sur ordinateur le tableau tient dans sa carte, sans défiler ; sur petit écran il garde la largeur des autres tableaux de l'aide et défile */
+.defile > .tableau--large.aide-statuts { min-width: 0; }
+@media (max-width: 78rem) { .defile > .tableau--large.aide-statuts { min-width: 62rem; } }
 .passee { opacity: 0.6; }
 .date { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .date strong { font-weight: 600; }

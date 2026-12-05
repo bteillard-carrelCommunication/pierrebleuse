@@ -1080,6 +1080,39 @@ Retours de qualification fonctionnelle, Metricool en écriture, suivi de l'IA. D
 - **Essais** : parties `ia` et `point` de `recette.py` ; `metricool-ecriture.py` (27 contrôles) ; `tests-site.py` adapté au
   niveau de départ de 40 %.
 
+## Évolutions du 05/12/2026 : Pupitre 1.6 (aucune migration)
+
+Deux demandes : expliquer les statuts dans le mode d'emploi, enrichir les fiches de concert avec l'IA par cases à cocher.
+
+- **Mode d'emploi, chapitre « Les statuts et ce qu'ils veulent dire »** (`pages/aide/aide.php`, section `#statuts`, entrée du
+  sommaire `statuts`). Un tableau par objet : le mot affiché, son sens, ce qui le fait changer. Objets couverts : date de concert,
+  concert, article de presse, action de communication (statut, contrôle de la parution, envoi Metricool et Mailjet), traduction,
+  extrait de l'agence et ses lignes, signalement de la veille et source suivie, compte de réseau, information trouvée par l'IA,
+  alerte, aperçu et validation, zone de dépôt et fichiers, inscrit à la lettre, mail envoyé, média, bande-son, bloc, langue, site,
+  compte, note de l'artiste, tâche de fond. **Les libellés viennent des constantes du code** (`STATUTS`, `STATUTS_SENS`,
+  `STATUTS_COMMUNICATION`, `CONTROLE_CODES`, `ETATS_TRADUCTION`, `NATURES_IMPORT`, `STATUTS_VEILLE`, `MENTIONS_VEILLE`,
+  `ETATS_COMPTE`, `NIVEAUX_ALERTE`, `DECISIONS_APERCU`, `STATUTS_DEPOT`, `INSCRIPTION_STATUTS`, `INSCRIPTION_MAILS`,
+  `STATUTS_ENVOI`, `TYPES_RETOUR`, `TONS`) : renommer un statut dans le code le renomme dans la notice. Les puces écrites en dur
+  dans un écran (import, blocs, bandes-son, inscrits) sont recopiées à la main : à tenir si l'écran change.
+- **Concerts › « Enrichir avec l'IA », en masse** (`pages/agenda/liste.php`). Chaque ligne de la liste a une case (colonne de tête,
+  `form="lot-concerts"`, valeur = identifiant du concert ; un concert à plusieurs dates a une case par date et n'est cherché qu'une
+  fois). Le bouton dépose une tâche de fond `objet_infos` par concert : la même recherche que « Chercher les infos avec l'IA » de la
+  fiche (`inclus/ia_objets.php`, jusqu'à six recherches sur le web par concert). Règles :
+  - **rien n'entre dans une fiche** : les trouvailles vont dans `propositions_ia` (état `propose`) et attendent sur la fiche ;
+  - sont **laissés de côté**, et l'écran le dit : une fiche déjà complète, une fiche dont des infos attendent déjà d'être relues
+    (une nouvelle recherche les remplacerait), un concert dont la recherche est déjà demandée ;
+  - **huit concerts au plus par envoi** (`CONCERTS_INFOS_LOT`) : un passage des tâches de fond mène dix tâches, et chaque recherche
+    a un coût ; les concerts en trop ne sont pas pris, l'écran le dit ;
+  - la liste porte deux puces : « infos de l'IA à relire » (lien vers la carte `#infos-ia` de la fiche) et « recherche de l'IA en
+    cours » ;
+  - si des recherches attendent depuis plus de trente secondes sans qu'aucune tâche ne tourne (poste sans cron), **l'ouverture de
+    la liste relance les tâches de fond** ;
+  - sans clé d'IA : message d'erreur, aucune tâche déposée. La demande en masse est écrite au journal.
+- Feuille de style : `.tableau--agenda.tableau--cochable` (une colonne de plus, en table comme en fiches sur petit écran),
+  `a.puce`, `.aide-statuts`.
+- Essais : `tests/recette.py concerts_masse` (27 contrôles, fausse IA, second serveur de la copie qui porte la clé d'essai) et
+  `tests/recette.py statuts`.
+
 ## Rôles
 
 Les droits sont dans un seul fichier, `inclus/droits.php`, et vérifiés côté serveur à chaque page

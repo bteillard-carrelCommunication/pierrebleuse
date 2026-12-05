@@ -115,6 +115,7 @@ $sommaire = [
     'regles' => ['Régler les règles de préparation', []],
     'reglages' => ['Les autres réglages', []],
     'alertes' => ['Tableau de bord, alertes, notifications', []],
+    'statuts' => ['Les statuts et ce qu\'ils veulent dire', []],
     'roles' => ['Rôles et droits', []],
     'ia' => ['L\'IA dans Pupitre', []],
     'connexions' => ['Ce qui est relié, ce qui ne l\'est pas', []],
@@ -328,6 +329,8 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <tr><th scope="row">Donner l'image de fond d'un type de publication</th><td><?= $ecran('Modèles de publication', 'modeles') ?>, le modèle, « Image de fond »</td></tr>
       <tr><th scope="row">Charger la mise en page d'une lettre</th><td><?= $ecran('Modèles de lettre', 'modeles_lettre') ?>, « Charger un modèle »</td></tr>
       <tr><th scope="row">Faire chercher à l'IA les infos d'un concert ou d'un album</th><td>La fiche, carte « Infos trouvées par l'IA », « Chercher les infos avec l'IA »</td></tr>
+      <tr><th scope="row">Enrichir plusieurs concerts d'un coup avec l'IA</th><td><?= $ecran('Concerts', 'agenda') ?> : cocher les concerts, puis « Enrichir avec l'IA » (huit au plus par envoi). Ce qu'elle trouve attend sur chaque fiche : puce « infos de l'IA à relire »</td></tr>
+      <tr><th scope="row">Savoir ce que veut dire un statut</th><td><a href="#statuts">Les statuts et ce qu'ils veulent dire</a></td></tr>
       <tr><th scope="row">Savoir si une publication a bien paru</th><td>La fiche de la publication, « Contrôle de la parution »</td></tr>
       <tr><th scope="row">Voir ce qui est prévu ce mois-ci</th><td><?= $ecran('Tableau de bord éditorial', 'editorial', [], '#calendrier') ?>, le calendrier éditorial</td></tr>
       <tr><th scope="row">Préparer la lettre du mois</th><td><?= $ecran('Newsletter', 'newsletter') ?></td></tr>
@@ -984,6 +987,137 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       </tbody>
     </table></div>
   </div>
+  <?= $retour ?>
+</section>
+
+<?php /* ================================================================== Les statuts et ce qu'ils veulent dire */
+/* (05/12/2026) Chaque objet de Pupitre porte un ou plusieurs états. Ce chapitre les réunit : le mot affiché, ce qu'il veut dire, et ce
+   qui le fait changer. Les libellés des dates de concert viennent des constantes du code (STATUTS, STATUTS_SENS) : ils ne divergent pas. */
+$st = fn(string $mot, string $classe = '') => '<span class="puce ' . $classe . '">' . e($mot) . '</span>';
+$stc = fn(array $x, bool $minuscules = false) => $st($minuscules ? mb_strtolower($x[0]) : $x[0], $x[1]);      // un couple [libellé, classe] d'une constante
+$statuts_objets = [
+    ['Une date de concert', 'Le statut est porté par chaque date (représentation), pas par le concert. Il se change sur la fiche du concert, date par date ou pour tout le concert.', [
+        [$st(STATUTS['connue']), STATUTS_SENS['connue'], 'D\'office à la création, ou quand la date vient de l\'extrait de l\'agence. « Remettre à « connue » » y ramène.'],
+        [$st(STATUTS['embargo'], 'puce--alerte'), STATUTS_SENS['embargo'], '« Mettre sous embargo », avec la date prévue de l\'annonce.'],
+        [$st(STATUTS['annoncee'], 'puce--accent'), STATUTS_SENS['annoncee'], '« Annoncer », avec le lien source : la page de l\'organisateur (obligatoire).'],
+        [$st(STATUTS['publiee'], 'puce--ok'), STATUTS_SENS['publiee'], 'Jamais à la main : c\'est « Publier » (Site internet › Publication) qui y passe les dates annoncées.'],
+        [$st(STATUTS['annulee'], 'puce--erreur'), STATUTS_SENS['annulee'], '« Annuler ou reporter », avec la raison.'],
+    ]],
+    ['Un concert', 'En plus du statut de ses dates, le concert lui-même porte des marques, visibles dans la liste des concerts.', [
+        [$st('dépublié', 'puce--alerte'), 'Aucune de ses dates ne sort sur le site, quel que soit leur statut. Rien n\'est supprimé. Sans cette marque, le concert est publié.', '« Dépublier ce concert », « Publier ce concert ». Une copie (« Dupliquer ») naît dépubliée, ses dates « connues ».'],
+        [$st('à la une', 'puce--accent'), 'Marque éditoriale : le concert compte parmi les grandes dates (lettres, point de l\'équipe). Elle ne change rien à sa présence sur le site.', 'La case « À la une » de la fiche.'],
+        [$st(TYPES_CONCERT['tournee']) . ' ' . $st(TYPES_CONCERT['opera']), 'La nature du concert. Une tournée n\'est pas saisie : Pupitre la reconnaît quand les dates sont dans des villes différentes.', 'À l\'enregistrement de la fiche.'],
+        [$st('infos de l\'IA à relire', 'puce--accent'), 'L\'IA a trouvé des informations pour cette fiche (salle, programme, billetterie, heures…). Elles attendent, sur la fiche, d\'être reprises ou écartées : la fiche n\'est pas modifiée.', '« Chercher les infos avec l\'IA » sur la fiche, ou « Enrichir avec l\'IA » sur la liste des concerts.'],
+        [$st('recherche de l\'IA en cours'), 'Une recherche a été demandée pour cette fiche et n\'est pas finie.', 'Elle disparaît quand la recherche se termine.'],
+    ]],
+    ['Un article de presse', 'Des marques indépendantes les unes des autres, plus le ton.', [
+        [$st('publié', 'puce--ok') . ' ' . $st('dépublié', 'puce--alerte'), 'Dépublié, l\'article ne paraît nulle part, même « à la une » ou sélectionné pour l\'accueil.', 'Le bouton de la collection, la case de la fiche, ou les actions en masse.'],
+        ['à la une', 'Sa citation tourne dans l\'ouverture du site.', 'La case « À la une », ou les actions en masse.'],
+        [$st('accueil', 'puce--accent'), 'Il a une vignette dans la section Presse de l\'accueil, à son rang.', 'La case « Sélectionné pour la page d\'accueil », ou les actions en masse.'],
+        [$st('exemple', 'puce--erreur'), 'Faux article de maquette : à supprimer avant l\'ouverture du site au public.', '« Supprimer tous les faux articles ».'],
+        ['citation à vérifier', 'Une citation venue de l\'IA ou d\'un import reste à vérifier tant que personne ne l\'a comparée à l\'article.', 'La case « Formulation vérifiée dans l\'article ».'],
+        [$st('ton positif', TONS['positif'][1]) . ' ' . $st('ton neutre', TONS['neutre'][1]) . ' ' . $st('ton négatif', TONS['negatif'][1]), 'Le ton de l\'article à l\'égard de l\'artiste. Classement interne, jamais montré sur le site. « (IA) » : proposé par l\'IA, à corriger d\'un geste. Vaut aussi pour les signalements de la veille.', 'À la main, ou « Analyser le ton (IA) ». Un ton posé à la main n\'est jamais remplacé par l\'IA.'],
+    ]],
+    ['Une action de communication (publication ou lettre)', 'Trois statuts seulement. À côté, deux suivis : le contrôle de la parution, et l\'envoi par Metricool ou Mailjet.', [
+        [$st(STATUTS_COMMUNICATION['a_preparer'][0], STATUTS_COMMUNICATION['a_preparer'][2]), 'L\'action est prévue, pas encore prête : texte, visuel ou date à finir. Une règle de préparation crée ses actions dans cet état.', 'À la création.'],
+        [$st(STATUTS_COMMUNICATION['programmee'][0], STATUTS_COMMUNICATION['programmee'][2]), 'La publication est programmée, la lettre a son envoi programmé. Pupitre contrôle ensuite la parution.', 'À la main, avec la date prévue ; ou en programmant depuis Pupitre (Metricool, Mailjet).'],
+        [$st(STATUTS_COMMUNICATION['publiee'][0], STATUTS_COMMUNICATION['publiee'][2]) . ' ' . $st(STATUTS_COMMUNICATION['publiee'][1], STATUTS_COMMUNICATION['publiee'][2]), 'Elle a paru (« ' . STATUTS_COMMUNICATION['publiee'][1] . ' » pour une lettre).', 'À la main ; ou par le contrôle de la parution quand il retrouve la publication ; ou par l\'envoi de la lettre.'],
+        ['contrôle : ' . $stc(CONTROLE_CODES['attente']) . ' ' . $st(sprintf(CONTROLE_CODES['retrouvee'][0], 'Instagram'), CONTROLE_CODES['retrouvee'][1]) . ' ' . $st(sprintf(CONTROLE_CODES['manquante'][0], 'Instagram'), CONTROLE_CODES['manquante'][1]), 'Ce que Pupitre a vu chez Metricool après l\'heure prévue. Les autres verdicts en échec : « ' . CONTROLE_CODES['bloquee'][0] . ' », « ' . CONTROLE_CODES['brouillon'][0] . ' », « ' . CONTROLE_CODES['jamais_confirmee'][0] . ' », « ' . CONTROLE_CODES['differente'][0] . ' », « ' . CONTROLE_CODES['erreur'][0] . ' ».', 'Tout seul : dix minutes après l\'heure prévue, puis toutes les dix minutes, pendant 48 heures. Ou « Contrôler maintenant ».'],
+        ['Metricool : ' . $st('pas encore envoyée') . ' ' . $st('envoyée en brouillon', 'puce--accent') . ' ' . $st('programmée depuis Pupitre', 'puce--accent'), 'Si l\'écriture vers Metricool est ouverte : où en est l\'envoi de cette action depuis Pupitre.', '« Envoyer en brouillon », « Programmer dans Metricool », « Retirer de Metricool ».'],
+        ['Mailjet : ' . $st('pas encore envoyée') . ' ' . $st('brouillon chez Mailjet') . ' ' . $st('envoi programmé', 'puce--accent') . ' ' . $st('envoyée', 'puce--ok'), 'Pour une lettre, si l\'envoi par Mailjet est ouvert : où en est la campagne.', '« Envoyer l\'essai », « Programmer l\'envoi », « Envoyer maintenant », « Annuler l\'envoi programmé ».'],
+        ['proposition de l\'IA', 'Un texte que l\'IA a rédigé pour cette publication. Il n\'est pas le texte de l\'action tant qu\'on ne l\'a pas repris.', '« Reprendre ce texte », « Écarter la proposition ».'],
+    ]],
+    ['Une traduction', 'Chaque texte, dans chaque langue autre que la langue de rédaction (l\'anglais).', [
+        [$st(ETATS_TRADUCTION['manquante']), 'Pas de traduction : le site montre le texte anglais.', '—'],
+        [$st(ETATS_TRADUCTION['proposee'], 'puce--alerte'), 'Proposée par l\'IA. Elle ne sort pas sur le site.', 'Cocher « valider cette proposition », ou la corriger.'],
+        [$st(ETATS_TRADUCTION['a_revoir'], 'puce--alerte'), 'Validée, mais le texte anglais a changé depuis.', 'La corriger, ou cocher « toujours bonne ».'],
+        [$st(ETATS_TRADUCTION['validee'], 'puce--ok'), 'Elle sort sur le site à la prochaine publication.', 'Une traduction saisie à la main est validée d\'office.'],
+    ]],
+    ['Un extrait de l\'agence et ses lignes', 'L\'extrait a un état ; chacune de ses lignes dit ce qu\'elle change.', [
+        [$st('déposé') . ' ' . $st('lecture en cours', 'puce--accent'), 'Le document attend, puis l\'IA le lit.', 'Au dépôt.'],
+        [$st('à valider', 'puce--alerte'), 'La lecture est finie : Pupitre a comparé l\'extrait à l\'agenda. Rien n\'est encore écrit dans l\'agenda.', 'Valider, corriger ou refuser chaque ligne.'],
+        [$st('terminé', 'puce--ok') . ' ' . $st('échec', 'puce--erreur'), 'Toutes les lignes sont décidées ; ou la lecture a échoué.', 'En échec : « Relancer la lecture ».'],
+        [$st(NATURES_IMPORT['nouvelle']) . ' ' . $st(NATURES_IMPORT['modifiee']) . ' ' . $st(NATURES_IMPORT['programme']), 'Ce que l\'extrait apporte par rapport à l\'agenda.', 'Une nouvelle date validée entre « ' . mb_strtolower(STATUTS['connue']) . ' ».'],
+        [$st(NATURES_IMPORT['disparue']) . ' ' . $st(NATURES_IMPORT['annulee']), 'Une date de l\'agenda que l\'extrait ne porte plus, ou qu\'il dit annulée. Rien n\'est annulé d\'office.', 'À décider ligne par ligne.'],
+        [$st(NATURES_IMPORT['douteuse'], 'puce--alerte') . ' ' . $st(NATURES_IMPORT['inchangee']), 'Pupitre hésite : nouvelle date, ou date déjà connue ? Il faut choisir. « ' . NATURES_IMPORT['inchangee'] . ' » : rien à faire.', '—'],
+    ]],
+    ['Un signalement de la veille', 'Ce que la veille a trouvé sur le web. Rien n\'en sort sur le site.', [
+        [$stc(STATUTS_VEILLE['a_lire']), 'Nouveau, pas encore traité.', 'À la collecte ; « Remettre à lire ».'],
+        [$stc(STATUTS_VEILLE['retenue']), 'Gardé comme utile.', '« Retenir », ou « En faire un article ».'],
+        [$stc(STATUTS_VEILLE['partagee']), 'Une action de communication a été préparée à partir de lui.', '« Partager ».'],
+        [$stc(STATUTS_VEILLE['ecartee']), 'Sans intérêt.', '« Écarter ».'],
+        [$stc(MENTIONS_VEILLE['identifie']) . ' ' . $stc(MENTIONS_VEILLE['cite']) . ' ' . $stc(MENTIONS_VEILLE['a_verifier']), 'La mention : la page mène-t-elle au site ou à un compte de l\'artiste (identifié), ou le nomme-t-elle seulement (cité) ?', 'Le champ « L\'artiste y est » du signalement.'],
+        ['source suivie : ' . $st('suspendue') . ' ' . $st('parue le…', 'puce--ok'), 'Un flux, une page ou une adresse annoncée que Pupitre relit. Suspendue, elle n\'est plus relevée. « Parue » : l\'adresse attendue répond enfin.', 'Carte des sources suivies, sous la veille.'],
+    ]],
+    ['Un compte de réseau social (annuaire)', 'Les comptes d\'un orchestre, d\'une salle, d\'un soliste.', [
+        [$st(ETATS_COMPTE['propose'], 'puce--alerte'), 'Trouvé par l\'IA, avec sa source. À vérifier avant de l\'employer.', '« Chercher les comptes manquants avec l\'IA ».'],
+        [$st(ETATS_COMPTE['verifie'], 'puce--ok'), 'Validé par une personne. Seuls ces comptes sont proposés à copier dans une publication.', '« Valider », au tableau de bord ou sur la fiche de l\'annuaire.'],
+        [$st(ETATS_COMPTE['a_revoir']), 'Refusé, ou douteux. Il n\'est plus proposé.', '« Refuser ».'],
+    ]],
+    ['Une information trouvée par l\'IA (concert, album)', 'Carte « Infos trouvées par l\'IA » de la fiche.', [
+        ['proposée', 'Une valeur pour un champ vide de la fiche, avec la page où l\'IA l\'a lue. La fiche n\'est pas modifiée.', 'La recherche, sur une fiche ou en masse depuis la liste des concerts.'],
+        ['reprise', 'Copiée dans la fiche. Ce qui a été saisi entre-temps n\'est jamais écrasé.', '« Reprendre ce qui est coché ».'],
+        ['écartée', 'Refusée : une nouvelle recherche ne la reproposera pas.', '« Écarter ce qui est coché ».'],
+    ]],
+    ['Une alerte', 'Le tableau de bord et la cloche.', [
+        [$st(NIVEAUX_ALERTE['prioritaire'][0], 'puce--erreur') . ' ' . $st(NIVEAUX_ALERTE['action'][0], 'puce--alerte') . ' ' . $st(NIVEAUX_ALERTE['info'][0]), 'Le niveau : à traiter sans attendre, à traiter, ou à savoir.', 'Calculé par Pupitre.'],
+        ['ouverte', 'Elle est affichée. Elle se ferme d\'elle-même quand sa cause disparaît.', '—'],
+        ['reportée', 'Mise de côté une semaine ; elle revient ensuite.', '« Reporter d\'une semaine ».'],
+        ['ignorée', 'Mise de côté ; elle revient si son sujet change.', '« Ignorer », puis « Rouvrir » pour la reprendre.'],
+    ]],
+    ['Un aperçu du site et sa validation', 'Site internet › Aperçus et validations.', [
+        [$st('en ligne jusqu\'au…', 'puce--ok') . ' ' . $st('expiré', 'puce--alerte') . ' ' . $st('retiré le…'), 'L\'aperçu est une copie figée du site, visible par son lien jusqu\'à son échéance (de ' . array_values(APERCU_DUREES)[0] . ' à ' . array_values(APERCU_DUREES)[count(APERCU_DUREES) - 1] . ', au choix).', 'À sa création, puis à l\'échéance ou au retrait.'],
+        [$stc(DECISIONS_APERCU['attente']), 'Une personne a reçu son lien de validation et n\'a pas encore décidé.', '« Demander une validation ».'],
+        [$stc(DECISIONS_APERCU['validee']) . ' ' . $stc(DECISIONS_APERCU['corrections']), 'Sa décision. Elle n\'empêche ni ne déclenche la publication : c\'est une information pour qui publie.', 'Par la personne, depuis son lien.'],
+    ]],
+    ['Une zone de dépôt et ses fichiers', 'Les images d\'un concert, déposées par un contact extérieur.', [
+        ['zone ' . $st('ouverte jusqu\'au…', 'puce--ok') . ' ' . $st('fermée', 'puce--alerte'), 'Ouverte, son lien accepte des fichiers, jusqu\'à ' . DEPOT_JOURS_APRES . ' jours après la dernière représentation.', '« Ouvrir la zone de dépôt », « Fermer », « Rouvrir la zone », sur la fiche du concert.'],
+        [$stc(STATUTS_DEPOT['recu']), 'Un fichier vient d\'arriver.', 'Au dépôt.'],
+        [$stc(STATUTS_DEPOT['retenu']), 'Gardé : il entre dans la médiathèque.', '« Retenir ».'],
+        [$stc(STATUTS_DEPOT['ecarte']), 'Non gardé.', '« Écarter ».'],
+    ]],
+    ['Un inscrit à la lettre', 'Communication › Inscriptions à la lettre.', [
+        [$stc(INSCRIPTION_STATUTS['confirmee'], true), 'Inscrit. Depuis le 2 décembre 2026, l\'inscription est directe.', 'Le formulaire du site.'],
+        [$stc(INSCRIPTION_STATUTS['a_confirmer'], true), 'Une demande d\'avant le 2 décembre 2026, restée sans clic de confirmation.', '« Inscrire » la confirme.'],
+        [$stc(INSCRIPTION_STATUTS['desinscrite'], true), 'Retiré, par le lien du mail ou à la main.', '« Désinscrire ».'],
+        [$stc(INSCRIPTION_MAILS['envoye']) . ' ' . $stc(INSCRIPTION_MAILS['echec']) . ' ' . $stc(INSCRIPTION_MAILS['non_envoye']), 'Le mail envoyé à l\'inscrit est-il parti ?', '« Renvoyer le mail ».'],
+        ['liste Mailjet : ' . $st('dans la liste', 'puce--ok') . ' ' . $st('refusée', 'puce--alerte') . ' ' . $st('en attente') . ' ' . $st('liste non réglée'), 'L\'adresse a-t-elle rejoint la liste de contacts de Mailjet ?', 'Tout seul à l\'inscription ; « Envoyer à Mailjet », « Rattraper la liste Mailjet ».'],
+    ]],
+    ['Un mail envoyé par Pupitre (Courrier)', 'Liens de connexion, aperçus, invitations à déposer, point de l\'équipe.', [
+        [$stc(STATUTS_ENVOI['envoye']) . ' ' . $stc(STATUTS_ENVOI['remis']) . ' ' . $stc(STATUTS_ENVOI['ouvert']) . ' ' . $stc(STATUTS_ENVOI['clique']), 'Ce que Mailjet dit du message : parti, arrivé dans la boîte, ouvert, lien suivi.', '—'],
+        [$stc(STATUTS_ENVOI['non_envoye']) . ' ' . $stc(STATUTS_ENVOI['echec']), 'Mailjet n\'est pas réglé, ou l\'adresse est une adresse d\'essai (non envoyé) ; Mailjet a refusé le message (échec).', '—'],
+        [$stc(STATUTS_ENVOI['rejete']) . ' ' . $stc(STATUTS_ENVOI['spam']) . ' ' . $stc(STATUTS_ENVOI['bloque']), 'L\'adresse refuse le message ; le destinataire l\'a classé indésirable ; Mailjet l\'a bloqué.', '—'],
+        ['retour : ' . $stc(TYPES_RETOUR['reponse']) . ' ' . $stc(TYPES_RETOUR['absence']) . ' ' . $stc(TYPES_RETOUR['rejet']), 'Ce qui est revenu dans la boîte de l\'expéditeur après un envoi.', '—'],
+    ]],
+    ['Un média, un bloc, une langue', 'Les contenus du site.', [
+        ['média : ' . $st('droits à confirmer : ne sort pas sur le site', 'puce--alerte'), 'Sans droits validés, un média ne sort pas sur le site, même placé dans un bloc ou sur un article.', 'Sur sa fiche, dans la médiathèque.'],
+        ['bande-son : ' . $st('analyse à faire', 'puce--alerte') . ' ' . $st('analysée', 'puce--ok'), 'Analysée, la nuée du site suit la musique.', 'Musiques ; pour une vidéo, « Analyser la bande-son ».'],
+        ['bloc : ' . $st('affiché', 'puce--ok') . ' ' . $st('masqué', 'puce--alerte') . ' ' . $st('toujours affiché'), 'Une section de l\'accueil. Masquée, elle quitte le site à la prochaine publication ; ses contenus sont gardés.', 'Sur la fiche du bloc.'],
+        ['langue : ' . $st('langue de rédaction', 'puce--accent') . ' · case « sur le site »', 'On rédige en anglais. Une autre langue se traduit d\'abord, puis se met sur le site en cochant sa case.', 'Site internet › Langues (pilote).'],
+    ]],
+    ['Le site, un compte, une note de l\'artiste', 'Ce qui se lit au tableau de bord et dans l\'administration.', [
+        ['« Site à jour » · « Publier le site : N modifications attendent »', 'Ce qui a changé dans Pupitre et n\'est pas encore sur le site. Rien ne part sans « Publier ».', 'Site internet › Publication.'],
+        ['compte : ' . $st('désactivé', 'puce--erreur') . ' · « mot de passe à choisir »', 'Désactivé, le compte n\'a plus accès. « Mot de passe à choisir » : la personne n\'a pas encore choisi le sien.', 'Administration › Comptes (pilote).'],
+        ['note de l\'artiste : à traiter, traitée', 'Un mot laissé par l\'artiste sur un concert, depuis sa vue.', '« Marquer comme traitée » sur la fiche du concert, ou depuis le tableau de bord.'],
+        ['tâche de fond : en attente, en cours, terminée, échec', 'Un travail long (lecture ou recherche par l\'IA, relevé, analyse). L\'écran qui l\'a lancé montre sa barre d\'avancement et son message.', 'Les tâches de fond avancent seules (cron du serveur).'],
+    ]],
+];
+?>
+<section class="aide-section" id="statuts">
+  <h2><?= $chapitre('statuts') ?>Les statuts et ce qu'ils veulent dire</h2>
+  <p class="aide-chapo">Chaque objet de Pupitre porte un ou plusieurs mots d'état. Voici, objet par objet, ce que chacun veut dire, et ce qui le fait changer. Une règle vaut partout : <strong>rien ne paraît sur le site sans « Publier »</strong>, et rien de ce que l'IA propose n'est retenu sans un geste de quelqu'un.</p>
+  <?php foreach ($statuts_objets as [$objet, $intro, $lignes]): ?>
+  <div class="carte aide-carte">
+    <h3><?= e($objet) ?></h3>
+    <p><?= e($intro) ?></p>
+    <div class="defile aide-defile"><table class="tableau tableau--large aide-tableau aide-statuts">
+      <thead><tr><th scope="col">Statut</th><th scope="col">Ce qu'il veut dire</th><th scope="col">Ce qui le fait changer</th></tr></thead>
+      <tbody><?php foreach ($lignes as [$mots, $sens, $comment]): ?>
+        <tr><th scope="row"><?= $mots ?></th><td><?= e($sens) ?></td><td class="discret"><?= e($comment) ?></td></tr>
+      <?php endforeach; ?></tbody>
+    </table></div>
+  </div>
+  <?php endforeach; ?>
   <?= $retour ?>
 </section>
 

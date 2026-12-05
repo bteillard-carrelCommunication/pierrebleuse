@@ -45,6 +45,15 @@ Ce fichier est dans git : il suffit de `git pull` pour l'avoir. Il dit **où on 
 | 03/12 (soir) | Corriger l'empreinte au journal et l'export du journal ; suivi de la consommation de l'IA pour les pilotes ; passer Metricool en écriture (essais à faire sur les comptes de test) ; statistiques des comptes et des publications | Pupitre 1.5, migration 021 : `journal_masquer()`, écran « Consommation de l'IA », `inclus/metricool_ecriture.php` (programmation arrêtée par défaut), écran « Comptes sociaux », carte « Résultats » d'une publication | voir `git log` |
 | 03/12 (soir) | Retours de qualification : musique à l'ouverture ou « Click to start », vidéos et musique à 40 %, citations visibles sur mobile, ordre des listes de la carte sur mobile ; mailing hebdomadaire vers l'équipe | « Click to start » centré, niveaux de départ à 40 %, CSS mobile, écran « Point de l'équipe » (destinataires à saisir) | voir `git log` |
 
+### Séance du 05/12/2026 : Pupitre 1.6
+
+| Demande | Ce qui a été fait | Où |
+|---|---|---|
+| Ajouter à la notice le sens des statuts des différents objets (concert : « publiée », « connue »…) | Chapitre « Les statuts et ce qu'ils veulent dire » : un tableau par objet (mot affiché, sens, ce qui le fait changer), libellés tirés des constantes du code | `pupitre/pages/aide/aide.php` (`#statuts`) |
+| Enrichir les fiches de concert avec l'IA, en masse, par cases à cocher | Cases dans la liste des concerts, bouton « Enrichir avec l'IA » : une recherche par concert coché, 8 au plus par envoi ; rien n'entre dans une fiche, les trouvailles se relisent sur chaque fiche ; puces « infos de l'IA à relire » et « recherche de l'IA en cours » | `pupitre/pages/agenda/liste.php`, `pupitre/tests/recette.py concerts_masse` |
+
+Aucune migration. Détail : `pupitre/LISEZ-MOI.md`, « Évolutions du 05/12/2026 ».
+
 ## 3. Règle à retenir sur la presse
 
 - **« À la une »** : alimente les citations qui tournent à l'**ouverture** du site (la citation principale de l'article).

@@ -1,6 +1,6 @@
 # Documentation technique — site Pierre Bleuse et Pupitre
 
-État décrit : **Pupitre 1.5**, 22 migrations, au **03/12/2026** (soir).
+État décrit : **Pupitre 1.6**, 22 migrations, au **05/12/2026**.
 
 Cette documentation est faite pour confier la gestion, l'évolution et la maintenance du projet à un développeur qui ne le connaît pas.
 Elle a été écrite à partir d'une lecture du code, fichier par fichier. Elle ne remplace pas les deux documents de référence du dépôt,
