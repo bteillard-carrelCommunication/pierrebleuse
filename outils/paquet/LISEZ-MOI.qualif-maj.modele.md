@@ -162,6 +162,7 @@ Ce que font les migrations de la version 1.5 : `021` ajoute le nombre de recherc
 empreintes de mot de passe qui s'y trouvaient, ajoute les colonnes de l'envoi à Metricool, la table des mesures des comptes sociaux,
 les colonnes du ton d'un article (veille, presse) et le libellé « Click to start » ; `022` ajoute les colonnes de l'envoi d'une lettre
 par Mailjet. Rien n'est supprimé dans les contenus. Si `019` ou `020` attendaient encore, elles passent du même geste.
+**La version 1.6 n'apporte aucune migration** : si le paquet de la version 1.5 a déjà été déposé et migré, Pupitre s'ouvre directement.
 
 ### Étape 6 — Publier depuis Pupitre *(indispensable)*
 
@@ -244,6 +245,9 @@ Retourner sur `pupitre/deploiement.php`, relancer les contrôles une dernière f
 | Le site, lecture automatique refusée par le navigateur (première visite) | « Click to start » au milieu de l'écran ; un clic n'importe où lance la musique et l'efface |
 | Le site, musique et vidéos | elles partent à 40 % ; les réglettes du visiteur gardent leur rôle |
 | Le site sur un téléphone | les citations de l'ouverture sont visibles en bas de l'écran ; sous la carte, les listes s'empilent : Europe, Asie, Amériques |
+| Pupitre › Mode d'emploi (pied du menu) | au sommaire, « Les statuts et ce qu'ils veulent dire » : un tableau par objet (date de concert, article, action, traduction, alerte…) avec le mot affiché, son sens, ce qui le fait changer |
+| Pupitre › Concerts | une case par ligne, « Tout cocher », le compte des cases cochées, le bouton « Enrichir avec l'IA » ; sur un téléphone, la case est au-dessus de la date et rien ne dépasse de l'écran |
+| Pupitre › Concerts, **un seul** concert incomplet coché, « Enrichir avec l'IA » (appel réel à l'IA : il a un coût) | « Recherche de l'IA demandée pour 1 concert » ; la ligne porte « recherche de l'IA en cours » puis, la page rechargée après une à deux minutes, « infos de l'IA à relire » ; la fiche du concert n'a pas changé, sa carte « Infos trouvées par l'IA » liste ce qui est à reprendre ou à écarter |
 | Pupitre › Concerts | les prochains concerts d'abord, puis « Les concerts passés » des trois derniers mois, puis « Voir tous les concerts » ; « Dupliquer » sur une fiche crée une copie dépubliée |
 | Pupitre › Veille et Presse | un ton (positif, neutre, négatif) se pose à la main ; « Ton (IA) » et « Analyser le ton (IA) » le proposent ; un ton posé à la main n'est pas remplacé |
 | Pupitre › Pilotage › Point de l'équipe | l'aperçu montre les dates des trois prochains mois ; « M'envoyer un essai » part vers soi seul |
