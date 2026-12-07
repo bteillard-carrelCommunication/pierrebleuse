@@ -174,8 +174,9 @@ Les versions sont celles de Pupitre (`VERSION_PUPITRE`, `pupitre/inclus/config.p
 | **1.4** | 02/12/2026, complétée le 03/12 | Retour de préproduction | Pages légales rédigées dans Pupitre ; réglettes de volume (musique, vidéos) ; outils du pied de page seulement avec `?debug` ; crédits ; **actions en masse sur la presse** ; **case « Montrer la phrase de l'artiste en ouverture »**. Corrections : analyse des bandes-son possible en ligne (l'outil voyage avec Pupitre), médias par adresse (liste « Type », refus expliqués) | 020 | `3e8e37c`, `b92b657`, `a89d877`, `8d60093` |
 | **1.5** | 03/12/2026 | Retours de qualification, Metricool, suivi de l'IA | Site : « Click to start » centré quand la lecture automatique est refusée, niveaux de départ à 40 %, citations de l'ouverture et ordre des listes de la carte sur téléphone. Point de l'équipe (mail interne programmé). Metricool : programmation depuis la fiche d'une action (arrêtée par défaut), écran « Comptes sociaux », résultats par publication. Mailjet : envoi d'une lettre à une liste (arrêté par défaut), règle `si-vide` des modèles. Ton d'un article par l'IA (veille, presse). Concerts : duplication, prochains concerts d'abord. Consommation de l'IA (pilotes). Corrections : journal sans empreinte de mot de passe, export sans journal | 021, 022 | à venir |
 | **1.6** | 05/12/2026 | Statuts expliqués, concerts enrichis en masse | Mode d'emploi : chapitre « Les statuts et ce qu'ils veulent dire » (un tableau par objet, libellés tirés des constantes du code) ; Concerts : cases à cocher et « Enrichir avec l'IA » (une tâche `objet_infos` par concert coché, huit au plus par envoi, propositions à relire sur chaque fiche, puces dans la liste) ; aucune migration |
+| **1.7** | 07/12/2026 | Rôle « agent », validation des concerts, espaces médias, périodes d'activité | Quatrième rôle `agent` (menu à quatre entrées, tableau de bord propre, restrictions côté serveur) ; statut de publication des concerts (`a_valider`, `publie`, `embargo`, `non_publie`) avec publication programmée faite par les travaux réguliers, carte « Publication », gestes en masse, filtre ; vue « Espaces médias » (génération un par un ou en masse, lien, mail de transmission) ; périodes d'activité artistique (table `periodes`, concerts rattachés) publiées dans l'agenda du site comme des plages, sans changer les animations | 023 | à venir |
 
-### Les 22 migrations
+### Les 23 migrations
 
 | N° | Objet |
 |---|---|
@@ -201,6 +202,7 @@ Les versions sont celles de Pupitre (`VERSION_PUPITRE`, `pupitre/inclus/config.p
 | 020 | Pages légales rédigées dans Pupitre, réglettes de volume |
 | 021 | Recherches de l'IA par appel, journal nettoyé, envoi à Metricool et mesures des comptes, ton des articles, libellé « Click to start » |
 | 022 | Envoi d'une lettre par Mailjet depuis Pupitre |
+| 023 | Rôle « agent » (`comptes.role` élargi) ; `concerts.publication` et `publier_le` (`publie` tenu en miroir, reprise : publié → `publie`, dépublié → `non_publie`) ; tables `periodes`, `periodes_concerts` ; neuf libellés `agenda.periode.*` |
 
 Les deux évolutions du 03/12/2026 (actions en masse, case de la phrase) n'ont pas demandé de migration : la case est un réglage
 (`citation_phrase`), créé à la première écriture.

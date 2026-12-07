@@ -129,7 +129,7 @@ AUDIT = r'''(function(){
     langue:document.documentElement.lang, reperes:{banniere:!!document.querySelector('header'), nav:!!document.querySelector('nav[aria-label]'), main:!!document.querySelector('main'), pied:!!document.querySelector('footer')}, imagesSansAlt:Array.prototype.filter.call(document.querySelectorAll('img'), function(i){return !i.hasAttribute('alt')}).length,
     deborde: document.documentElement.scrollWidth > window.innerWidth + 1}); })()'''
 
-PAGES_AUDIT = [('bord', {}), ('agenda', {}), ('concert', {'id': 'nouveau'}), ('blocs', {}), ('bloc', {'cle': 'bio'}), ('visuels', {}), ('presse', {}), ('article', {'id': 'nouveau'}),
+PAGES_AUDIT = [('bord', {}), ('agenda', {}), ('concert', {'id': 'nouveau'}), ('periodes', {}), ('periode', {'id': 'nouvelle'}), ('espaces', {}), ('blocs', {}), ('bloc', {'cle': 'bio'}), ('visuels', {}), ('presse', {}), ('article', {'id': 'nouveau'}),
                ('disques', {}), ('musiques', {}), ('traductions', {}), ('traductions', {'section': 'concerts'}), ('site', {}), ('parcours', {}), ('orchestres', {}), ('carte', {'nouvelle': '1'}), ('annuaire', {}),
                ('medias', {}), ('editorial', {}), ('social', {}), ('newsletter', {}), ('communication', {'id': 'nouvelle'}), ('modeles', {}), ('modeles_lettre', {}), ('notifications', {}), ('recherche', {'q': 'paris'}),
                ('comptes', {}), ('reglages', {}), ('base', {}), ('journal', {}), ('interface', {}), ('apparence', {}), ('imports', {})]
@@ -145,7 +145,8 @@ def cadre():
             active: (document.querySelector('.menu [aria-current="page"]') || {}).textContent, fil: document.querySelector(".fil-ariane").innerText.replace(/\\n/g, " > "),
             burger: getComputedStyle(document.querySelector("[data-ouvrir-menu]")).display, largeur: document.querySelector(".lateral").getBoundingClientRect().width})'''))
         print('   ', e)
-        verifier(e['ouvertes'] == [] and e['active'].strip() == 'Concerts' and 'Concerts' in e['fil'], 'menu : « Concerts » est au premier niveau, actif sur l\'agenda ; le fil d\'Ariane dit où l\'on est')
+        # 07/12 : « Concerts » est devenu une section (concerts, périodes d'activité, espaces médias), ouverte et active sur l'agenda
+        verifier(e['ouvertes'] == ['concerts'] and e['active'].strip() == 'Concerts' and 'Concerts' in e['fil'], 'menu : « Concerts » a sa section (concerts, périodes, espaces médias), ouverte et active sur l\'agenda ; le fil d\'Ariane dit où l\'on est')
         ordre = c.js('Array.prototype.map.call(document.querySelectorAll(".menu__liste > li > .menu__lien .menu__libelle, .menu__liste > li > details > summary .menu__libelle"), function(x){return x.textContent.trim()})')
         verifier(ordre == ['Tableau de bord', 'Pilotage de la communication', 'Concerts', 'Albums', 'Presse', 'Carrière', 'Site internet', 'Médiathèque', 'Administration'], 'menu : neuf entrées, dans l\'ordre voulu, concerts, albums et presse à part (%s)' % ' · '.join(ordre))
         aller(c, 'disques')
@@ -344,7 +345,7 @@ TABLEAUX = r'''
 })()
 '''
 PAGES_TABLEAUX = [('agenda', {}), ('editorial', {}), ('social', {}), ('newsletter', {}), ('presse', {}), ('disques', {}), ('orchestres', {}), ('carte', {}),
-                  ('annuaire', {}), ('langues', {}), ('traductions', {'section': 'presse'}), ('apercus', {}), ('depots', {}), ('resultats', {}), ('regles', {}), ('modeles', {}), ('modeles_lettre', {}), ('aide', {}), ('veille', {}), ('courrier', {}), ('courrier', {'vue': 'envois'}), ('comptes', {}), ('journal', {}), ('base', {}), ('imports', {}), ('bord', {}), ('concert', {'id': 'nouveau'})]
+                  ('annuaire', {}), ('langues', {}), ('traductions', {'section': 'presse'}), ('apercus', {}), ('depots', {}), ('resultats', {}), ('regles', {}), ('modeles', {}), ('modeles_lettre', {}), ('aide', {}), ('veille', {}), ('courrier', {}), ('courrier', {'vue': 'envois'}), ('comptes', {}), ('journal', {}), ('base', {}), ('imports', {}), ('bord', {}), ('concert', {'id': 'nouveau'}), ('periodes', {}), ('espaces', {})]
 
 
 def tableaux():

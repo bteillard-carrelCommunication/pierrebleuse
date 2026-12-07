@@ -1,12 +1,15 @@
 <?php
 /**
- * Fiche concert : un écran. Publication, représentations et statuts, salle, ville, pays, ensemble et
+ * Fiche concert : un écran. Publication (statut d'ensemble : à valider, publié, sous embargo, non publié, avec une
+ * échéance programmable ; carte « Publication », publication_carte), représentations et statuts, salle, ville, pays, ensemble et
  * orchestres associés, maison, programme, participants, description, informations complémentaires,
  * lien de billetterie, page de l'organisateur, notes internes, journal. Les textes se saisissent en
  * anglais ; chaque champ mène à sa ligne sur l'écran « Traductions ». Un concert est un concert :
  * il n'a pas de type à choisir ; plusieurs dates dans des lieux différents en font une tournée.
  * Indicateur de ce qui manque pour annoncer.
  * Si l'orchestre du concert n'est pas référencé, l'écran le dit et propose de l'ajouter.
+ * Un AGENT (07/12/2026) voit la fiche, la publication, les représentations et l'espace de dépôt médias ; les cartes de
+ * la communication, de l'IA et de la carte des orchestres demandent les droits « communication » et « contenus ».
  */
 
 defined('PUPITRE') or exit;
@@ -22,16 +25,17 @@ if (!$nouveau && !$c) {
 }
 $erreurs = [];
 $GLOBALS['concert_type'] = $c['type'] ?? '';          // pour le menu et le fil d'Ariane : la sortie d'un album se lit sous « Albums »
-if ($c && $c['type'] !== 'disque') infos_traiter('concert', $id, url('concert', ['id' => $id]));        // la carte « Infos trouvées par l'IA »
+$ia_ici = peut('contenus');          // l'IA (recherche d'infos) : pas pour un agent
+if ($c && $c['type'] !== 'disque' && $ia_ici) infos_traiter('concert', $id, url('concert', ['id' => $id]));        // la carte « Infos trouvées par l'IA »
 
 if (est_post()) {
     $action = recu('action');
     if ($action === 'enregistrer') {
         [$nouvel_id, $erreurs] = concert_enregistrer($id, $_POST);
         if (!$erreurs) {
-            message('ok', $nouveau ? 'Concert créé. Ses représentations sont « connues » : elles ne sortent pas sur le site tant qu\'elles ne sont pas annoncées.' : 'Fiche enregistrée.');
+            message('ok', $nouveau ? 'Concert créé, « à valider » : il ne sort pas sur le site tant qu\'il n\'est pas validé et publié (carte « Publication », à droite). Ses représentations sont « connues ».' : 'Fiche enregistrée.');
             // un concert qu'on vient de saisir : l'IA cherche ce qui lui manque, si on l'a demandé
-            if ($nouveau && !empty($_POST['ia_chercher']) && ia_configuree() && infos_a_chercher(infos_manques('concert', concert_lire((int) $nouvel_id)))) {
+            if ($nouveau && $ia_ici && !empty($_POST['ia_chercher']) && ia_configuree() && infos_a_chercher(infos_manques('concert', concert_lire((int) $nouvel_id)))) {
                 $tache = tache_creer('objet_infos', ['objet' => 'concert', 'id' => (int) $nouvel_id]);
                 taches_lancer_en_fond();
                 rediriger(url('concert', ['id' => $nouvel_id, 'tache' => $tache]) . '#infos-ia');
@@ -55,17 +59,33 @@ if (est_post()) {
         // une autre entrée avec les mêmes informations : dépubliée, toutes ses dates « connues », plus qu'à modifier
         try {
             $copie = concert_dupliquer($id);
-            message('ok', 'Copie créée : vous êtes sur la copie. Elle est dépubliée et ses dates sont « connues » : changez ce qui diffère (dates, lieu, programme), puis annoncez-la.');
+            message('ok', 'Copie créée : vous êtes sur la copie. Elle est « à valider » et ses dates sont « connues » : changez ce qui diffère (dates, lieu, programme), puis validez-la et annoncez ses dates.');
             rediriger(url('concert', ['id' => $copie]));
         } catch (ErreurLisible $e) {
             message('erreur', $e->getMessage());
             rediriger(url('concert', ['id' => $id]));
         }
-    } elseif ($c && in_array($action, ['publier', 'depublier'], true)) {
-        if (concert_publier($id, $action === 'publier')) {
-            message('ok', $action === 'publier' ? 'Concert publié : ses dates annoncées sortiront sur le site à la prochaine publication.' : 'Concert dépublié : il quittera le site à la prochaine publication. Rien n\'est supprimé, ses dates gardent leur statut.');
+    } elseif ($c && $action === 'publication') {
+        // le statut de publication : à valider, publié, sous embargo (avec ou sans échéance), non publié
+        $champs = array_key_exists('publier_le', $_POST) ? ['publier_le' => recu('publier_le')] : [];
+        $e = publication_changer('concerts', $id, recu('statut'), $champs);
+        if ($e !== null) message('erreur', $e);
+        else {
+            $apres = bd_ligne('SELECT publication, publier_le FROM concerts WHERE id = ?', [$id]);
+            message('ok', match ($apres['publication']) {
+                'publie' => 'Concert validé et publié : ses dates annoncées sortiront sur le site à la prochaine publication du site.',
+                'embargo' => $apres['publier_le'] ? 'Concert sous embargo, publication programmée le ' . horodatage_fr($apres['publier_le']) . ' : il deviendra « publié » de lui-même à cette échéance.' : 'Concert sous embargo : il ne sort pas sur le site tant qu\'il n\'est pas publié, à la main ou à une date programmée.',
+                'non_publie' => 'Concert non publié : il quittera le site à la prochaine publication. Rien n\'est supprimé, ses dates gardent leur statut.',
+                default => 'Concert remis « à valider ».',
+            });
         }
-        rediriger(url('concert', ['id' => $id]));
+        rediriger(url('concert', ['id' => $id]) . '#publication');
+    } elseif ($c && in_array($action, ['publier', 'depublier'], true)) {
+        // l'ancien geste (publié ⇄ non publié), gardé pour les liens qui l'emploient encore
+        if (concert_publier($id, $action === 'publier')) {
+            message('ok', $action === 'publier' ? 'Concert publié : ses dates annoncées sortiront sur le site à la prochaine publication.' : 'Concert non publié : il quittera le site à la prochaine publication. Rien n\'est supprimé, ses dates gardent leur statut.');
+        }
+        rediriger(url('concert', ['id' => $id]) . '#publication');
     } elseif ($c && $action === 'associer' && ($fiche = fiche_lire(recu_entier('fiche') ?? 0)) && in_array($fiche['categorie'], CATEGORIES_ORCHESTRE, true)) {
         concert_orchestres_poser($id, array_merge(array_column($c['orchestres'], 'id'), [(int) $fiche['id']]), $c['titre_en']);
         if (!$c['ensemble_id']) bd_modifier('concerts', ['ensemble_id' => (int) $fiche['id']], ['id' => $id]);
@@ -92,9 +112,9 @@ if (est_post()) {
             message('ok', 'Note marquée comme traitée.');
         }
         rediriger(url('concert', ['id' => $id]));
-    } elseif ($c && str_starts_with($action, 'depot_') && peut('communication')) {
-        // zone de dépôt : l'ouvrir, inviter le contact, la fermer, la rouvrir
-        if ($action === 'depot_ouvrir') { depot_de_concert($id, true); message('ok', 'Zone de dépôt ouverte : son adresse est à droite.'); }
+    } elseif ($c && str_starts_with($action, 'depot_') && peut('depots')) {
+        // espace de dépôt médias : le générer (un seul par concert : le geste rend celui qui existe), inviter le contact, le fermer, le rouvrir
+        if ($action === 'depot_ouvrir') { $existait = (bool) depot_de_concert($id); depot_de_concert($id, true); message('ok', $existait ? 'Ce concert a déjà son espace de dépôt médias : son adresse est à droite.' : 'Espace de dépôt médias généré : son adresse est à droite.'); }
         elseif ($action === 'depot_inviter') { $e = depot_inviter($id); message($e === '' ? 'ok' : 'alerte', $e === '' ? 'Invitation envoyée à ' . $c['contact_com_email'] . '.' : $e); }
         elseif (($zone = depot_de_concert($id)) && in_array($action, ['depot_fermer', 'depot_rouvrir'], true)) {
             $ferme = $action === 'depot_fermer';
@@ -211,15 +231,15 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
   <h1><?= e($titre) ?></h1>
   <?php if ($c): ?>
     <span class="titre__suite"><?= $c['type'] !== 'concert' ? e(TYPES_CONCERT[$c['type']]) . ' · ' : '' ?><?= e($c['cle']) ?>
-      <?= $c['publie'] ? '<span class="puce puce--ok">publié</span>' : '<span class="puce puce--alerte">dépublié</span>' ?>
+      <?= etiquette_publication($c['publication'], $c['publier_le']) ?>
       <?= $c['temps_fort'] ? '<span class="puce puce--accent">à la une</span>' : '' ?></span>
     <div class="titre__actions">
-      <form method="post"><?= champ_csrf() ?><button type="submit" name="action" value="dupliquer" class="bouton" title="Crée un autre concert avec les mêmes informations : il ne reste qu'à le modifier" data-confirmer="Dupliquer ce concert ? La copie sera dépubliée, avec les mêmes dates passées à « connue ».">Dupliquer</button></form>
-      <form method="post"><?= champ_csrf() ?><button type="submit" name="action" value="<?= $c['publie'] ? 'depublier' : 'publier' ?>" class="bouton"><?= $c['publie'] ? 'Dépublier ce concert' : 'Publier ce concert' ?></button></form>
+      <form method="post"><?= champ_csrf() ?><button type="submit" name="action" value="dupliquer" class="bouton" title="Crée un autre concert avec les mêmes informations : il ne reste qu'à le modifier" data-confirmer="Dupliquer ce concert ? La copie sera « à valider », avec les mêmes dates passées à « connue ».">Dupliquer</button></form>
+      <a class="bouton<?= $c['publication'] === 'a_valider' ? ' bouton--doux' : '' ?>" href="#publication"><?= icone('publier') ?><?= $c['publication'] === 'a_valider' ? 'Valider la publication' : 'Publication' ?></a>
     </div>
   <?php endif; ?>
 </div>
-<?php if ($c && !$c['publie']): ?><p class="message message--alerte">Ce concert est dépublié : aucune de ses dates ne sort sur le site, quel que soit leur statut. Il n'est pas supprimé, et retrouvera sa place dès qu'il sera publié de nouveau.</p><?php endif; ?>
+<?php if ($c && $c['publication'] !== 'publie'): ?><p class="message message--alerte">Ce concert est « <?= e(mb_strtolower(PUBLICATIONS[$c['publication']])) ?> » : aucune de ses dates ne sort sur le site, quel que soit leur statut. <?= $c['publication'] === 'embargo' && $c['publier_le'] ? 'Il sera publié de lui-même le ' . e(horodatage_fr($c['publier_le'])) . '.' : 'Il n\'est pas supprimé, et paraîtra dès qu\'il sera publié (carte « Publication »).' ?></p><?php endif; ?>
 <?php if ($erreurs): ?><ul class="erreurs" role="alert"><?php foreach ($erreurs as $m): ?><li><?= e($m) ?></li><?php endforeach; ?></ul><?php endif; ?>
 
 <?= liste_choix('liste-ensembles', annuaire_noms(['orchestre', 'ensemble'])) ?>
@@ -298,7 +318,7 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
       <?= champ('contact_com_email', 'Adresse e-mail', $v('contact_com_email'), ['type' => 'email', 'max' => 190, 'indication' => 'communication@…']) ?>
       <?= champ_choix('contact_com_langue', 'Langue du mail', ['en' => 'Anglais', 'fr' => 'Français'], $v('contact_com_langue') ?: 'en') ?>
     </div>
-    <?php if ($nouveau && ia_configuree()): ?><?= champ_case('ia_chercher', 'Chercher avec l\'IA les infos qui manquent, après la création', true, ['aide' => 'Salle, heures, programme, solistes, billetterie, description : l\'IA les cherche sur le web et les propose sur la fiche, avec la page où elle les a lues. Rien n\'est repris sans votre accord.']) ?><?php endif; ?>
+    <?php if ($nouveau && $ia_ici && ia_configuree()): ?><?= champ_case('ia_chercher', 'Chercher avec l\'IA les infos qui manquent, après la création', true, ['aide' => 'Salle, heures, programme, solistes, billetterie, description : l\'IA les cherche sur le web et les propose sur la fiche, avec la page où elle les a lues. Rien n\'est repris sans votre accord.']) ?><?php endif; ?>
     <div class="actions actions--bas">
       <button type="submit" class="bouton bouton--plein"><?= $nouveau ? 'Créer le concert' : 'Enregistrer la fiche' ?></button>
       <a class="bouton" href="<?= e(url(($c['type'] ?? '') === 'disque' ? 'disques' : 'agenda')) ?>"><?= ($c['type'] ?? '') === 'disque' ? 'Retour aux albums' : 'Retour aux concerts' ?></a>
@@ -315,7 +335,21 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
 
 <?php if ($c): ?>
 <div>
-  <?php if ($c['type'] !== 'disque'): ?><?= infos_carte('concert', $id) ?><?php endif; ?>
+  <?= publication_carte($c, $c['type'] !== 'disque' && $pour_annoncer && $c['publication'] !== 'publie' ? 'Pour que le site montre ses dates une fois publié, il manque encore : <strong>' . e(implode(', ', $pour_annoncer)) . '</strong>.' : ($c['type'] !== 'disque' && $c['publication'] !== 'publie' && !array_filter($c['representations'], fn($r) => in_array($r['statut'], ['annoncee', 'publiee'], true)) ? 'Aucune date n\'est encore annoncée : « Valider et publier » annoncera ses dates « connues » du même geste.' : '')) ?>
+  <?php $periodes_du_concert = periodes_de_concert($id); if ($periodes_du_concert): ?>
+  <div class="carte" id="periodes">
+    <div class="carte__tete"><h2>Périodes d'activité</h2><span class="carte__compte"><?= count($periodes_du_concert) ?></span></div>
+    <ul class="items">
+      <?php foreach ($periodes_du_concert as $pa): ?>
+        <li><a class="item__titre" href="<?= e(url('periode', ['id' => $pa['id']])) ?>"><?= e($pa['titre_en']) ?></a>
+          <span class="discret"><?= e(TYPES_PERIODE[$pa['type']] ?? $pa['type']) ?> · <?= e(periode_plage($pa['debut'], $pa['fin'])) ?></span>
+          <span><?= etiquette_publication($pa['publication'], $pa['publier_le']) ?></span></li>
+      <?php endforeach; ?>
+    </ul>
+    <p class="aide">Ce concert est rattaché à ces périodes (production, résidence, tournée…) : il n'y est pas dupliqué, il y est cité.</p>
+  </div>
+  <?php endif; ?>
+  <?php if ($c['type'] !== 'disque' && $ia_ici): ?><?= infos_carte('concert', $id) ?><?php endif; ?>
   <?php if (peut('communication')): $actions_com = communications_de_concert($id); $annonce = (bool) array_filter($c['representations'], fn($r) => in_array($r['statut'], ['annoncee', 'publiee'], true)); ?>
   <div class="carte" id="communication">
     <div class="carte__tete"><h2>Communication</h2><span class="carte__compte"><?= count($actions_com) ?></span></div>
@@ -337,7 +371,7 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
       <a class="bouton bouton--petit" href="<?= e(url('editorial')) ?>#concerts">Tableau de bord éditorial</a></p>
   </div>
   <?php endif; ?>
-  <?php if (peut('communication') && $c['type'] !== 'disque'):
+  <?php if (peut('depots') && $c['type'] !== 'disque'):
       $zone = depot_de_concert($id);
       $recus = $zone ? depot_fichiers((int) $zone['id']) : [];
       $nouveaux = count(array_filter($recus, fn($x) => $x['statut'] === 'recu'));
@@ -345,7 +379,7 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
       $contact = trim((string) $c['contact_com_email']) !== '';
   ?>
   <div class="carte" id="depot">
-    <div class="carte__tete"><h2>Images du concert</h2><span class="carte__compte"><?= count($recus) ?></span><?php if ($nouveaux): ?><span class="puce puce--accent"><?= e(pluriel($nouveaux, 'nouveau', 'nouveaux')) ?></span><?php endif; ?></div>
+    <div class="carte__tete"><h2>Espace de dépôt médias</h2><span class="carte__compte"><?= count($recus) ?></span><?php if ($nouveaux): ?><span class="puce puce--accent"><?= e(pluriel($nouveaux, 'nouveau', 'nouveaux')) ?></span><?php endif; ?></div>
     <?php if (!$contact): ?>
       <p class="rien">Pas de contact communication : renseignez-le <a href="#contact-com">dans la fiche</a> pour que l'adresse de la zone de dépôt lui soit envoyée la veille du concert.</p>
     <?php else: ?>
@@ -358,22 +392,24 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
       </p>
     <?php endif; ?>
     <?php if ($zone): ?>
-      <div class="champ"><label for="lien-depot">Adresse de la zone de dépôt</label><input type="text" id="lien-depot" value="<?= e(depot_adresse($zone)) ?>" readonly></div>
-      <p><?= depot_ouvert($zone) ? '<span class="puce puce--ok">ouverte jusqu\'au ' . e(date_fr(substr((string) $zone['expire_le'], 0, 10))) . '</span>' : '<span class="puce puce--alerte">fermée</span>' ?></p>
+      <div class="champ"><label for="lien-depot">Adresse de l'espace de dépôt (lien externe)</label><input type="text" id="lien-depot" value="<?= e(depot_adresse($zone)) ?>" readonly></div>
+      <p><?= depot_ouvert($zone) ? '<span class="puce puce--ok">ouvert jusqu\'au ' . e(date_fr(substr((string) $zone['expire_le'], 0, 10))) . '</span>' : '<span class="puce puce--alerte">fermé</span>' ?></p>
       <div class="actions">
-        <button type="button" class="bouton bouton--petit" data-copier="#lien-depot" data-copie="Adresse copiée"><?= icone('copier') ?>Copier</button>
+        <button type="button" class="bouton bouton--petit" data-copier="#lien-depot" data-copie="Adresse copiée"><?= icone('copier') ?>Copier le lien</button>
+        <a class="bouton bouton--petit" href="<?= e(depot_adresse($zone)) ?>" target="_blank" rel="noopener"><?= icone('externe') ?>Ouvrir</a>
+        <?php if ($contact): [$sujet_mail, $texte_mail] = depot_mail($c, $zone); ?><a class="bouton bouton--petit" href="mailto:<?= e(rawurlencode($c['contact_com_email'])) ?>?subject=<?= e(rawurlencode($sujet_mail)) ?>&amp;body=<?= e(rawurlencode($texte_mail)) ?>" title="Ouvre votre messagerie avec le mail de transmission prêt à envoyer"><?= icone('envoyer') ?>Préparer le mail</a><?php endif; ?>
         <?php if ($recus): ?><a class="bouton bouton--petit bouton--doux" href="<?= e(url('depot', ['concert' => $id])) ?>"><?= icone('medias') ?>Voir les fichiers déposés</a><?php endif; ?>
       </div>
     <?php endif; ?>
     <form method="post" class="actions"><?= champ_csrf() ?>
-      <?php if (!$zone): ?><button type="submit" name="action" value="depot_ouvrir" class="bouton bouton--petit"><?= icone('depot') ?>Ouvrir la zone de dépôt</button><?php endif; ?>
+      <?php if (!$zone): ?><button type="submit" name="action" value="depot_ouvrir" class="bouton bouton--petit bouton--doux"><?= icone('depot') ?>Générer un espace de dépôt médias</button><?php endif; ?>
       <?php if ($contact && (!$zone || depot_ouvert($zone))): ?><button type="submit" name="action" value="depot_inviter" class="bouton bouton--petit" data-confirmer="Envoyer maintenant à <?= e($c['contact_com_email']) ?> l'adresse de la zone de dépôt ?"><?= icone('envoyer') ?><?= $zone && $zone['invite_le'] ? 'Renvoyer l\'invitation' : 'Envoyer l\'invitation maintenant' ?></button><?php endif; ?>
       <?php if ($zone && depot_ouvert($zone)): ?><button type="submit" name="action" value="depot_fermer" class="bouton bouton--petit" data-confirmer="Fermer la zone de dépôt ? Son adresse ne recevra plus rien ; les fichiers déjà déposés restent.">Fermer la zone</button>
       <?php elseif ($zone): ?><button type="submit" name="action" value="depot_rouvrir" class="bouton bouton--petit">Rouvrir la zone</button><?php endif; ?>
     </form>
   </div>
   <?php endif; ?>
-  <?php if ($c['type'] !== 'disque' && trim($c['ensemble_en']) !== ''): $trouve = $c['orchestres'] ? null : orchestre_chercher($c['ensemble_en'], (string) (traductions_noms('concerts', $id, 'ensemble')[0] ?? '')); ?>
+  <?php if ($c['type'] !== 'disque' && peut('contenus') && trim($c['ensemble_en']) !== ''): $trouve = $c['orchestres'] ? null : orchestre_chercher($c['ensemble_en'], (string) (traductions_noms('concerts', $id, 'ensemble')[0] ?? '')); ?>
   <div class="carte<?= $c['orchestres'] ? '' : ' carte--alerte' ?>" id="orchestre">
     <h2>Orchestre</h2>
     <?php if ($c['orchestres']): ?>

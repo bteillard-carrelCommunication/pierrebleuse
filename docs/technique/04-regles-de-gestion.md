@@ -22,21 +22,32 @@
 
 ## A. Rôles et droits
 
-Tout est dans `pupitre/inclus/droits.php`, « et nulle part ailleurs ». Trois rôles : `pilote`, `editeur`, `artiste`.
+Tout est dans `pupitre/inclus/droits.php`, « et nulle part ailleurs ». Quatre rôles : `pilote`, `editeur`, `agent` (version 1.7,
+07/12/2026), `artiste`.
 
-| Droit | Pilote | Éditeur | Artiste | Couvre |
-|---|---|---|---|---|
-| `bord` | oui | oui | — | tableau de bord, alertes, notifications, recherche, aide |
-| `agenda`, `annuaire`, `contenus`, `medias`, `import`, `communication`, `journal` | oui | oui | — | les écrans de même nom (presse, discographie, langues et pages légales relèvent de `contenus` ; veille, courrier et dépôts de `communication`) |
-| `site.voir` | oui | oui | — | écran « Le site », aperçus |
-| **`site.publier`** | oui | — | — | publier, revenir à la publication précédente, créer un aperçu |
-| **`reglages`** | oui | — | — | réglages, apparence, base de données, règles de communication, marques Metricool, ajout d'une langue |
-| **`comptes`** | oui | — | — | comptes |
-| `artiste.vue` | oui | oui | oui | vue de l'artiste |
-| `artiste.note` | — | — | oui | note de l'artiste sur un concert |
+| Droit | Pilote | Éditeur | Agent | Artiste | Couvre |
+|---|---|---|---|---|---|
+| `bord` | oui | oui | — | — | tableau de bord, alertes, notifications |
+| `agent` | — | — | oui | — | tableau de bord de l'agent (`pages/agent.php`) |
+| `aide` | oui | oui | oui | — | mode d'emploi, nouveautés, recherche |
+| `agenda` | oui | oui | oui | — | concerts, fiches, publication des concerts, périodes d'activité |
+| `annuaire` | oui | oui | oui | — | annuaire |
+| `depots` | oui | oui | oui | — | espaces médias (vue, génération), fichiers déposés |
+| `contenus`, `medias`, `import`, `communication`, `journal` | oui | oui | — | — | les écrans de même nom (presse, discographie, langues et pages légales relèvent de `contenus` ; veille et courrier de `communication`) |
+| `site.voir` | oui | oui | — | — | écran « Le site », aperçus |
+| **`site.publier`** | oui | — | — | — | publier, revenir à la publication précédente, créer un aperçu |
+| **`reglages`** | oui | — | — | — | réglages, apparence, base de données, règles de communication, marques Metricool, ajout d'une langue |
+| **`comptes`** | oui | — | — | — | comptes |
+| `artiste.vue` | oui | oui | — | oui | vue de l'artiste |
+| `artiste.note` | — | — | — | oui | note de l'artiste sur un concert |
 
 - La page demandée est contrôlée dans `pupitre/index.php` (constante `PAGES` : page → fichier, droit) avant d'être chargée. Refus : 403.
-- Un artiste arrive sur sa vue ; les autres sur le tableau de bord.
+- Un artiste arrive sur sa vue, un agent sur son tableau de bord (`page=agent`), les autres sur le tableau de bord.
+- Le menu de l'agent est une constante à part (`NAVIGATION_AGENT`, `navigation_sections()` dans `inclus/navigation.php`) : Tableau
+  de bord, Concerts (concerts, périodes d'activité), Espaces médias, Annuaire. Sur les écrans qu'il partage avec l'éditeur
+  (liste et fiche des concerts, fichiers déposés), ce qui relève de l'IA, de la communication ou de la médiathèque est gardé par
+  `peut('contenus')`, `peut('communication')`, `peut('medias')` : la restriction est côté serveur, pas seulement dans le menu.
+- Pilote, éditeur et agent se connectent par mot de passe (`role_par_mot_de_passe()`) ; l'artiste par lien à usage unique.
 - Tant qu'une migration attend, seul l'écran « Base de données » répond : le pilote y est redirigé, les autres reçoivent un 503.
 - **Ajouter un écran** : une ligne dans `PAGES`. **Ajouter un droit** : une ligne dans `DROITS`.
 
@@ -77,7 +88,7 @@ par chaque date**, pas par le concert.
 | `publiee` | Publiée | oui |
 | `annulee` | Annulée ou reportée | retirée à la prochaine publication |
 
-Une date ne sort que si son statut est `annoncee` ou `publiee` **et** si son concert est publié (`concerts.publie = 1`).
+Une date ne sort que si son statut est `annoncee` ou `publiee` **et** si son concert est publié (`concerts.publication = 'publie'`, `concerts.publie = 1` en miroir ; voir C.4).
 
 ### C.2 Transitions
 
@@ -110,7 +121,7 @@ Le retour à la publication précédente repasse ces dates à `annoncee`. Chaque
 - **Jamais exportés** : lien source, notes internes, contact communication, embargo, raison d'annulation.
 - **Pour annoncer une date**, la fiche doit avoir : titre, ensemble, salle, ville, pays, heure, programme, lien source.
 - **Dupliquer un concert** (version 1.5) : la copie reprend la fiche, les dates, le programme, les participants, les orchestres et
-  les traductions. Elle naît **dépubliée**, ses dates repassent à « connue », sans lien source ni embargo ; les notes de l'artiste,
+  les traductions. Elle naît **« à valider »**, ses dates repassent à « connue », sans lien source ni embargo ; les notes de l'artiste,
   la zone de dépôt, les actions de communication et les articles liés ne sont pas copiés.
 - **Enrichir des concerts avec l'IA, en masse** (version 1.6, `pages/agenda/liste.php`) : pour chaque concert coché, une tâche
   `objet_infos` (la recherche de la fiche). **Aucune fiche n'est modifiée** : les propositions attendent sur chaque fiche.
@@ -121,6 +132,48 @@ Le retour à la publication précédente repasse ces dates à `annoncee`. Chaque
 - **Liste des concerts** : à l'ouverture, les prochains concerts d'abord, puis les concerts passés des trois derniers mois ;
   « Voir tous les concerts » montre toute la collection dans le même ordre.
 - **Doublons signalés** : même concert et même heure le même jour ; même titre le même jour ; même ensemble, même ville et même heure.
+
+### C.4 Publication d'un concert (version 1.7)
+
+Le concert lui-même porte un statut de publication, `concerts.publication` : `a_valider`, `publie`, `embargo`, `non_publie`
+(constantes `PUBLICATIONS`, `PUBLICATIONS_SENS`, `PUBLICATIONS_CLASSES`, `PUBLICATIONS_GESTES` dans `inclus/agenda.php`), et une
+date de publication programmée, `concerts.publier_le`.
+
+- **Seul un concert `publie` sort sur le site** (`export_agenda()`, `concert_sur_le_site()`, `publication_medias()`, les
+  règles de préparation). La colonne `publie` reste, **tenue en miroir** par `publication_changer()` (`1` ⇔ `publie`) : le code
+  qui lit `publie = 1` reste juste.
+- **Naissance** : un concert nouveau, importé de l'extrait de l'agence ou dupliqué est `a_valider`, `publie = 0`.
+- **Transitions** : toutes par `publication_changer($table, $id, $nouveau, $champs, $automatique)`. Depuis chaque statut, les trois
+  autres sont possibles (`publications_possibles()`). Passer à `publie` efface `publier_le` et **annonce les dates `connue`** si
+  aucune date du concert n'est déjà annoncée ou publiée (`concert_dates_annoncer()`). `embargo` accepte `publier_le` (vide :
+  l'embargo reste, sans échéance ; absent : l'échéance est gardée). `publier_le` se lit par `publier_le_lire()` : `AAAA-MM-JJ`,
+  `AAAA-MM-JJTHH:MM`, `AAAA-MM-JJ HH:MM` ; une écriture illisible est refusée et rien ne change.
+- **Publication programmée** : `concerts_publier_programmes()` (et `periodes_publier_programmees()`), appelées par
+  `travaux_reguliers()` (clé `programmees`, `inclus/taches.php`) : tout concert `embargo` dont `publier_le` est passé devient
+  `publie`. L'écriture au journal est signée « publication programmée » (`$GLOBALS['journal_auteur']`), sans compte.
+- **Traçabilité** : chaque changement est une ligne `statut` du journal, avec ce qui a changé (`avant`, `apres`), le compte et la date.
+- **Alertes** : `validation` (« n concerts attendent une validation »), `echeance` (publication programmée dans les sept jours).
+- **Migration 023** : `publication = IF(publie = 1, 'publie', 'non_publie')` : rien ne change sur le site au passage.
+- **Gestes** : carte « Publication » de la fiche (`publication_carte()`, `gabarits/composants.php`, partagée avec les périodes) ;
+  en masse sur la liste des concerts (`quoi` = `valider`, `embargo` avec `publier_le`, `non_publier`, `a_valider`), sur la liste
+  des périodes et sur le tableau de bord de l'agent (valeurs `concert:<id>` / `periode:<id>`).
+
+### C.5 Périodes d'activité (version 1.7)
+
+`inclus/periodes.php`, tables `periodes` et `periodes_concerts` (migration 023).
+
+- Une période : titre (traduisible), `type` (`TYPES_PERIODE` : `production_lyrique`, `residence`, `repetitions`, `enregistrement`,
+  `tournee`, `autre`), `debut` ≤ `fin` (obligatoires), institution, salle, ville, pays, description (traduisibles), `media_id`
+  (visuel), `publication` et `publier_le` comme un concert, clé `periode-<année du début>-<slug>`.
+- **Concerts rattachés** : des concerts existants, jamais copiés (`periodes_concerts`). La fiche propose ceux dont une date tombe
+  dans la période ; `periodes_de_concert($id)` les lit depuis la fiche du concert. Supprimer une période ne touche pas aux concerts.
+- **Export** : seules les périodes `publie` sortent, sous la clé `periodes` de `data/agenda.js` (présente seulement si non vide),
+  avec `debut`, `fin`, `type`, les textes multilingues et `concerts` : les clés de leurs concerts **publiés** seulement.
+- **Site** (`js/agenda.js`, `preparerPeriode()`) : une période est ancrée à aujourd'hui quand elle est en cours, à son début quand
+  elle est à venir, à sa fin quand elle est passée ; elle entre dans la même chronologie que les concerts (À l'affiche, tableau de
+  la saison, tableau complet, recherche), dessinée comme une plage (barre à la place du point, « En cours »), avec sa propre fiche
+  (`fichePeriode()`) ; le « prochain concert » du site reste un concert. Le repli sans script (`inclus/site/repli.php`) la rend
+  en `li.ligne--periode`. Libellés `agenda.periode.*` (table `libelles`, repli dans `js/contenu.js`).
 
 ---
 
@@ -357,6 +410,14 @@ Pour recevoir les images d'un concert d'un contact extérieur, sans compte.
 
 Un fichier déposé est `recu`, puis `retenu` (copié dans la médiathèque avec son crédit) ou `ecarte`. La médiathèque n'accepte ni
 HEIC, ni TIFF, ni MOV : ces fichiers se consultent mais ne se retiennent pas tels quels.
+
+**Espaces médias** (version 1.7, `pages/agenda/espaces.php`, `depots_espaces()` dans `inclus/depot.php`) : la vue de tous les
+concerts et de leur zone (dates, orchestre, salle, état, lien externe, fichiers reçus et nouveaux), filtrée par période,
+institution, lieu, avec ou sans espace. « Générer un espace de dépôt médias » (fiche du concert, vue, un par un ou en masse) passe
+par `depot_de_concert($id, true)`, qui rend la zone existante : **jamais deux espaces pour un concert** ; la création est au journal
+(`creation`, type `depot`). « Préparer le mail » est un `mailto:` construit par `depot_mail()`, le même texte que l'invitation
+automatique, dans la langue du contact. La page publique d'une zone ne montre que sa page de dépôt : ni écran de Pupitre, ni un
+autre concert. L'agent (droit `depots`) voit les fichiers mais ne les retient pas dans la médiathèque (droit `medias`).
 
 ---
 

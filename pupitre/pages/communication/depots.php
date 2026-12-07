@@ -20,7 +20,7 @@ $titre = $concert ? 'Images · ' . $concert['titre_en'] : 'Images des concerts';
 if (est_post() && $zone) {
     $f = bd_ligne('SELECT * FROM depots_fichiers WHERE id = ? AND depot_id = ?', [recu_entier('fichier') ?? 0, $zone['id']]);
     $action = recu('action');
-    if ($f && $action === 'retenir') {
+    if ($f && $action === 'retenir' && peut('medias')) {
         $r = depot_fichier_retenir((int) $f['id']);
         if (is_int($r)) message('ok', '« ' . $f['nom'] . ' » est dans la médiathèque, avec son crédit. Complétez son texte alternatif avant de l\'employer sur le site.');
         else message('alerte', $r);
@@ -45,7 +45,7 @@ if ($concert):
     $fichiers = $zone ? depot_fichiers((int) $zone['id']) : [];
     $base = chemin_pupitre() . '/depot-fichier.php?id=';
 ?>
-<p class="fil"><a href="<?= e(url('depots')) ?>">Images des concerts</a></p>
+<p class="fil"><a href="<?= e(peut('communication') ? url('depots') : url('espaces')) ?>"><?= peut('communication') ? 'Images des concerts' : 'Espaces médias' ?></a></p>
 <div class="titre">
   <h1><?= e($concert['titre_en']) ?></h1>
   <span class="titre__suite"><?= e(pluriel(count($fichiers), 'fichier déposé', 'fichiers déposés')) ?><?= $zone ? ' · zone ' . (depot_ouvert($zone) ? 'ouverte jusqu\'au ' . e(date_fr(substr((string) $zone['expire_le'], 0, 10))) : 'fermée') : '' ?></span>
@@ -54,7 +54,7 @@ if ($concert):
 <?php if (!$fichiers): ?>
   <div class="carte"><?= etat_vide('depot', 'Rien n\'a encore été déposé', $zone ? 'Les photos et les vidéos déposées par le contact communication apparaîtront ici.' : 'Ce concert n\'a pas encore de zone de dépôt : ouvrez-la depuis sa fiche.') ?></div>
 <?php else: ?>
-  <p class="intro">Ces fichiers ne sont visibles que d'ici. « Retenir » en met une copie dans la médiathèque, avec le crédit indiqué par le déposant ; « Écarter » le laisse dans la zone, sans plus le signaler.</p>
+  <p class="intro">Ces fichiers ne sont visibles que d'ici.<?= peut('medias') ? ' « Retenir » en met une copie dans la médiathèque, avec le crédit indiqué par le déposant ;' : '' ?> « Écarter » <?= peut('medias') ? 'le' : 'laisse un fichier' ?> dans la zone, sans plus le signaler.</p>
   <div class="grille-medias grille-medias--depot">
     <?php foreach ($fichiers as $f): $image = str_starts_with($f['type'], 'image/') && in_array($f['type'], ['image/jpeg', 'image/png', 'image/webp'], true); $video = str_starts_with($f['type'], 'video/'); ?>
       <article class="vignette vignette--depot" id="f-<?= (int) $f['id'] ?>">
@@ -69,8 +69,8 @@ if ($concert):
           <?php if ($f['credit'] !== ''): ?><p>Crédit : <?= e($f['credit']) ?></p><?php else: ?><p class="discret">Crédit non indiqué : à demander avant tout emploi.</p><?php endif; ?>
           <?php if ($f['legende'] !== ''): ?><p class="discret">« <?= e($f['legende']) ?> »</p><?php endif; ?>
           <form method="post" class="actions"><?= champ_csrf() ?><input type="hidden" name="fichier" value="<?= (int) $f['id'] ?>">
-            <?php if ($f['media_id']): ?><a class="bouton bouton--petit" href="<?= e(url('media', ['id' => $f['media_id']])) ?>"><?= icone('medias') ?>Dans la médiathèque</a>
-            <?php else: ?><button type="submit" name="action" value="retenir" class="bouton bouton--petit bouton--doux">Retenir</button>
+            <?php if ($f['media_id']): ?><?php if (peut('medias')): ?><a class="bouton bouton--petit" href="<?= e(url('media', ['id' => $f['media_id']])) ?>"><?= icone('medias') ?>Dans la médiathèque</a><?php else: ?><span class="puce puce--ok">dans la médiathèque</span><?php endif; ?>
+            <?php else: ?><?php if (peut('medias')): ?><button type="submit" name="action" value="retenir" class="bouton bouton--petit bouton--doux">Retenir</button><?php endif; ?>
               <?php if ($f['statut'] === 'recu'): ?><button type="submit" name="action" value="ecarter" class="bouton bouton--petit">Écarter</button>
               <?php else: ?><button type="submit" name="action" value="recevoir" class="bouton bouton--petit">Remettre en « reçu »</button><?php endif; ?>
             <?php endif; ?>

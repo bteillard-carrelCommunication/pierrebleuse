@@ -17,6 +17,7 @@ defined('PUPITRE') or exit;
 const TYPES_ALERTE = [
     'technique' => 'Anomalie technique',
     'embargo' => 'Embargo arrivé à échéance',
+    'validation' => 'Concerts à valider',
     'parution' => 'Parution d\'une publication',
     'proche' => 'Concert proche, fiche incomplète',
     'publication' => 'Publication à préparer',
@@ -126,6 +127,24 @@ function alertes_calculer(): array
     foreach (bd_lignes("SELECT r.id, r.date, r.embargo_le, r.concert_id, c.titre_en FROM representations r JOIN concerts c ON c.id = r.concert_id
                         WHERE r.statut = 'embargo' AND r.embargo_le > ? AND r.embargo_le <= ? ORDER BY r.embargo_le", [$jour, ajouter_jours($jour, 7)]) as $r) {
         $ajouter('echeance', 'r' . $r['id'], '« ' . $r['titre_en'] . ' », ' . date_fr($r['date']) . ' : l\'embargo se lève le ' . date_fr($r['embargo_le']) . '.', 'page=concert&id=' . $r['concert_id'], 'info');
+    }
+
+    // publication des concerts (07/12/2026) : ce qui attend une validation ; une publication programmée dans la semaine
+    if (bd_colonne_existe('concerts', 'publication')) {
+        $attendent = bd_lignes("SELECT c.id, c.titre_en, (SELECT MIN(r.date) FROM representations r WHERE r.concert_id = c.id AND r.statut <> 'annulee') AS premiere
+                                FROM concerts c WHERE c.publication = 'a_valider' AND c.type <> 'disque' ORDER BY premiere IS NULL, premiere, c.id");
+        if ($attendent) {
+            $titres = array_map(fn($c) => '« ' . $c['titre_en'] . ' »' . ($c['premiere'] ? ' (' . date_fr($c['premiere'], false, false) . ')' : ''), array_slice($attendent, 0, 4));
+            $ajouter('validation', 'concerts', pluriel(count($attendent), 'concert attend', 'concerts attendent') . ' une validation avant de paraître sur le site : ' . implode(', ', $titres) . (count($attendent) > 4 ? '…' : '') . '.', 'page=agenda&publication=a_valider&periode=tout');
+        }
+        foreach (bd_lignes("SELECT id, titre_en, publier_le FROM concerts WHERE publication = 'embargo' AND publier_le IS NOT NULL AND publier_le > ? AND publier_le <= ? ORDER BY publier_le", [date('Y-m-d H:i:s'), ajouter_jours($jour, 7) . ' 23:59:59']) as $c) {
+            $ajouter('echeance', 'p' . $c['id'], '« ' . $c['titre_en'] . ' » : publication programmée le ' . horodatage_fr($c['publier_le']) . '.', 'page=concert&id=' . $c['id'] . '#publication', 'info');
+        }
+        if (bd_table_existe('periodes')) {
+            foreach (bd_lignes("SELECT id, titre_en, publier_le FROM periodes WHERE publication = 'embargo' AND publier_le IS NOT NULL AND publier_le > ? AND publier_le <= ? ORDER BY publier_le", [date('Y-m-d H:i:s'), ajouter_jours($jour, 7) . ' 23:59:59']) as $x) {
+                $ajouter('echeance', 'periode' . $x['id'], 'Période « ' . $x['titre_en'] . ' » : publication programmée le ' . horodatage_fr($x['publier_le']) . '.', 'page=periode&id=' . $x['id'] . '#publication', 'info');
+            }
+        }
     }
 
     // communication : concerts annoncés et proches pour lesquels rien n'est prévu ; actions à préparer dont la date approche, ou est passée

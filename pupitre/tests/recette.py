@@ -27,6 +27,14 @@ Parties (toutes par défaut) :
   lettre     inscription sans double confirmation : confirmée d'emblée, mail de bienvenue consigné, piège renommé
   pages      les pages légales : écran, rédaction, aperçu, publication, rendu sur le site
   versions   la page « Nouveautés » : versions, évolutions et corrections ; lien du menu
+  publication  (07/12) statut de publication d'un concert : à valider, publié, sous embargo (échéance), non publié ; ce qui sort
+             du site ; publication programmée faite par les travaux réguliers, signée au journal ; carte et liste, gestes en masse
+  agent      (07/12) le rôle « agent » : son tableau de bord, son menu à quatre entrées, ce qu'il ouvre et ce qui lui est refusé
+             (côté serveur), ce qu'il valide en masse ; la fiche concert sans IA ni communication
+  espaces    (07/12) la vue « Espaces médias » : générer un espace (jamais deux), lien, copier, ouvrir, mail de transmission,
+             filtres, génération en masse ; la page publique de l'espace ne montre rien de Pupitre
+  periodes   (07/12) périodes d'activité : création par l'écran, concerts rattachés, publication, export vers le site, rendu
+             sur le site (fiche, tableau, repli), liste et gestes en masse
 """
 import json, os, secrets, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 
@@ -89,9 +97,14 @@ def saine(c, quoi):
     verifier(quoi + ' : page saine', not php_ko and not erreurs, texte[:300] if php_ko else erreurs[:3])
 
 
-def connecter(c):
+def connecter(c, role='pilote'):
+    # un compte déjà ouvert se ferme par le formulaire de l'en-tête (envoi avec son jeton) ; sinon l'écran de connexion s'ouvre directement
     c.ouvrir(P + 'connexion.php', 0.5)
-    c.js('(function(v){for (var n in v){var e=document.querySelector(\'[name="\'+n+\'"]\'); e.value=v[n];}})(%s)' % json.dumps({'email': 'pilote@essai.pupitre.test', 'mot_de_passe': MDP}))
+    if c.js("!!document.querySelector('form.tete__compte button[type=submit]')"):
+        c.js("document.querySelector('form.tete__compte button[type=submit]').click()")
+        attendre_page(c)
+        c.ouvrir(P + 'connexion.php', 0.5)
+    c.js('(function(v){for (var n in v){var e=document.querySelector(\'[name="\'+n+\'"]\'); e.value=v[n];}})(%s)' % json.dumps({'email': role + '@essai.pupitre.test', 'mot_de_passe': MDP}))
     c.js('document.querySelector(\'form.porte__bloc button[type="submit"]\').click()')
     attendre_page(c)
 
@@ -1086,6 +1099,329 @@ def partie_versions(c):
     verifier('sans être connecté : renvoi à la connexion, rien n\'est montré', code in (301, 302, 303) and 'connexion' in ou and 'Version 1.' not in corps, (code, ou))
 
 
+
+# ------------------------------------------------------------------ publication d'un concert (07/12)
+def concert_essai(titre, dates, **plus):
+    """Un concert d'essai, créé par le code de la fiche (concert_enregistrer) : rend son identifiant."""
+    ref = php("echo langue_reference();")    # les champs traduisibles arrivent dans la langue de rédaction (titre_en…)
+    f = {'titre_' + ref: titre, 'ensemble_' + ref: plus.get('ensemble', 'Orchestre d\'essai (recette)'), 'salle_' + ref: plus.get('salle', 'Salle d\'essai'), 'ville_' + ref: plus.get('ville', 'Lyon'), 'pays_' + ref: 'France',
+         'reps': [{'date': d, 'heure': '20:00', 'lien_source': 'https://essai.pupitre.test/concert'} for d in dates],
+         'contact_com_nom': plus.get('contact_nom', ''), 'contact_com_email': plus.get('contact_email', ''), 'contact_com_langue': plus.get('contact_langue', 'en'), 'page_organisateur': 'https://essai.pupitre.test/orga'}
+    r = phpj("[$id, $e] = concert_enregistrer(null, json_decode(base64_decode('%s'), true)); echo json_encode(['id' => $id, 'erreurs' => $e]);" % b64(f))
+    if r['erreurs']:
+        raise RuntimeError('concert d\'essai : %r' % r['erreurs'])
+    return int(r['id'])
+
+
+MENU_JS = """(function(){
+  var premier = Array.prototype.map.call(document.querySelectorAll('.menu__liste > li'), function (li) {
+    var l = li.querySelector(':scope > a .menu__libelle, :scope > details > summary .menu__libelle');
+    var sous = Array.prototype.map.call(li.querySelectorAll('.menu__sous a'), function (a) { return a.textContent.trim(); });
+    return [l ? l.textContent.trim() : '?', sous]; });
+  return { menu: premier, h1: (document.querySelector('h1') || {}).textContent, tuiles: document.querySelectorAll('.tuiles .tuile').length,
+           blocs: Array.prototype.map.call(document.querySelectorAll('.carte .bloc__tete h2'), function (h) { return h.textContent.trim(); }), pied: (document.querySelector('.lateral__pied') || {}).textContent || '' }; })()"""
+
+FETCH_JS = """fetch(%s, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: %s }).then(function (x) { return x.text().then(function (t) { return { statut: x.status, refus: t.indexOf('Accès refusé') >= 0 }; }); })"""
+
+
+def partie_publication(c):
+    print('\n== publication d\'un concert : à valider, publié, sous embargo, non publié')
+    cid = 0
+    try:
+        cid = concert_essai('Recette publication', ['2031-05-10', '2031-05-12'])
+        lire = lambda: phpj("echo json_encode(bd_ligne('SELECT publication, publier_le, publie FROM concerts WHERE id = ?', [%d]));" % cid)
+        k = lire()
+        verifier('un nouveau concert naît « à valider », non publié (publie = 0)', k['publication'] == 'a_valider' and k['publie'] == 0 and k['publier_le'] is None, k)
+        st = phpj("echo json_encode(array_column(bd_lignes('SELECT statut FROM representations WHERE concert_id = ?', [%d]), 'statut'));" % cid)
+        verifier('… ses dates sont « connues »', st == ['connue', 'connue'], st)
+        cle = php("echo bd_valeur('SELECT cle FROM concerts WHERE id = ?', [%d]);" % cid)
+        dans_export = lambda: phpj("echo json_encode(in_array(%s, array_column(export_agenda()['evenements'], 'id'), true));" % json.dumps(cle))
+        verifier('à valider : le concert n\'est dans aucun fichier du site', dans_export() is False and phpj("echo json_encode(concert_sur_le_site(%d));" % cid) is False)
+        verifier('l\'alerte « Concerts à valider » le nomme', any(a[0] == 'validation' and 'Recette publication' in a[2] for a in phpj("echo json_encode(alertes_calculer());")))
+        e = php("echo json_encode(publication_changer('concerts', %d, 'embargo', ['publier_le' => 'demain matin']));" % cid)
+        verifier('une date de publication illisible est refusée, rien ne change', 'illisible' in e and lire()['publication'] == 'a_valider', e)
+        verifier('les écritures reconnues : « 2031-03-01 », « 2031-03-01T10:30 », « 2031-03-01 10:30 », vide', phpj("echo json_encode([publier_le_lire('2031-03-01'), publier_le_lire('2031-03-01T10:30'), publier_le_lire('2031-03-01 10:30'), publier_le_lire(''), publier_le_lire('2031-13-01')]);") == ['2031-03-01 00:00:00', '2031-03-01 10:30:00', '2031-03-01 10:30:00', None, False])
+        php("publication_changer('concerts', %d, 'embargo', ['publier_le' => '2031-04-01T09:00']);" % cid)
+        k = lire()
+        verifier('sous embargo avec une publication programmée : statut, échéance, publie = 0', k['publication'] == 'embargo' and k['publier_le'] == '2031-04-01 09:00:00' and k['publie'] == 0, k)
+        php("publication_changer('concerts', %d, 'embargo', ['publier_le' => '']);" % cid)
+        verifier('annuler la programmation : l\'embargo reste, sans échéance', lire() == {'publication': 'embargo', 'publier_le': None, 'publie': 0}, lire())
+        php("publication_changer('concerts', %d, 'embargo', ['publier_le' => '2031-04-01 09:00']);" % cid)
+        php("publication_changer('concerts', %d, 'embargo');" % cid)
+        verifier('reposer l\'embargo sans parler de l\'échéance la garde', lire()['publier_le'] == '2031-04-01 09:00:00', lire())
+        j = phpj("echo json_encode(array_map(fn($l) => [$l['action'], json_decode($l['apres'] ?? 'null', true)], journal_objet('concert', %d, 10)));" % cid)
+        # le journal ne garde que ce qui change : le statut la première fois, puis la seule échéance
+        verifier('chaque changement est au journal (action « statut », ce qui a changé)', sum(1 for x in j if x[0] == 'statut') >= 3 and any((x[1] or {}).get('publication') == 'embargo' for x in j) and any('publier_le' in (x[1] or {}) and x[1]['publier_le'] is None for x in j), j[:4])
+        php("publication_changer('concerts', %d, 'publie');" % cid)
+        k = lire()
+        st = phpj("echo json_encode(bd_lignes('SELECT statut, lien_source FROM representations WHERE concert_id = ? ORDER BY date', [%d]));" % cid)
+        verifier('valider et publier : publié, publie = 1, échéance effacée', k == {'publication': 'publie', 'publier_le': None, 'publie': 1}, k)
+        verifier('… ses dates « connues » sont annoncées, avec leur lien source', all(x['statut'] == 'annoncee' and x['lien_source'] != '' for x in st), st)
+        verifier('… le concert est dans data/agenda.js', dans_export() is True and phpj("echo json_encode(concert_sur_le_site(%d));" % cid) is True)
+        php("publication_changer('concerts', %d, 'non_publie');" % cid)
+        k = lire()
+        verifier('ne pas publier : non publié, publie = 0, les dates gardent leur statut, rien dans les fichiers du site', k['publication'] == 'non_publie' and k['publie'] == 0 and dans_export() is False and phpj("echo json_encode(array_column(bd_lignes('SELECT statut FROM representations WHERE concert_id = ?', [%d]), 'statut'));" % cid) == ['annoncee', 'annoncee'], k)
+        verifier('publié ⇄ non publié par l\'ancien geste (concert_publier) passe par le statut', phpj("echo json_encode([concert_publier(%d, true), bd_valeur('SELECT publication FROM concerts WHERE id = ?', [%d]), concert_publier(%d, true)]);" % (cid, cid, cid)) == [True, 'publie', False])
+        php("publication_changer('concerts', %d, 'embargo', ['publier_le' => date('Y-m-d H:i', time() - 120)]);" % cid)
+        n = phpj("echo json_encode(concerts_publier_programmes());")
+        k = lire()
+        verifier('échéance passée : concerts_publier_programmes() publie le concert', n == 1 and k['publication'] == 'publie' and k['publier_le'] is None and k['publie'] == 1, (n, k))
+        a = phpj("echo json_encode(bd_ligne('SELECT compte_nom, compte_id FROM journal WHERE objet_type = \"concert\" AND objet_id = ? AND action = \"statut\" ORDER BY id DESC LIMIT 1', [%d]));" % cid)
+        verifier('… signée « publication programmée » au journal, sans compte', a == {'compte_nom': 'publication programmée', 'compte_id': None}, a)
+        verifier('… et rien à refaire au tour suivant', phpj("echo json_encode(concerts_publier_programmes());") == 0)
+        php("publication_changer('concerts', %d, 'embargo', ['publier_le' => date('Y-m-d H:i', time() + 3 * 86400)]);" % cid)
+        verifier('une échéance dans les sept jours fait une alerte « échéance »', any(a[0] == 'echeance' and 'Recette publication' in a[2] for a in phpj("echo json_encode(alertes_calculer());")))
+        verifier('la copie d\'un concert naît « à valider »', phpj("$k = concert_dupliquer(%d); $r = bd_ligne('SELECT publication, publier_le, publie FROM concerts WHERE id = ?', [$k]); concert_supprimer($k); echo json_encode($r);" % cid) == {'publication': 'a_valider', 'publier_le': None, 'publie': 0})
+        aller(c, 'concert', id=cid)
+        saine(c, 'fiche d\'un concert sous embargo')
+        f = c.js("""(function(){ var k = document.getElementById('publication'); if (!k) return null;
+          return { puce: (k.querySelector('.carte__tete .puce') || {}).textContent, gestes: Array.prototype.map.call(k.querySelectorAll('.publication__gestes button[type=submit]'), function (b) { return b.textContent.trim(); }),
+                   echeance: (k.querySelector('#publier-le') || {}).value, titre: document.querySelector('.titre__suite .puce').textContent, bandeau: (document.querySelector('.message--alerte') || {}).textContent || '' }; })()""")
+        verifier('la fiche porte la carte « Publication » : statut, échéance programmée, gestes', bool(f) and f['puce'] == 'sous embargo' and f['echeance'] and 'Modifier la date' in f['gestes'] and 'Annuler la programmation' in f['gestes'] and 'Valider et publier' in f['gestes'] and 'Ne pas publier' in f['gestes'] and 'Remettre à valider' in f['gestes'], f)
+        verifier('… le bandeau dit l\'embargo et sa date', bool(f) and 'sous embargo' in f['bandeau'] and 'publié de lui-même' in f['bandeau'], f and f['bandeau'])
+        c.js("Array.prototype.filter.call(document.querySelectorAll('#publication .publication__gestes button[type=submit]'), function (b) { return b.textContent.trim() === 'Valider et publier'; })[0].click()")
+        attendre_page(c)
+        saine(c, 'fiche après « Valider et publier »')
+        verifier('« Valider et publier » depuis la fiche : publié', lire()['publication'] == 'publie' and 'validé et publié' in (texte(c, '.message') or ''), texte(c, '.message'))
+        aller(c, 'agenda', periode='tout', publication='publie', q='Recette publication')
+        saine(c, 'liste filtrée par publication')
+        verifier('le filtre « Publication » retient le concert publié', c.js("document.querySelectorAll('tr[data-date]').length") == 2)
+        aller(c, 'agenda', periode='tout', publication='embargo', q='Recette publication')
+        verifier('… et pas sous « sous embargo »', c.js("document.querySelectorAll('tr[data-date]').length") == 0)
+        aller(c, 'agenda', periode='tout', q='Recette publication')
+        c.js('window.confirm = function () { return true; }')
+        c.js("document.querySelector('tr[data-date] input[name=\"sel[]\"]').click()")
+        c.js("document.querySelector('#lot-publier-le').value = '2031-06-01T08:00'")
+        c.js("document.querySelector('#lot-concerts button[value=embargo]').click()")
+        attendre_page(c)
+        saine(c, 'liste après l\'embargo en masse')
+        k = lire()
+        verifier('en masse : « Mettre sous embargo » avec une date programmée, le concert coché une fois pour ses deux dates', k['publication'] == 'embargo' and k['publier_le'] == '2031-06-01 08:00:00', k)
+        p = c.js("Array.prototype.map.call(document.querySelectorAll('tr[data-date] th .puce'), function (x) { return x.textContent.trim(); })")
+        verifier('… la liste le dit sur chaque date, avec l\'échéance', p.count('sous embargo') == 2 and 'publication le' in (texte(c, 'tr[data-date] th') or ''), (p, texte(c, 'tr[data-date] th')))
+        c.js("Array.prototype.forEach.call(document.querySelectorAll('tr[data-date] input[name=\"sel[]\"]'), function (x) { x.click(); })")
+        c.js("document.querySelector('#lot-concerts button[value=valider]').click()")
+        attendre_page(c)
+        verifier('en masse : « Valider et publier »', lire()['publication'] == 'publie')
+        verifier('publications_possibles exclut le statut actuel', phpj("echo json_encode([publications_possibles('publie'), publications_possibles('a_valider')]);") == [['non_publie', 'embargo', 'a_valider'], ['publie', 'embargo', 'non_publie']])
+    finally:
+        if cid:
+            php("concert_supprimer(%d);" % cid)
+
+
+# ------------------------------------------------------------------ le rôle « agent » (07/12)
+def partie_agent(c):
+    print('\n== rôle « agent » : tableau de bord, menu, droits, validation')
+    cid = 0
+    try:
+        cid = concert_essai('Recette agent', ['2031-07-03'])
+        connecter(c, 'agent')
+        c.ouvrir(P + 'index.php', 0.8)
+        saine(c, 'accueil de l\'agent')
+        m = c.js(MENU_JS)
+        noms = [x[0] for x in m['menu']]
+        verifier('l\'agent arrive sur son tableau de bord : quatre tuiles, prochains concerts, à valider, sous embargo, espaces médias', m['tuiles'] == 4 and all(b in m['blocs'] for b in ['Prochains concerts', 'À valider', 'Sous embargo', 'Espaces médias']), m)
+        verifier('son menu a quatre entrées : Tableau de bord, Concerts (Concerts, Périodes), Espaces médias, Annuaire', noms == ['Tableau de bord', 'Concerts', 'Espaces médias', 'Annuaire'] and dict(m['menu'])['Concerts'] == ['Concerts', 'Périodes d\'activité'], m['menu'])
+        verifier('rien de la communication, du site, de la médiathèque ni de l\'administration dans le menu', not any(x in noms for x in ['Pilotage de la communication', 'Site internet', 'Médiathèque', 'Administration', 'Albums', 'Presse', 'Carrière']), noms)
+        verifier('le mode d\'emploi lui est ouvert (pied du menu)', 'Mode d\'emploi' in m['pied'], m['pied'])
+        for page, params in [('agenda', {}), ('concert', {'id': cid}), ('periodes', {}), ('periode', {'id': 'nouvelle'}), ('espaces', {}), ('annuaire', {}), ('fiche', {'id': 'nouvelle'}), ('aide', {}), ('versions', {}), ('recherche', {'q': 'recette'})]:
+            aller(c, page, **params)
+            saine(c, 'agent : écran ' + page)
+            verifier('agent : « %s » lui est ouvert' % page, 'Accès refusé' not in (c.js('document.body.innerText') or ''))
+        refus = []
+        for page in ['bord', 'reglages', 'comptes', 'site', 'blocs', 'communication', 'editorial', 'social', 'newsletter', 'regles', 'journal', 'medias', 'imports', 'apercus', 'carte', 'orchestres', 'presse', 'disques', 'langues', 'traductions', 'base', 'notifications', 'interface', 'veille', 'courrier', 'modeles']:
+            aller(c, page, attente=0.3)
+            if 'Accès refusé' not in (c.js('document.body.innerText') or ''):
+                refus.append(page)
+        verifier('réglages, comptes, site, contenus éditoriaux, communication, journal, médiathèque, imports… lui sont refusés (403 côté serveur)', not refus, refus)
+        c.erreurs.clear()    # les 403 attendus laissent une trace dans la console : elle ne compte pas contre les pages suivantes
+        aller(c, 'depots', attente=0.3)
+        verifier('les fichiers déposés (droit « dépôts ») lui sont ouverts', 'Accès refusé' not in (c.js('document.body.innerText') or ''))
+        aller(c, 'agenda', q='Recette agent')
+        jeton = c.js("(document.querySelector('input[name=csrf]') || {}).value || ''")
+        r = c.js(FETCH_JS % (json.dumps(P + 'index.php?page=comptes'), json.dumps(urllib.parse.urlencode({'action': 'enregistrer', 'csrf': jeton, 'nom': 'x', 'email': 'x@essai.pupitre.test', 'role': 'pilote'}))))
+        verifier('une action d\'administration envoyée à la main est refusée', bool(r) and (r['statut'] == 403 or r['refus']), r)
+        r = c.js(FETCH_JS % (json.dumps(P + 'index.php?page=agenda'), json.dumps(urllib.parse.urlencode({'action': 'lot', 'quoi': 'infos', 'csrf': jeton, 'sel[]': str(cid)}))))
+        verifier('« Enrichir avec l\'IA » envoyé à la main par l\'agent est refusé', bool(r) and (r['statut'] == 403 or r['refus']), r)
+        c.erreurs.clear()    # ces deux refus attendus laissent aussi leur trace dans la console
+        aller(c, 'concert', id=cid)
+        f = c.js("""(function(){ return { publication: !!document.getElementById('publication'), depot: !!document.getElementById('depot'), ia: !!document.getElementById('infos-ia') || !!document.querySelector('[name=ia_chercher]'), com: !!document.getElementById('communication'), orchestre: !!document.getElementById('orchestre'),
+          generer: !!document.querySelector('#depot button[value=depot_ouvrir]'), enregistrer: !!document.querySelector('#fiche button[type=submit]') }; })()""")
+        verifier('la fiche d\'un concert pour l\'agent : publication, espace de dépôt, la fiche à modifier ; ni IA, ni communication, ni carte des orchestres', f == {'publication': True, 'depot': True, 'ia': False, 'com': False, 'orchestre': False, 'generer': True, 'enregistrer': True}, f)
+        aller(c, 'agenda', periode='tout', q='Recette agent')
+        b = c.js("Array.prototype.map.call(document.querySelectorAll('#lot-concerts button[type=submit]'), function (b) { return b.value; })")
+        verifier('la liste pour l\'agent : les gestes de publication en masse, pas « Enrichir avec l\'IA »', b == ['valider', 'embargo', 'non_publier', 'a_valider'], b)
+        c.ouvrir(P + 'index.php?page=agent', 0.8)
+        n = c.js("document.querySelectorAll('input[value=\"concert:%d\"]').length" % cid)
+        verifier('son tableau de bord liste le concert « à valider »', n == 1, n)
+        c.js("document.querySelector('input[value=\"concert:%d\"]').click(); document.querySelector('#lot-valider button[value=valider]').click()" % cid)
+        attendre_page(c)
+        saine(c, 'tableau de bord de l\'agent après validation')
+        k = phpj("echo json_encode(bd_ligne('SELECT publication, publie FROM concerts WHERE id = ?', [%d]));" % cid)
+        verifier('« Valider et publier » en masse depuis son tableau de bord : publié', k == {'publication': 'publie', 'publie': 1}, k)
+        a = phpj("echo json_encode(bd_ligne('SELECT compte_nom FROM journal WHERE objet_type = \"concert\" AND objet_id = ? AND action = \"statut\" ORDER BY id DESC LIMIT 1', [%d]));" % cid)
+        verifier('… tracé au journal à son nom', bool(a) and a['compte_nom'] == 'Essai agent', a)
+        verifier('un agent se connecte par mot de passe, un artiste non (role_par_mot_de_passe)', phpj("echo json_encode([role_par_mot_de_passe('agent'), role_par_mot_de_passe('artiste'), role_par_mot_de_passe('x')]);") == [True, False, False])
+        verifier('les droits de l\'agent, dans le code : agent, aide, agenda, annuaire, dépôts ; rien d\'autre', phpj("echo json_encode(array_keys(array_filter(DROITS, fn($r) => in_array('agent', $r, true))));") == ['agent', 'aide', 'agenda', 'annuaire', 'depots'])
+    finally:
+        connecter(c, 'pilote')
+        if cid:
+            php("concert_supprimer(%d);" % cid)
+
+
+# ------------------------------------------------------------------ espaces médias (07/12)
+def partie_espaces(c):
+    print('\n== espaces médias : générer, lien, mail, filtres, en masse')
+    ids = []
+    try:
+        ids.append(concert_essai('Recette espace A', ['2031-09-01'], ensemble='Ensemble Recette', ville='Nantes', contact_nom='Camille Essai', contact_email='camille@essai.pupitre.test', contact_langue='fr'))
+        ids.append(concert_essai('Recette espace B', ['2031-09-05'], ensemble='Orchestre Recette', ville='Brest'))
+        a, b = ids
+        aller(c, 'espaces', periode='tout', espace='sans', q='Recette espace')
+        saine(c, 'espaces médias (sans espace)')
+        verifier('la vue liste les deux concerts sans espace, avec « Générer »', c.js("document.querySelectorAll('tr[id^=e-]').length") == 2 and c.js("document.querySelectorAll('tr[id^=e-] form.item__actions button[type=submit]').length") == 2)
+        c.js("document.querySelector('#e-%d form.item__actions button[type=submit]').click()" % a)
+        attendre_page(c)
+        saine(c, 'espaces médias après génération')
+        z = phpj("echo json_encode(depot_de_concert(%d));" % a)
+        verifier('« Générer » crée l\'espace du concert', bool(z) and len(z['jeton']) == 40, z and z.get('jeton'))
+        verifier('… tracé au journal', phpj("echo json_encode((int) bd_valeur('SELECT COUNT(*) FROM journal WHERE objet_type = \"depot\" AND objet_id = ? AND action = \"creation\"', [%d]));" % a) == 1)
+        aller(c, 'espaces', periode='tout', q='Recette espace')
+        l = c.js("""(function(id){ var tr = document.getElementById('e-' + id); if (!tr) return null; var lien = tr.querySelector('input[id^=lien-]'); var mail = tr.querySelector('a[href^="mailto:"]');
+          return { lien: lien ? lien.value : null, copier: !!tr.querySelector('[data-copier]'), ouvrir: (tr.querySelector('a[target=_blank]') || {}).href, mail: mail ? mail.href : null, etat: tr.querySelector('.tableau__espace .puce').textContent, generer: !!tr.querySelector('form.item__actions button[type=submit]') }; })(%d)""" % a)
+        adresse = php("echo depot_adresse(depot_de_concert(%d));" % a)
+        verifier('la ligne porte le lien externe, « Copier », « Ouvrir », l\'état « ouvert jusqu\'au… »', bool(l) and l['lien'] == adresse and l['copier'] and l['ouvrir'] == adresse and l['etat'].startswith('ouvert') and not l['generer'], l)
+        m = urllib.parse.unquote((l or {}).get('mail') or '')
+        verifier('« Préparer le mail » : un mailto au contact, en français, sujet et texte de l\'invitation, avec le lien', m.startswith('mailto:camille@essai.pupitre.test?subject=Photos et vidéos : Recette espace A') and 'Bonjour Camille Essai' in m and adresse in m, m[:160])
+        page = urllib.request.urlopen(adresse).read().decode('utf-8')
+        # la page publique porte la marque, mais aucun écran interne (ni menu, ni lien vers index.php) ni un autre concert
+        verifier('la page publique de l\'espace ne montre rien de l\'intérieur de Pupitre ni d\'un autre concert', 'Recette espace A' in page and 'index.php' not in page and 'page=' not in page and 'menu__liste' not in page and 'Recette espace B' not in page)
+        aller(c, 'concert', id=b)
+        verifier('la fiche d\'un concert sans espace propose « Générer un espace de dépôt médias »', 'Générer un espace de dépôt médias' in (texte(c, '#depot') or ''), texte(c, '#depot'))
+        aller(c, 'espaces', periode='tout', q='Recette espace')
+        c.js("document.querySelector('#e-%d input[name=\"sel[]\"]').click(); document.querySelector('#lot-espaces button[value=generer]').click()" % b)
+        attendre_page(c)
+        saine(c, 'espaces médias après génération en masse')
+        verifier('en masse : l\'espace du concert coché est généré', phpj("echo json_encode((bool) depot_de_concert(%d));" % b) is True)
+        php("depot_de_concert(%d, true); depot_de_concert(%d, true);" % (a, b))
+        n = phpj("echo json_encode((int) bd_valeur('SELECT COUNT(*) FROM depots WHERE concert_id IN (%d, %d)'));" % (a, b))
+        verifier('jamais deux espaces pour un concert', n == 2, n)
+        aller(c, 'espaces', periode='tout', institution='Orchestre Recette')
+        verifier('filtre « institution » : seulement le concert de l\'Orchestre Recette', c.js("Array.prototype.map.call(document.querySelectorAll('tr[id^=e-] th a'), function (x) { return x.textContent.trim(); })") == ['Recette espace B'])
+        aller(c, 'espaces', periode='tout', lieu='Nantes')
+        verifier('filtre « lieu » : seulement le concert de Nantes', c.js("Array.prototype.map.call(document.querySelectorAll('tr[id^=e-] th a'), function (x) { return x.textContent.trim(); })") == ['Recette espace A'])
+        aller(c, 'espaces', periode='tout', espace='avec', q='Recette espace')
+        verifier('filtre « avec espace » : les deux, maintenant', c.js("document.querySelectorAll('tr[id^=e-]').length") == 2)
+        aller(c, 'espaces', periode='tout', espace='sans', q='Recette espace')
+        verifier('filtre « sans espace » : plus aucun', c.js("document.querySelectorAll('tr[id^=e-]').length") == 0 and not c.js("!!document.getElementById('lot-espaces')"))
+        aller(c, 'concert', id=a)
+        t = texte(c, '#depot') or ''
+        verifier('la fiche du concert : le lien, « Ouvrir », « Préparer le mail »', 'Copier le lien' in t and 'Ouvrir' in t and 'Préparer le mail' in t, t[:200])
+    finally:
+        for i in ids:
+            php("concert_supprimer(%d);" % i)
+
+
+# ------------------------------------------------------------------ périodes d'activité (07/12)
+def partie_periodes(c):
+    print('\n== périodes d\'activité : création, concerts rattachés, publication, site')
+    cid = 0
+    pid = 0
+    try:
+        cid = concert_essai('Recette période concert', ['2031-10-12'], ville='Berlin')
+        php("publication_changer('concerts', %d, 'publie');" % cid)
+        aller(c, 'periode', id='nouvelle')
+        saine(c, 'nouvelle période')
+        ref = php("echo langue_reference();")
+        c.js('(function(v){for (var n in v){var e=document.querySelector(\'[name="\'+n+\'"]\'); if (e) e.value=v[n];}})(%s)' % json.dumps({'titre_' + ref: 'Recette production', 'type': 'production_lyrique', 'debut': '2031-10-01', 'fin': '2031-11-15', 'institution_' + ref: 'Deutsche Oper Recette', 'ville_' + ref: 'Berlin', 'pays_' + ref: 'Germany', 'description_' + ref: 'Six weeks of rehearsals and performances.\n\nA new production.'}))
+        c.js("document.querySelector('#fiche button[type=submit]').click()")
+        attendre_page(c)
+        saine(c, 'période créée')
+        pid = int(php("echo (int) bd_valeur(\"SELECT id FROM periodes WHERE titre_en = 'Recette production'\");"))
+        p = phpj("echo json_encode(periode_lire(%d));" % pid)
+        verifier('la période est créée par l\'écran, « à valider », avec sa clé', pid > 0 and p['publication'] == 'a_valider' and p['cle'].startswith('periode-2031-') and p['type'] == 'production_lyrique', p and {k: p[k] for k in ('publication', 'cle', 'type')})
+        n = c.js("document.querySelectorAll('#fiche input[name=\"concerts[]\"]:not(:checked)[value=\"%d\"]').length" % cid)
+        verifier('le concert dont la date tombe dans la période est proposé, non coché', n == 1, n)
+        c.js("document.querySelector('#fiche input[name=\"concerts[]\"][value=\"%d\"]').click(); document.querySelector('#fiche button[type=submit]').click()" % cid)
+        attendre_page(c)
+        saine(c, 'période enregistrée avec un concert')
+        p = phpj("echo json_encode(periode_lire(%d));" % pid)
+        verifier('le concert est rattaché, sans être dupliqué', [x['id'] for x in p['concerts']] == [cid] and phpj("echo json_encode((int) bd_valeur(\"SELECT COUNT(*) FROM concerts WHERE titre_en = 'Recette période concert'\"));") == 1, p['concerts'])
+        aller(c, 'concert', id=cid)
+        verifier('la fiche du concert cite la période', 'Recette production' in (texte(c, '#periodes') or ''), texte(c, '#periodes'))
+        verifier('à valider : la période n\'est pas dans data/agenda.js', 'periodes' not in phpj("echo json_encode(array_keys(export_agenda()));"))
+        php("publication_changer('periodes', %d, 'embargo', ['publier_le' => '2031-09-01 10:00']);" % pid)
+        verifier('sous embargo avec échéance : toujours rien dans data/agenda.js', 'periodes' not in phpj("echo json_encode(array_keys(export_agenda()));") and phpj("echo json_encode(bd_valeur('SELECT publier_le FROM periodes WHERE id = ?', [%d]));" % pid) == '2031-09-01 10:00:00')
+        php("publication_changer('periodes', %d, 'publie');" % pid)
+        x = phpj("echo json_encode(export_agenda()['periodes'] ?? null);")
+        cle_c = php("echo bd_valeur('SELECT cle FROM concerts WHERE id = ?', [%d]);" % cid)
+        verifier('publiée : la période est dans data/agenda.js, avec son type, ses dates et la clé de son concert publié', bool(x) and len(x) == 1 and x[0]['id'] == p['cle'] and x[0]['periode'] is True and x[0]['type'] == 'production_lyrique' and x[0]['debut'] == '2031-10-01' and x[0]['fin'] == '2031-11-15' and x[0]['concerts'] == [cle_c] and 'Recette production' in json.dumps(x[0]['titre'], ensure_ascii=False), x)
+        php("publication_changer('concerts', %d, 'non_publie');" % cid)
+        x = phpj("echo json_encode(export_agenda()['periodes'][0]['concerts'] ?? []);")
+        verifier('un concert rattaché non publié n\'est pas cité par la période sur le site', x == [], x)
+        php("publication_changer('concerts', %d, 'publie');" % cid)
+        r = php("echo implode('', repli_agenda(export_agenda(), 'fr'));")
+        verifier('le repli sans script porte la période, dessinée comme une plage', 'ligne--periode' in r and 'Production lyrique · Recette production' in r, r[:300])
+        php("publier();")
+        c.ouvrir(SITE + '?date=2031-10-05&lang=fr&muet=1', 2.5)
+        f = c.js("""(function(){ var k = document.querySelector('.fiche--periode'); if (!k) return null; return { genre: k.querySelector('.fiche__genre').textContent, titre: k.querySelector('.fiche__titre').textContent.trim(), dates: k.querySelector('.fiche__dates').textContent.replace(/\\s+/g, ' ').trim(), concerts: (k.querySelector('.fiche__serie') || {}).textContent, plus: !!k.querySelector('.fiche__plus[data-concert]'), premiere: document.querySelector('.fiches .fiche') === k }; })()""")
+        verifier('accueil : la période en cours est à l\'affiche, en tête, dessinée comme une plage, avec son genre, sa plage et « En cours »', bool(f) and f['genre'] == 'Production lyrique' and f['titre'] == 'Recette production' and 'En cours' in f['dates'] and '1er octobre' in f['dates'] and '15 novembre 2031' in f['dates'] and f['concerts'] == '1 concert' and f['plus'] and f['premiere'], f)
+        e = c.js("(function(){ var e = window.SiteAgenda.etat; return e ? { periodes: e.periodes.length, affiche: e.affiche.map(function (x) { return x.id; }), prochain: e.prochain ? e.prochain.evenement.id : null } : null; })()")
+        verifier('… l\'état calculé la connaît, et le « prochain concert » reste un concert', bool(e) and e['periodes'] == 1 and e['affiche'][0] == p['cle'] and e['prochain'] != p['cle'], e)
+        c.js("document.querySelector('.fiche--periode .fiche__plus').scrollIntoView({block: 'center'})")
+        c.pomper(0.5)
+        c.cliquer_sel('.fiche--periode .fiche__plus')
+        c.pomper(1.2)
+        d = c.js("(function(){ var k = document.querySelector('.panneau .concert-fiche--periode'); if (!k) return null; var a = k.querySelector('.periode-fiche__concerts a'); return { texte: k.textContent.replace(/\\s+/g, ' '), lien: a ? a.getAttribute('href') : null }; })()")
+        verifier('« En savoir plus » déplie la fiche de la période : description, concerts de la période (lien vers la page des concerts)', bool(d) and 'Six weeks of rehearsals' in d['texte'] and 'Concerts de cette période' in d['texte'] and 'Recette période concert' in d['texte'] and (d['lien'] or '').startswith('concerts.html#c-'), d)
+        erreurs = [x for x in c.erreurs if 'favicon' not in x and 'ERR_NAME_NOT_RESOLVED' not in x]
+        verifier('accueil : aucune erreur de console', not erreurs, erreurs[:3])
+        c.erreurs.clear()
+        c.ouvrir(SITE + 'concerts.html?date=2031-09-20&lang=en&muet=1', 2.0)
+        t = c.js("""(function(){ var tr = document.querySelector('tr.tableau__periode'); if (!tr) return null; var lignes = Array.prototype.map.call(document.querySelectorAll('.tableau--avenir tr[id^=c-]'), function (x) { return x.id; });
+          return { id: tr.id, genre: (tr.querySelector('.tableau__genre') || {}).textContent, date: tr.querySelector('.tableau__date').textContent.replace(/\\s+/g, ' ').trim(), barre: !!tr.querySelector('.tableau__barre'), rang: lignes.indexOf(tr.id), avant: lignes[lignes.indexOf(tr.id) + 1] }; })()""")
+        verifier('page des concerts : la ligne de la période, à sa place dans la chronologie (avant le concert du 12 octobre), avec sa barre', bool(t) and t['id'] == 'c-' + p['cle'] and t['genre'] == 'Opera production' and '1 October' in t['date'] and t['barre'] and t['avant'] == 'c-' + cle_c, t)
+        c.js("document.querySelector('tr.tableau__periode .tableau__ouvrir').scrollIntoView({block: 'center'})")
+        c.pomper(0.4)
+        c.cliquer_sel('tr.tableau__periode .tableau__ouvrir')
+        c.pomper(0.8)
+        verifier('… sa ligne se déplie en fiche de la période', c.js("!!document.querySelector('.tableau--avenir .tableau__fiche:not([hidden]) .concert-fiche--periode')"))
+        c.js("document.querySelector('[data-filtre=q]').value = 'Opera production'; document.querySelector('[data-filtre=q]').dispatchEvent(new Event('input', {bubbles: true}))")
+        c.pomper(0.5)
+        verifier('… la recherche trouve la période par son genre', c.js("document.querySelectorAll('[data-resultats] tr[id^=c-]').length") == 1 and c.js("!!document.querySelector('[data-resultats] tr.tableau__periode')"))
+        erreurs = [x for x in c.erreurs if 'favicon' not in x and 'ERR_NAME_NOT_RESOLVED' not in x]
+        verifier('page des concerts : aucune erreur de console', not erreurs, erreurs[:3])
+        c.erreurs.clear()
+        aller(c, 'periodes', quand='tout', q='Recette')
+        saine(c, 'liste des périodes')
+        verifier('la liste montre la période, publiée, avec son concert', c.js("document.querySelectorAll('.tableau--periodes tbody tr').length") == 1 and 'publié' in (texte(c, '.tableau--periodes tbody tr td:last-child') or ''), texte(c, '.tableau--periodes tbody tr'))
+        c.js('window.confirm = function () { return true; }')
+        c.js("document.querySelector('.tableau--periodes input[name=\"sel[]\"]').click(); document.querySelector('#lot-publier-le').value = '2031-09-15T09:00'; document.querySelector('#lot-periodes button[value=embargo]').click()")
+        attendre_page(c)
+        saine(c, 'liste des périodes après l\'embargo en masse')
+        k = phpj("echo json_encode(bd_ligne('SELECT publication, publier_le FROM periodes WHERE id = ?', [%d]));" % pid)
+        verifier('en masse : « Mettre sous embargo » avec une date programmée', k == {'publication': 'embargo', 'publier_le': '2031-09-15 09:00:00'}, k)
+        verifier('… la période a quitté data/agenda.js', 'periodes' not in phpj("echo json_encode(array_keys(export_agenda()));"))
+        aller(c, 'periodes', quand='tout', publication='embargo', type='production_lyrique')
+        verifier('filtres par publication et par type', c.js("document.querySelectorAll('.tableau--periodes tbody tr').length") == 1)
+        php("bd_modifier('periodes', ['publier_le' => date('Y-m-d H:i:s', time() - 60)], ['id' => %d]);" % pid)
+        verifier('échéance arrivée : periodes_publier_programmees() la publie', phpj("echo json_encode([periodes_publier_programmees(), bd_valeur('SELECT publication FROM periodes WHERE id = ?', [%d])]);" % pid) == [1, 'publie'])
+        aller(c, 'periode', id=pid)
+        saine(c, 'fiche de la période')
+        verifier('la fiche de la période porte la carte « Publication » et ses concerts', c.js("!!document.getElementById('publication') && document.querySelectorAll('#concerts .items li').length === 1"))
+        j = phpj("echo json_encode(array_column(journal_objet('periode', %d, 20), 'action'));" % pid)
+        verifier('le journal de la période : création, modification (concerts rattachés), statuts', 'creation' in j and 'modification' in j and 'statut' in j, j)
+    finally:
+        if pid:
+            php("periode_supprimer(%d);" % pid)
+        if cid:
+            php("concert_supprimer(%d);" % cid)
+        try:
+            php("try { publier(); } catch (ErreurPublication $e) { if (!str_contains($e->getMessage(), 'rien à publier')) throw $e; }")   # le site de la copie retrouve ses fichiers sans la période
+        except Exception as e:
+            print('  (republication du site : %r)' % e)
+
+
 def nettoyer():
     try:
         nettoyer_visuels()
@@ -1101,7 +1437,8 @@ def nettoyer():
 
 
 PARTIES = {'menu': partie_menu, 'bord': partie_bord, 'notifs': partie_notifs, 'veille': partie_veille, 'presse': partie_presse,
-           'visuels': partie_visuels, 'citations': partie_citations, 'ia': partie_ia, 'point': partie_point, 'ton': partie_ton, 'concerts': partie_concerts, 'concerts_masse': partie_concerts_masse, 'statuts': partie_statuts, 'lettre': partie_lettre, 'pages': partie_pages, 'versions': partie_versions}
+           'visuels': partie_visuels, 'citations': partie_citations, 'ia': partie_ia, 'point': partie_point, 'ton': partie_ton, 'concerts': partie_concerts, 'concerts_masse': partie_concerts_masse, 'statuts': partie_statuts, 'lettre': partie_lettre, 'pages': partie_pages, 'versions': partie_versions,
+           'publication': partie_publication, 'agent': partie_agent, 'espaces': partie_espaces, 'periodes': partie_periodes}
 
 
 def main():

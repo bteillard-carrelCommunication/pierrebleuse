@@ -23,6 +23,12 @@ const INSECABLE = "\u{00A0}";
  */
 const LIBELLES_SITE = [
     'disque' => ['agenda.disque', 'fr' => 'Disque', 'en' => 'Recording'],
+    'periode.production_lyrique' => ['agenda.periode.production_lyrique', 'fr' => 'Production lyrique', 'en' => 'Opera production'],
+    'periode.residence' => ['agenda.periode.residence', 'fr' => 'Résidence artistique', 'en' => 'Artistic residency'],
+    'periode.repetitions' => ['agenda.periode.repetitions', 'fr' => 'Répétitions', 'en' => 'Rehearsals'],
+    'periode.enregistrement' => ['agenda.periode.enregistrement', 'fr' => 'Enregistrement', 'en' => 'Recording sessions'],
+    'periode.tournee' => ['agenda.periode.tournee', 'fr' => 'Tournée', 'en' => 'Tour'],
+    'periode.autre' => ['agenda.periode.autre', 'fr' => 'Activité', 'en' => 'Activity'],
     'lire' => ['presse.lire', 'fr' => 'Lire l\'article', 'en' => 'Read the article'],
     'parcours.depuis' => ['parcours.depuis', 'fr' => 'depuis {annee}', 'en' => 'since {annee}'],
     'parcours.periode' => ['parcours.periode', 'fr' => '{debut} à {fin}', 'en' => '{debut} to {fin}'],
@@ -221,13 +227,24 @@ function zone_visuel(string $bloc): string
 function repli_agenda(array $agenda, string $langue): array
 {
     $evts = array_values(array_filter($agenda['evenements'] ?? [], fn($e) => !empty($e['representations'])));
-    if (!$evts) return ['<p class="agenda__vide bloc-plein" data-revele>' . site_html(site_libelle('vide', $langue)) . '</p>'];
-    $premiere = fn($e) => min(array_column($e['representations'], 'date'));
+    // les périodes d'activité (07/12/2026) : à leur début, dans la même liste, avec le dessin d'une plage (ligne--periode)
+    $periodes = array_values(array_filter($agenda['periodes'] ?? [], fn($p) => !empty($p['debut'])));
+    if (!$evts && !$periodes) return ['<p class="agenda__vide bloc-plein" data-revele>' . site_html(site_libelle('vide', $langue)) . '</p>'];
+    $premiere = fn($e) => !empty($e['periode']) ? $e['debut'] : min(array_column($e['representations'], 'date'));
+    $evts = array_merge($evts, array_map(fn($p) => $p + ['periode' => true], $periodes));
     $rangs = array_keys($evts);
     usort($rangs, fn($i, $j) => [$premiere($evts[$i]), $i] <=> [$premiere($evts[$j]), $j]);
     $l = ['<ol class="agenda__simple bloc-plein" data-revele>'];
     foreach ($rangs as $i) {
         $e = $evts[$i];
+        if (!empty($e['periode'])) {
+            $genre = site_libelle(isset(LIBELLES_SITE['periode.' . ($e['type'] ?? '')]) ? 'periode.' . $e['type'] : 'periode.autre', $langue);
+            $ou = implode(', ', array_filter([site_choisir($e['ville'] ?? '', $langue), site_choisir($e['pays'] ?? '', $langue)], 'strlen'));
+            $l[] = '  <li class="ligne ligne--periode"><span class="ligne__quand">' . site_html(site_plage($e['debut'], $e['fin'] ?? $e['debut'], $langue)) . '</span> '
+                . '<span class="ligne__ville">' . site_html($ou !== '' ? $ou : $genre) . '</span> '
+                . '<span class="ligne__titre">' . site_html($genre . ' · ' . site_choisir($e['titre'] ?? '', $langue)) . '</span></li>';
+            continue;
+        }
         $dates = array_column($e['representations'], 'date');
         sort($dates);
         if (($e['type'] ?? '') === 'disque') {

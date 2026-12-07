@@ -15,7 +15,10 @@ résultats des publications (Metricool), la veille et le courrier : la section �
 28/11/2026 » les décrit. Celle du 29/11/2026 sépare Concerts et Albums, fait chercher à l'IA les
 infos d'un concert ou d'un album, prépare les publications à partir de modèles (avec leur visuel
 généré), charge les mises en page des lettres et contrôle seule la parution des publications sur
-Metricool. Ce document décrit l'état qui en résulte.
+Metricool. Celle du 07/12/2026 (version 1.7, migration 023) ajoute le rôle « agent », le statut de
+publication des concerts (à valider, publié, sous embargo avec publication programmée, non publié), la
+vue « Espaces médias » et les périodes d'activité artistique, qui s'inscrivent dans l'agenda du site :
+la section « Évolutions du 07/12/2026 » les décrit. Ce document décrit l'état qui en résulte.
 
 Quatre règles tiennent tout le reste :
 
@@ -159,6 +162,37 @@ passe d'un bouton. Les migrations en place :
 | 018 | sources suivies de la veille (`veille_sources`), inscriptions à la lettre (`lettre_inscrits` : jeton, statut, Mailjet ; `lettre_tentatives`), quinze libellés du site | aucune : tables ajoutées, vides |
 | 019 | recette du 02/12/2026 : issue du mail de confirmation d'une inscription (`lettre_inscrits.mail_etat`, `mail_le`), libellés des vidéos, des citations et de la lettre, réglage `citations_duree` | aucune ; `lettre.merci` et `lettre.piege` ne sont réécrits que s'ils n'avaient pas été modifiés |
 | 020 | retour de préproduction du 02/12/2026 : table `pages_textes` (mentions légales, confidentialité, crédits, un texte par langue, repris des pages du site ; textes de départ dans `sql/migrations/donnees/020-pages/`), libellés des réglettes de volume (`lecteur.volume`, `video.volume`) |
+| 021 | suivi de la consommation de l'IA (`appels_ia.recherches`, index sur la date), nettoyage du journal (anciennes empreintes de mot de passe) | les lignes du journal concernées sont masquées |
+| 022 | envoi d'une lettre par Mailjet depuis Pupitre (`communications.mailjet_brouillon`, `mailjet_liste`, `mailjet_etat`, `mailjet_le`) | aucune : colonnes ajoutées, vides |
+| 023 | rôle « agent » (`comptes.role` élargi), statut de publication des concerts (`concerts.publication`, `publier_le` ; `publie` tenu en miroir), périodes d'activité (`periodes`, `periodes_concerts`), neuf libellés `agenda.periode.*` | chaque concert publié devient « publié », chaque concert dépublié « non publié » : rien ne change sur le site |
+
+## Évolutions du 07/12/2026 (version 1.7)
+
+Cahier des charges : `docs/APPROCHE-TECHNIQUE-2026-12-07.md` (analyse de l'existant et approche retenue).
+
+- **Rôle « agent »** (`inclus/droits.php`, `NAVIGATION_AGENT` dans `inclus/navigation.php`, `pages/agent.php`). Un menu à
+  quatre entrées : Tableau de bord, Concerts (concerts et périodes d'activité), Espaces médias, Annuaire. Droits : `agent`,
+  `aide`, `agenda`, `annuaire`, `depots`, rien d'autre ; `index.php` refuse les autres écrans (403), et les actions qui
+  touchent à l'IA ou à la communication sur les écrans partagés sont gardées par `peut()`. Un agent se connecte par mot de
+  passe (`role_par_mot_de_passe()`). Son tableau de bord : repères du point de l'équipe, prochains concerts, concerts et
+  périodes à valider (validation en masse), embargos et publications programmées, espaces médias et concerts sans espace.
+- **Publication des concerts** (`inclus/agenda.php` : `PUBLICATIONS`, `publication_changer()`, `concerts_publier_programmes()`).
+  `concerts.publication` : `a_valider`, `publie`, `embargo`, `non_publie` ; `concerts.publier_le` : la publication programmée.
+  La colonne `publie` reste, en miroir (`1` ⇔ `publie`) : tout ce qui lisait `publie = 1` continue de fonctionner, et le site ne
+  reçoit que les concerts « publiés ». Un concert nouveau, importé ou dupliqué naît « à valider ». « Valider et publier » annonce
+  les dates encore « connues » (si aucune n'est déjà annoncée). La publication programmée est faite par les travaux réguliers
+  (`travaux_reguliers()`, tâche `programmees`) et signée « publication programmée » au journal. Carte « Publication »
+  (`publication_carte()`, gabarits/composants.php) sur la fiche ; gestes en masse sur la liste ; filtre « Publication ».
+- **Espaces médias** (`pages/agenda/espaces.php`, `depots_espaces()` et `depot_mail()` dans `inclus/depot.php`). La vue de tous
+  les concerts et de leur zone de dépôt ; « Générer » (un par un ou en masse) passe par `depot_de_concert($id, true)`, qui rend
+  la zone existante : jamais deux espaces. « Préparer le mail » est un `mailto:` construit avec le texte de l'invitation.
+- **Périodes d'activité** (`inclus/periodes.php`, `pages/agenda/periodes.php`, `pages/agenda/periode.php`). Tables `periodes`
+  (titre, type, début, fin, institution, lieu, ville, pays, description, visuel, publication, publier_le) et `periodes_concerts`.
+  Exportées sous la clé `periodes` de `data/agenda.js` (seulement les publiées, avec les clés de leurs concerts publiés) ; le
+  site les prépare (`preparerPeriode()`, `js/agenda.js`) et les dessine comme des plages dans l'agenda (accueil, page des
+  concerts, repli sans script), sans toucher aux animations. Libellés `agenda.periode.*` (migration 023, repli dans `contenu.js`).
+- **Tests** : `tests/recette.py publication agent espaces periodes` (117 contrôles), écrans ajoutés à `tests/parcours.py`,
+  contrôle des périodes dans `outils/tests-site.py`.
 
 ## Tâches de fond et cron
 

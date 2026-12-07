@@ -26,7 +26,7 @@ function notifications_lire(): array
     $GLOBALS['notifications_perimees'] = false;
     $n = [];
     $base = chemin_pupitre() . '/index.php?';
-    $icones = ['technique' => 'alerte', 'embargo' => 'embargo', 'parution' => 'alerte', 'proche' => 'concerts', 'publication' => 'brouillon', 'communication' => 'communication', 'source' => 'lien',
+    $icones = ['technique' => 'alerte', 'embargo' => 'embargo', 'validation' => 'coche', 'parution' => 'alerte', 'proche' => 'concerts', 'publication' => 'brouillon', 'communication' => 'communication', 'source' => 'lien',
         'lieu' => 'lieu', 'connue' => 'horloge', 'doublon' => 'copier', 'orchestre' => 'orchestres', 'site' => 'publier', 'echeance' => 'horloge', 'extrait' => 'import', 'vide' => 'textes',
         'apercu' => 'oeil', 'lettre' => 'newsletter', 'depot' => 'depot', 'veille' => 'veille', 'courrier' => 'courrier', 'social' => 'mesures'];
     try {

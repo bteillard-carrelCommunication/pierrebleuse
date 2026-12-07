@@ -48,7 +48,7 @@ if (est_post()) {
         rediriger(url('comptes'));
     }
 }
-$comptes = bd_lignes("SELECT * FROM comptes ORDER BY actif DESC, FIELD(role, 'pilote', 'editeur', 'artiste'), nom");
+$comptes = bd_lignes("SELECT * FROM comptes ORDER BY actif DESC, FIELD(role, 'pilote', 'editeur', 'agent', 'artiste'), nom");
 ?>
 <div class="titre"><h1>Comptes</h1></div>
 <?php if ($erreurs): ?><ul class="erreurs"><?php foreach ($erreurs as $m): ?><li><?= e($m) ?></li><?php endforeach; ?></ul><?php endif; ?>

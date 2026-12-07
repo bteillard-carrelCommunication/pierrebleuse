@@ -428,6 +428,11 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 1.15rem; height
 .tableau--agenda.tableau--cochable thead th:nth-child(6) { width: 10.5rem; }
 .tableau--agenda.tableau--cochable thead th:nth-child(7) { width: 12.5rem; }
 .tableau--cochable .tableau__case input { width: 1.1rem; height: 1.1rem; margin: 0; vertical-align: middle; }
+/* Espaces médias (07/12) : quatre colonnes de données ; le concert prend la place qui reste */
+.tableau--espaces thead th.tableau__col-dates { width: 7rem; }
+.tableau--espaces thead th.tableau__col-espace { width: 16.5rem; }   /* ≥ 220 px utiles : les puces et la ligne d'invitation tiennent */
+.tableau--espaces thead th.tableau__col-lien { width: 21rem; }
+.tableau--espaces .champ--lien { width: 100%; box-sizing: border-box; margin-bottom: .35rem; }
 @container (max-width: 62rem) {
   .tableau--agenda.tableau--cochable > tbody > tr { grid-template-columns: 1.6rem 6.5rem auto minmax(0, 1fr) auto; grid-template-areas: "case date titre titre statut" "case date lieu lieu lieu" "case date heure maison maison"; }
   .tableau--agenda.tableau--cochable > tbody > tr > :nth-child(1) { grid-area: case; width: auto; text-align: left; font-size: inherit; color: inherit; }
@@ -517,6 +522,12 @@ a.item__titre, a.liste-dates__titre, .items > li > a { min-height: 1.5rem; align
 .puce--erreur { background: var(--erreur-doux); color: var(--erreur-encre); }
 .puce--accent { background: var(--primaire-doux); color: var(--primaire-encre); }
 .puce--info { background: var(--info-doux); color: var(--info-encre); }
+/* publication d'un concert ou d'une période (07/12/2026) : la carte « Publication » de la fiche, ses gestes et le champ d'échéance */
+.publication__gestes { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.75rem; }
+.publication__gestes form { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.publication__gestes input[type="datetime-local"], .lot input[type="datetime-local"] { min-height: 2rem; padding: 0.2rem 0.5rem; font: inherit; font-size: var(--t-sm); }
+.plage { display: inline-block; min-width: 4rem; height: 0.4rem; border-radius: 999px; background: linear-gradient(90deg, var(--primaire) 0 55%, var(--primaire-doux)); vertical-align: middle; }
+.tableau--periodes .plage { margin-top: 0.3rem; display: block; }
 /* étiquette de catégorie : pilule blanche, bordure d'un trait, pastille de 10 px */
 .etiquette { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2rem; padding: 0 0.75rem; background: var(--surface); border: 1px solid var(--trait); border-radius: var(--r-rond); font: 600 var(--t-sm)/1 var(--police); color: var(--texte); white-space: nowrap; }
 .etiquette::before { content: ""; width: 0.625rem; height: 0.625rem; border-radius: 50%; background: var(--primaire); }

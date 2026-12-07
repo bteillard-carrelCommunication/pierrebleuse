@@ -690,6 +690,27 @@ main a.concert-fiche__article[href]:hover .concert-fiche__citation, main a.conce
   .tableau__presse { margin-left: 0; }
   .rang__suite { text-align: left; }
 }
+/* ------- périodes d'activité (07/12/2026) : une production, une résidence, une tournée… prennent place dans la
+   chronologie de l'agenda avec le dessin d'une PLAGE, pas d'une date : la fiche porte un trait continu (pas de point),
+   la ligne du tableau une barre fine sous ses dates, la liste de repli une barre devant. Mêmes couleurs, même grille. */
+.fiche--periode::before { width: 16px; height: 3px; border-radius: 2px; top: 1px; box-shadow: none; background: rgba(197, 205, 214, .85); }
+.fiche--periode::after { left: 20px; height: 3px; top: 1px; border-radius: 2px; background: linear-gradient(to right, rgba(197, 205, 214, .55), rgba(197, 205, 214, .06)); }
+.fiche__plage { display: block; margin-top: .2rem; font-size: .7rem; letter-spacing: .16em; text-transform: uppercase; color: var(--froid); }
+.fiche__genre { display: inline-block; margin-bottom: .6rem; font-size: .6rem; letter-spacing: .24em; text-transform: uppercase; color: var(--muted); }
+.fiche__genre + .fiche__titre { margin-top: .2rem; }
+.fiche--periode .fiche__visuel { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; margin: .2rem 0 .9rem; filter: saturate(.85); }
+.tableau__periode > * { background: linear-gradient(to right, rgba(197, 205, 214, .045), rgba(197, 205, 214, 0)); }
+.tableau__periode .tableau__date { color: rgba(241, 236, 228, .86); }
+.tableau__barre { display: block; height: 3px; margin-top: .5rem; border-radius: 2px; background: linear-gradient(to right, rgba(197, 205, 214, .7), rgba(197, 205, 214, .1)); }
+.tableau__genre { display: block; font-size: .6rem; letter-spacing: .24em; text-transform: uppercase; color: var(--muted); margin-bottom: .2rem; }
+.tableau__periode.est-ouverte > * { background: rgba(197, 205, 214, .09); }
+.periode-fiche__concerts { list-style: none; margin-top: .45rem; font-size: .8rem; line-height: 1.5; }
+.periode-fiche__concerts li + li { margin-top: .25rem; }
+.periode-fiche__concerts .lien { font-size: .8rem; }
+.ligne--periode { position: relative; padding-left: 1.6rem; }
+.ligne--periode::before { content: ''; position: absolute; left: 0; top: 1.1rem; width: 1rem; height: 3px; border-radius: 2px; background: rgba(197, 205, 214, .7); }
+.ligne--periode .ligne__quand { color: rgba(241, 236, 228, .86); }
+@media (max-width: 720px) { .ligne--periode { padding-left: 1.4rem; } }
 /* repli sans JavaScript : la liste simple de l'agenda */
 .agenda__simple { list-style: none; }
 .agenda__simple .ligne {

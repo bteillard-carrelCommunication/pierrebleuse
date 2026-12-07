@@ -586,7 +586,7 @@ def partie_regles(c):
         concert = int(php('[$id, $e] = concert_enregistrer(null, ["titre_en" => "%s", "ensemble_en" => "", "ville_en" => "Paris", "salle_en" => "Salle d\'essai",'
                           ' "reps" => [["date" => "%s", "heure" => "20:00"], ["date" => "2031-06-12", "heure" => "20:00"], ["date" => "2031-09-03", "heure" => "20:00"]]]);'
                           ' if ($e) { fwrite(STDERR, implode(" ", $e)); exit(1); }'
-                          ' bd_requete("UPDATE representations SET statut = \'annoncee\' WHERE concert_id = ?", [$id]); bd_requete("UPDATE concerts SET temps_fort = 1, publie = 1 WHERE id = ?", [$id]); echo $id;'
+                          ' bd_requete("UPDATE representations SET statut = \'annoncee\' WHERE concert_id = ?", [$id]); bd_requete("UPDATE concerts SET temps_fort = 1, publie = 1, publication = \'publie\' WHERE id = ?", [$id]); echo $id;'
                           % (TITRE, dans_dix_jours)))
         cle_i, cle_f = 'annonce:c%d:instagram' % concert, 'annonce:c%d:facebook' % concert
 
@@ -1045,7 +1045,8 @@ def partie_modeles(c):
         def concert(titre, jours, statut, avec_programme=True):
             return int(php('[$id, $e] = concert_enregistrer(null, ["titre_en" => "%s", "ensemble_en" => "Orchestre d\'essai des modèles", "salle_en" => "Salle d\'essai", "ville_en" => "Villeessai", "pays_en" => "France",'
                            ' "reps" => [["date" => "%s", "heure" => "20:00"]]%s]); if ($e) { fwrite(STDERR, implode(" ", $e)); exit(1); }'
-                           ' bd_requete("UPDATE representations SET statut = \'%s\' WHERE concert_id = ?", [$id]); echo $id;'
+                           ' bd_requete("UPDATE representations SET statut = \'%s\' WHERE concert_id = ?", [$id]);'
+                           ' bd_requete("UPDATE concerts SET publie = 1, publication = \'publie\' WHERE id = ?", [$id]); echo $id;'      # 07/12 : un concert naît « à valider » ; ici, il est publié
                            % (titre, dans(jours), ', "prog" => [["compositeur_en" => "Claude Debussy", "oeuvre_en" => "La Mer"]]' if avec_programme else '', statut)))
         futur = concert(TITRE, 20, 'annoncee')
         passe = concert(PASSE, -10, 'publiee')

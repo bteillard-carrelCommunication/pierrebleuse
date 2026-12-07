@@ -577,5 +577,41 @@ window.LIBELLES = {
   "ouverture.demarrer": {
     "en": "Click to start",
     "fr": "Cliquez pour commencer"
+  },
+  "agenda.periode.production_lyrique": {
+    "en": "Opera production",
+    "fr": "Production lyrique"
+  },
+  "agenda.periode.residence": {
+    "en": "Artistic residency",
+    "fr": "Résidence artistique"
+  },
+  "agenda.periode.repetitions": {
+    "en": "Rehearsals",
+    "fr": "Répétitions"
+  },
+  "agenda.periode.enregistrement": {
+    "en": "Recording sessions",
+    "fr": "Enregistrement"
+  },
+  "agenda.periode.tournee": {
+    "en": "Tour",
+    "fr": "Tournée"
+  },
+  "agenda.periode.autre": {
+    "en": "Other activity",
+    "fr": "Autre activité"
+  },
+  "agenda.periode.encours": {
+    "en": "Ongoing",
+    "fr": "En cours"
+  },
+  "agenda.periode.concerts": {
+    "en": "Concerts in this period",
+    "fr": "Concerts de cette période"
+  },
+  "agenda.periode.periode": {
+    "en": "Period",
+    "fr": "Période"
   }
 };

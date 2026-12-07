@@ -81,7 +81,8 @@ function publication_medias(string $racine): array
         bd_colonne('SELECT media_id FROM musiques WHERE media_id IS NOT NULL AND publie = 1'),
         bd_colonne('SELECT media_id FROM telechargements WHERE media_id IS NOT NULL'),
         bd_colonne('SELECT a.logo_id FROM articles p JOIN annuaire a ON a.id = p.media_id WHERE a.logo_id IS NOT NULL AND p.publie = 1'),
-        bd_colonne('SELECT logo_id FROM distinctions WHERE logo_id IS NOT NULL AND publie = 1')
+        bd_colonne('SELECT logo_id FROM distinctions WHERE logo_id IS NOT NULL AND publie = 1'),
+        bd_table_existe('periodes') ? bd_colonne("SELECT media_id FROM periodes WHERE media_id IS NOT NULL AND publication = 'publie'") : []
     );
     $copies = [];
     $medias = medias_par_id();

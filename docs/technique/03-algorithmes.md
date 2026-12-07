@@ -110,7 +110,7 @@ L'écran suit l'avancement par `ajax/tache.php`, toutes les 2 secondes.
 | Ordre | Travail | Fréquence |
 |---|---|---|
 | 1 | Exécuter les tâches en attente (10 au plus) | chaque tour |
-| 2 | Travaux réguliers (`travaux_reguliers()`) : envoyer le point de l'équipe s'il est dû (le jour dit, à partir de l'heure dite, une fois) ; purger les aperçus expirés ; inviter à déposer les images des concerts du lendemain (à partir de 9 h) ; appliquer les règles de préparation ; lancer le contrôle des parutions ; déposer une tâche si des sources de veille sont dues | chaque tour |
+| 2 | Travaux réguliers (`travaux_reguliers()`) : publier les concerts et les périodes d'activité dont la publication programmée est échue (`concerts_publier_programmes()`, `periodes_publier_programmees()`, clé `programmees`, version 1.7) ; envoyer le point de l'équipe s'il est dû (le jour dit, à partir de l'heure dite, une fois) ; purger les aperçus expirés ; inviter à déposer les images des concerts du lendemain (à partir de 9 h) ; appliquer les règles de préparation ; lancer le contrôle des parutions ; déposer une tâche si des sources de veille sont dues | chaque tour |
 | 3 | Exécuter de nouveau les tâches, si l'étape 2 en a déposé | si besoin |
 | 4 | Relever la boîte IMAP et suivre les envois Mailjet | toutes les 30 minutes |
 | 5 | Travaux de nuit | une fois par jour |

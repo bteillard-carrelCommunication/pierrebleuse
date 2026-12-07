@@ -56,9 +56,12 @@ function journaliser(string $action, string $type, ?int $id, string $libelle, ?a
     [$avant, $apres] = [journal_masquer($avant), journal_masquer($apres)];
     $c = en_cli() ? null : compte();
     $json = fn($v) => $v === null ? null : json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    // un travail fait par Pupitre lui-même (publication programmée arrivée à échéance…) se signe de son nom, pas de celui du compte
+    // dont la requête a déclenché les travaux réguliers : $GLOBALS['journal_auteur'] le pose le temps de ce travail
+    $auteur = isset($GLOBALS['journal_auteur']) && is_string($GLOBALS['journal_auteur']) ? $GLOBALS['journal_auteur'] : null;
     bd_inserer('journal', [
-        'compte_id' => $c['id'] ?? null,
-        'compte_nom' => $c['nom'] ?? (en_cli() ? 'ligne de commande' : ''),
+        'compte_id' => $auteur !== null ? null : ($c['id'] ?? null),
+        'compte_nom' => $auteur ?? ($c['nom'] ?? (en_cli() ? 'ligne de commande' : '')),
         'action' => $action,
         'objet_type' => $type,
         'objet_id' => $id,

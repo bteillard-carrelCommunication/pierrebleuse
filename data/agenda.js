@@ -1,6 +1,6 @@
 /* Généré par Pupitre, ne pas modifier à la main. */
 window.AGENDA_DONNEES = {
-  "version": "2026-11-28",
+  "version": "2026-12-07",
   "note": "Uniquement des représentations annoncées par leur organisateur, de concerts publiés. Tout champ texte est soit une chaîne (le texte anglais, qui vaut pour toutes les langues), soit un objet {en, fr, …}. Une tournée porte ville, pays, salle et lien dans chaque représentation. Dates et heures locales de la salle.",
   "maisons": {
     "eic": "Ensemble intercontemporain",

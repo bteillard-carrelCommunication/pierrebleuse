@@ -6,11 +6,14 @@
  * main. Seules les représentations annoncées ou publiées sortent dans les fichiers du site.
  * Les dates et les heures sont celles de la salle : elles ne sont jamais converties.
  *
- * Un concert est un objet à part entière, avec sa fiche : une production et toutes ses dates. Il
- * se dépublie d'un geste sans rien perdre (colonne publie) : aucune de ses dates ne sort alors,
- * quel que soit leur statut, et il revient tel quel quand on le republie. « À la une » (colonne
- * temps_fort) est une marque éditoriale indépendante de la publication. Il peut être associé à
- * plusieurs orchestres (inclus/orchestres.php) et, plus tard, à des articles de presse.
+ * Un concert est un objet à part entière, avec sa fiche : une production et toutes ses dates. Il porte
+ * un STATUT DE PUBLICATION (07/12/2026, colonne publication : à valider, publié, sous embargo, non
+ * publié), la commande d'ensemble : seul un concert « publié » sort sur le site, pour ses dates
+ * annoncées ou publiées. La colonne publie (0/1) est tenue en miroir de ce statut pour tout ce qui la
+ * lit. Sous embargo, une échéance (publier_le) le publie de lui-même (travaux réguliers). Un nouveau
+ * concert naît « à valider ». « À la une » (colonne temps_fort) est une marque éditoriale indépendante
+ * de la publication. Il peut être associé à plusieurs orchestres (inclus/orchestres.php) et à des
+ * articles de presse.
  */
 
 defined('PUPITRE') or exit;
@@ -50,6 +53,124 @@ function statuts_possibles(string $actuel): array
         'annulee' => ['connue', 'embargo', 'annoncee'],
         default => [],
     };
+}
+
+/**
+ * Statuts de publication d'un concert (et d'une période d'activité, inclus/periodes.php) : la commande d'ensemble,
+ * indépendante du statut de chaque date. Un concert qui n'est pas « publié » ne sort dans aucun fichier du site.
+ */
+const PUBLICATIONS = ['a_valider' => 'À valider', 'publie' => 'Publié', 'embargo' => 'Sous embargo', 'non_publie' => 'Non publié'];
+
+const PUBLICATIONS_SENS = [
+    'a_valider' => 'Enregistré, pas encore relu : ne sort pas sur le site tant qu\'il n\'est pas validé et publié.',
+    'publie' => 'Visible sur le site, pour ses dates annoncées ou publiées, à la prochaine publication du site.',
+    'embargo' => 'Retenu jusqu\'à une date programmée, ou jusqu\'à une validation à la main. Ne sort pas sur le site.',
+    'non_publie' => 'Volontairement masqué : ne sort pas sur le site. Rien n\'est supprimé.',
+];
+
+/** La classe de la puce de chaque statut de publication (etiquette_publication). */
+const PUBLICATIONS_CLASSES = ['a_valider' => 'puce--alerte', 'publie' => 'puce--ok', 'embargo' => 'puce--info', 'non_publie' => ''];
+
+/** Les gestes : statut de publication visé => libellé du bouton. */
+const PUBLICATIONS_GESTES = [
+    'publie' => 'Valider et publier',
+    'embargo' => 'Mettre sous embargo',
+    'non_publie' => 'Ne pas publier',
+    'a_valider' => 'Remettre à valider',
+];
+
+/** Statuts de publication qu'une personne peut poser depuis le statut actuel. */
+function publications_possibles(string $actuel): array
+{
+    return match ($actuel) {
+        'a_valider' => ['publie', 'embargo', 'non_publie'],
+        'publie' => ['non_publie', 'embargo', 'a_valider'],
+        'embargo' => ['publie', 'non_publie', 'a_valider'],
+        'non_publie' => ['publie', 'embargo', 'a_valider'],
+        default => [],
+    };
+}
+
+/**
+ * Une échéance de publication saisie (« 2027-03-01 », « 2027-03-01 10:00 », « 2027-03-01T10:00 ») : l'horodatage pour la
+ * base ; null si vide ; false si illisible.
+ */
+function publier_le_lire(string $s)
+{
+    $s = trim(str_replace('T', ' ', $s));
+    if ($s === '') return null;
+    if (preg_match('/^(\d{4}-\d{2}-\d{2})(?: (\d{1,2}):(\d{2})(?::\d{2})?)?$/', $s, $m) && date_valide($m[1]) && (!isset($m[2]) || ((int) $m[2] < 24 && (int) $m[3] < 60))) {
+        return $m[1] . ' ' . (isset($m[2]) ? sprintf('%02d:%s', (int) $m[2], $m[3]) : '00:00') . ':00';
+    }
+    return false;
+}
+
+/**
+ * Change le statut de publication d'un concert (table concerts) ou d'une période (table periodes).
+ * $champs['publier_le'] : l'échéance d'une mise sous embargo (facultative ; '' l'efface ; ignorée pour les autres statuts) ;
+ * sans cette clé, un embargo garde son échéance. $automatique : fait par Pupitre lui-même (échéance arrivée), signé
+ * « publication programmée » au journal. Un concert qui devient « publié » sans aucune date annoncée voit ses dates
+ * « connues » annoncées (concert_dates_annoncer). Rend un message d'erreur, ou null. Rien n'est écrit si rien ne change.
+ */
+function publication_changer(string $table, int $id, string $nouveau, array $champs = [], bool $automatique = false): ?string
+{
+    $type = $table === 'periodes' ? 'periode' : 'concert';
+    if (!isset(PUBLICATIONS[$nouveau])) return 'Statut de publication inconnu.';
+    $o = bd_ligne('SELECT * FROM ' . bd_nom($table) . ' WHERE id = ?', [$id]);
+    if (!$o) return $type === 'periode' ? 'Période introuvable.' : 'Concert introuvable.';
+    $echeance = publier_le_lire((string) ($champs['publier_le'] ?? ''));
+    if ($echeance === false) return 'La date de publication programmée est illisible (AAAA-MM-JJ, avec l\'heure si l\'on veut).';
+    if ($nouveau !== 'embargo') $echeance = null;
+    elseif (!array_key_exists('publier_le', $champs)) $echeance = $o['publier_le'];
+    $avant = ['publication' => $o['publication'], 'publier_le' => $o['publier_le']];
+    $apres = ['publication' => $nouveau, 'publier_le' => $echeance];
+    if ($avant == $apres) return null;
+    if ($automatique) $GLOBALS['journal_auteur'] = 'publication programmée';
+    try {
+        bd_transaction(function () use ($table, $type, $id, $o, $nouveau, $avant, $apres) {
+            $maj = $apres;
+            if ($table === 'concerts') $maj['publie'] = $nouveau === 'publie' ? 1 : 0;
+            bd_modifier($table, $maj, ['id' => $id]);
+            journaliser('statut', $type, $id, (string) $o['titre_en'], $avant, $apres);
+            if ($table === 'concerts' && $nouveau === 'publie') concert_dates_annoncer($id, (string) $o['titre_en']);
+        });
+    } finally {
+        unset($GLOBALS['journal_auteur']);
+    }
+    $GLOBALS['donnees_modifiees'] = true;
+    return null;
+}
+
+/**
+ * Un concert que l'on publie sans qu'aucune de ses dates ne soit annoncée ni publiée ne ferait rien paraître : ses dates
+ * « connues » passent à « annoncée », le lien source manquant repris de la page de l'organisateur (sinon l'alerte
+ * « annoncée sans lien source » le dira). Si des dates sont déjà annoncées, les autres ne sont pas touchées : le mélange
+ * est voulu (une date encore sous embargo dans une série). Rend le nombre de dates annoncées.
+ */
+function concert_dates_annoncer(int $id, string $titre): int
+{
+    if ((int) bd_valeur("SELECT COUNT(*) FROM representations WHERE concert_id = ? AND statut IN ('annoncee', 'publiee')", [$id])) return 0;
+    $page = (string) bd_valeur('SELECT page_organisateur FROM concerts WHERE id = ?', [$id]);
+    $n = 0;
+    foreach (bd_lignes("SELECT * FROM representations WHERE concert_id = ? AND statut = 'connue' ORDER BY date, id", [$id]) as $r) {
+        $maj = ['statut' => 'annoncee'];
+        if ($r['lien_source'] === '' && $page !== '') $maj['lien_source'] = $page;
+        bd_modifier('representations', $maj, ['id' => $r['id']]);
+        journaliser('statut', 'concert', $id, $titre . ', ' . date_fr($r['date']), ['statut' => 'connue'], ['statut' => 'annoncee']);
+        $n++;
+    }
+    return $n;
+}
+
+/** Les concerts sous embargo dont l'échéance est arrivée : publiés, sans personne (travaux réguliers). Rend leur nombre. */
+function concerts_publier_programmes(): int
+{
+    if (!bd_colonne_existe('concerts', 'publication')) return 0;
+    $n = 0;
+    foreach (bd_colonne("SELECT id FROM concerts WHERE publication = 'embargo' AND publier_le IS NOT NULL AND publier_le <= ? ORDER BY publier_le, id", [date('Y-m-d H:i:s')]) as $id) {
+        if (publication_changer('concerts', (int) $id, 'publie', [], true) === null) $n++;
+    }
+    return $n;
 }
 
 function concert_lire(int $id): ?array
@@ -204,7 +325,7 @@ function concert_cle(string $titre, ?int $sauf = null): string
  * Ne sont PAS copiés, parce qu'ils tiennent à l'original : le statut des dates (toutes redeviennent « connues » : rien ne
  * sort sur le site sans une nouvelle annonce), leur lien source, leur embargo, la marque « à la une », les notes de
  * l'artiste, la zone de dépôt, les actions de communication, les articles de presse liés.
- * La copie naît DÉPUBLIÉE, avec un identifiant à elle. Rend l'identifiant du nouveau concert.
+ * La copie naît « À VALIDER » (non publiée), avec un identifiant à elle. Rend l'identifiant du nouveau concert.
  */
 function concert_dupliquer(int $id): int
 {
@@ -219,6 +340,7 @@ function concert_dupliquer(int $id): int
         $d = array_diff_key($c, array_flip(['id', 'cree_le', 'modifie_le']));
         $d['cle'] = concert_cle((string) $c['titre_en']);
         $d['publie'] = 0;
+        if (array_key_exists('publication', $d)) { $d['publication'] = 'a_valider'; $d['publier_le'] = null; }
         $d['temps_fort'] = 0;
         $d['notes_internes'] = trim('Copie de « ' . preg_replace('/\*/', '', (string) $c['titre_en']) . ' » (' . $c['cle'] . '), faite le ' . date_fr(aujourdhui()) . ".\n" . (string) $c['notes_internes']);
         $n = bd_inserer('concerts', $d);
@@ -275,6 +397,7 @@ function agenda_representations(array $filtres = []): array
     if (!empty($filtres['maison'])) { $ou[] = 'c.maison_id = ?'; $p[] = (int) $filtres['maison']; }
     if (!empty($filtres['type'])) { $ou[] = 'c.type = ?'; $p[] = $filtres['type']; }
     if (!empty($filtres['type_sauf'])) { $ou[] = 'c.type <> ?'; $p[] = $filtres['type_sauf']; }
+    if (!empty($filtres['publication']) && isset(PUBLICATIONS[$filtres['publication']])) { $ou[] = 'c.publication = ?'; $p[] = $filtres['publication']; }
     if (!empty($filtres['du'])) { $ou[] = 'r.date >= ?'; $p[] = $filtres['du']; }
     if (!empty($filtres['au'])) { $ou[] = 'r.date <= ?'; $p[] = $filtres['au']; }
     if (!empty($filtres['q'])) {
@@ -282,7 +405,7 @@ function agenda_representations(array $filtres = []): array
         $q = '%' . $filtres['q'] . '%';
         array_push($p, $q, $q, $q, $q, $q);
     }
-    $sql = "SELECT r.*, c.cle, c.type, c.titre_en, c.ensemble_en, c.maison_id, c.fuseau, c.temps_fort, c.publie,
+    $sql = "SELECT r.*, c.cle, c.type, c.titre_en, c.ensemble_en, c.maison_id, c.fuseau, c.temps_fort, c.publie, c.publication, c.publier_le,
                    COALESCE(NULLIF(r.salle_en, ''), c.salle_en) AS lieu_salle,
                    COALESCE(NULLIF(r.ville_en, ''), c.ville_en) AS lieu_ville,
                    COALESCE(NULLIF(r.pays_en, ''), c.pays_en) AS lieu_pays
@@ -402,6 +525,8 @@ function concert_enregistrer(?int $id, array $f): array
         $d['type'] = concert_nature($id, $d, $reps, (string) ($f['type'] ?? ''));
         if ($id === null) {
             $d['cle'] = concert_cle($d['titre_en']);
+            // un nouveau concert attend sa validation : il ne sort pas sur le site tant que personne ne l'a publié
+            if (bd_colonne_existe('concerts', 'publication')) { $d['publication'] = 'a_valider'; $d['publie'] = 0; }
             $id = objet_enregistrer('concerts', null, $d, 'concert', $d['titre_en']);
         } else {
             objet_enregistrer('concerts', $id, $d, 'concert', $d['titre_en']);
@@ -470,14 +595,15 @@ function concert_enregistrer(?int $id, array $f): array
     }), []];
 }
 
-/** Publie ou dépublie un concert : rien n'est supprimé, ses dates gardent leur statut. */
+/**
+ * Publie ou dépublie un concert (publié ⇄ non publié) : l'ancien geste, gardé pour ce qui l'appelle encore ; il passe par
+ * le statut de publication (publication_changer). Rend vrai si quelque chose a changé.
+ */
 function concert_publier(int $id, bool $publie): bool
 {
-    $c = bd_ligne('SELECT id, titre_en, publie FROM concerts WHERE id = ?', [$id]);
-    if (!$c || (bool) $c['publie'] === $publie) return false;
-    bd_modifier('concerts', ['publie' => $publie ? 1 : 0], ['id' => $id]);
-    journaliser('statut', 'concert', $id, $c['titre_en'], ['publie' => (int) $c['publie']], ['publie' => $publie ? 1 : 0]);
-    return true;
+    $actuel = bd_valeur('SELECT publication FROM concerts WHERE id = ?', [$id]);
+    if ($actuel === null || (($actuel === 'publie') === $publie)) return false;
+    return publication_changer('concerts', $id, $publie ? 'publie' : 'non_publie') === null;
 }
 
 /** Relie chaque participant d'un concert aux fiches de l'annuaire qui portent son nom. */

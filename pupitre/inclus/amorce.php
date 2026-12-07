@@ -18,6 +18,7 @@ require_once __DIR__ . '/courrier.php';
 require_once __DIR__ . '/connexion.php';
 require_once __DIR__ . '/annuaire.php';
 require_once __DIR__ . '/agenda.php';
+require_once __DIR__ . '/periodes.php';
 require_once __DIR__ . '/orchestres.php';
 require_once __DIR__ . '/medias.php';
 require_once __DIR__ . '/contenus.php';

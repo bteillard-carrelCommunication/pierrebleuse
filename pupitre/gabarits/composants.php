@@ -187,6 +187,59 @@ function etiquette_statut(string $statut): string
     return '<span class="statut statut--' . e($statut) . '" title="' . e(STATUTS_SENS[$statut] ?? '') . '">' . e(STATUTS[$statut] ?? $statut) . '</span>';
 }
 
+/**
+ * Statut de publication d'un concert ou d'une période (PUBLICATIONS, inclus/agenda.php) : une puce, le sens en infobulle ;
+ * sous embargo avec une échéance, la date de publication programmée à sa suite.
+ */
+function etiquette_publication(string $statut, ?string $publier_le = null): string
+{
+    $s = '<span class="puce ' . e(PUBLICATIONS_CLASSES[$statut] ?? '') . '" title="' . e(PUBLICATIONS_SENS[$statut] ?? '') . '">' . e(mb_strtolower(PUBLICATIONS[$statut] ?? $statut)) . '</span>';
+    if ($statut === 'embargo' && $publier_le) $s .= ' <span class="discret">publication le ' . e(horodatage_fr($publier_le)) . '</span>';
+    return $s;
+}
+
+/** Une échéance de la base (« 2027-03-01 10:00:00 ») telle qu'un champ datetime-local l'attend (« 2027-03-01T10:00 »). */
+function publier_le_champ(?string $dt): string
+{
+    return $dt ? str_replace(' ', 'T', substr($dt, 0, 16)) : '';
+}
+
+/**
+ * La carte « Publication » d'un concert ou d'une période : le statut et son sens, l'échéance d'un embargo (à programmer, à
+ * modifier, à annuler), les gestes possibles depuis ce statut (publications_possibles). Chaque geste envoie action=publication,
+ * statut=… et, pour un embargo, publier_le ; la page qui l'affiche traite cet envoi avec publication_changer().
+ * $o : la ligne (publication, publier_le) ; $note : une phrase ajoutée sous le statut (ce qui manque pour annoncer, par exemple).
+ */
+function publication_carte(array $o, string $note = ''): string
+{
+    $statut = (string) ($o['publication'] ?? 'a_valider');
+    $echeance = $o['publier_le'] ?? null;
+    $s = '<div class="carte" id="publication"><div class="carte__tete"><h2>Publication</h2>' . etiquette_publication($statut) . '</div>'
+        . '<p class="aide">' . e(PUBLICATIONS_SENS[$statut] ?? '') . '</p>' . ($note !== '' ? '<p class="aide">' . $note . '</p>' : '');
+    if ($statut === 'embargo') {
+        $s .= '<form method="post" class="publication__gestes publication__programmer">' . champ_csrf() . '<input type="hidden" name="action" value="publication"><input type="hidden" name="statut" value="embargo">'
+            . '<label for="publier-le">' . ($echeance ? 'Publication programmée le' : 'Programmer la publication') . '</label>'
+            . '<input type="datetime-local" id="publier-le" name="publier_le" value="' . e(publier_le_champ($echeance)) . '" required>'
+            . '<button type="submit" class="bouton bouton--petit' . ($echeance ? '' : ' bouton--doux') . '">' . ($echeance ? 'Modifier la date' : 'Programmer') . '</button></form>';
+        if ($echeance) {
+            $s .= '<form method="post" class="publication__gestes">' . champ_csrf() . '<input type="hidden" name="action" value="publication"><input type="hidden" name="statut" value="embargo"><input type="hidden" name="publier_le" value="">'
+                . '<button type="submit" class="bouton bouton--petit" data-confirmer="Annuler la publication programmée ? Le statut reste « sous embargo », sans échéance : rien ne paraîtra tant que personne ne publie.">Annuler la programmation</button></form>';
+        }
+        $s .= '<p class="aide">À l\'échéance, le statut passe de lui-même à « publié » ; la parution sur le site suit à la publication du site qui vient ensuite (publication automatique, ou à la main). Sans échéance, l\'embargo tient jusqu\'à un geste.</p>';
+    }
+    $gestes = publications_possibles($statut);
+    if ($gestes) {
+        $s .= '<div class="publication__gestes">';
+        foreach ($gestes as $vers) {
+            $s .= '<form method="post">' . champ_csrf() . '<input type="hidden" name="action" value="publication"><input type="hidden" name="statut" value="' . e($vers) . '">';
+            if ($vers === 'embargo') $s .= '<label class="sr" for="embargo-le">Publication programmée (facultatif)</label><input type="datetime-local" id="embargo-le" name="publier_le" value="" title="Facultatif : la date et l\'heure à laquelle publier de soi-même">';
+            $s .= '<button type="submit" class="bouton bouton--petit' . ($vers === 'publie' ? ' bouton--doux' : '') . '">' . e(PUBLICATIONS_GESTES[$vers]) . '</button></form>';
+        }
+        $s .= '</div>';
+    }
+    return $s . '</div>';
+}
+
 /** Boutons d'une ligne de liste ordonnable : monter, descendre, retirer. Utilisables au clavier. */
 function boutons_ligne(string $quoi = 'cette ligne'): string
 {

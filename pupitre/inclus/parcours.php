@@ -51,5 +51,6 @@ function collaboration_resoudre(array $c): array
 /** Un concert sort-il sur le site ? Publié, avec au moins une date annoncée ou publiée. */
 function concert_sur_le_site(int $id): bool
 {
-    return (bool) bd_valeur("SELECT COUNT(*) FROM concerts c JOIN representations r ON r.concert_id = c.id WHERE c.id = ? AND c.publie = 1 AND r.statut IN ('annoncee', 'publiee')", [$id]);
+    return (bool) bd_valeur("SELECT COUNT(*) FROM concerts c JOIN representations r ON r.concert_id = c.id WHERE c.id = ? AND c.publie = 1 "
+        . (bd_colonne_existe('concerts', 'publication') ? "AND c.publication = 'publie' " : '') . "AND r.statut IN ('annoncee', 'publiee')", [$id]);
 }

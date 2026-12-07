@@ -100,6 +100,9 @@ def partie_agenda():
         n_fiches = c.js("document.querySelectorAll('.fiche__plus[data-concert]').length")
         verifier('agenda : des fiches « À l\'affiche » avec « Find out more »', n_fiches > 0, n_fiches)
         if n_fiches:
+            # le bouton de la première carte peut être sous le bord de la fenêtre d'essai (900 px) : on l'amène au milieu avant le clic en coordonnées
+            c.js("document.querySelector('.fiche__plus[data-concert]').scrollIntoView({block: 'center'})")
+            c.pomper(0.6)
             c.cliquer_sel('.fiche__plus[data-concert]')
             c.pomper(1.2)
             verifier('agenda : le panneau du concert s\'ouvre', c.js("!!document.querySelector('.panneau .concert-fiche')"))
@@ -133,6 +136,11 @@ def partie_agenda():
             c.pomper(0.8)
             verifier('agenda : la ligne se déplie sous le concert', c.js("!!document.querySelector('.tableau--saison .tableau__fiche:not([hidden]) .concert-fiche')"))
             verifier('agenda : le mois n\'est écrit qu\'une fois (pas de rowspan)', c.js("document.querySelectorAll('.tableau--saison th.tableau__mois[rowspan]').length === 0"))
+        # périodes d'activité (07/12) : le calcul les connaît, même quand le fichier du jour n'en porte aucune
+        per = c.js('''(function(){ var A = window.SiteAgenda; if (!A || !A.fichePeriode) return null;
+          var e = A.calculer({ evenements: [], periodes: [{ id: 'periode-x', periode: true, debut: '2030-01-01', fin: '2030-02-01', titre: { en: 'X' }, type: 'tournee' }] }, { date: '2030-01-15' });
+          return { periodes: e.periodes.length, enCours: e.periodes[0] && e.periodes[0].enCours === true, affiche: e.affiche.length, genre: e.periodes[0] && e.periodes[0].genre }; })()''')
+        verifier('agenda : les périodes d\'activité sont calculées (plage, en cours, à l\'affiche) et ont leur fiche', bool(per) and per['periodes'] == 1 and per['enCours'] and per['affiche'] >= 1 and bool(per['genre']), per)
         verifier('agenda : aucune erreur de console', not erreurs(c), erreurs(c))
 
 

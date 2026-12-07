@@ -74,8 +74,11 @@ $relie = [
 
 // ---------- ce que chaque rôle peut faire : lu dans la table des droits ----------
 $droits = [
-    ['Tableau de bord, notifications, validations en attente, mode d\'emploi', 'bord'],
-    ['Concerts : fiches, dates, statuts', 'agenda'],
+    ['Tableau de bord, notifications, validations en attente', 'bord'],
+    ['Tableau de bord de l\'agent', 'agent'],
+    ['Mode d\'emploi, nouveautés, recherche', 'aide'],
+    ['Concerts : fiches, dates, statuts ; publication d\'un concert (valider, embargo, programmer, ne pas publier) ; périodes d\'activité', 'agenda'],
+    ['Espaces médias : les espaces de dépôt des concerts et leurs fichiers', 'depots'],
     ['Extrait de l\'agence : dépôt, validation', 'import'],
     ['Pilotage de la communication : publications, lettres, inscriptions à la lettre, modèles, résultats, veille et sources suivies, courrier, images des concerts', 'communication'],
     ['Annuaire', 'annuaire'],
@@ -237,10 +240,12 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
 
   <div class="carte aide-carte">
     <div class="aide-partie__tete"><span class="aide-picto"><?= icone('concerts') ?></span><h3>Concerts</h3></div>
-    <p>Les concerts, leurs dates et le statut de chaque date. C'est le statut qui décide de ce qui paraît sur le site.</p>
+    <p>Les concerts, leurs dates et le statut de chaque date. Deux choses décident de ce qui paraît sur le site : le statut de publication du concert (il doit être « publié ») et le statut de chaque date (annoncée ou publiée).</p>
     <dl class="aide-ecrans">
-      <div><dt><?= $ecran('Concerts', 'agenda') ?></dt><dd>Toutes les représentations, avec leurs filtres (période, statut, maison, recherche). « Nouveau concert » ouvre une fiche vierge. Les sorties d'albums n'y figurent pas : elles se lisent sous « Albums ».</dd></div>
-      <div><dt>Fiche d'un concert</dt><dd>Titre, orchestre, lieu, représentations, programme, participants, présentation et liens, contact communication. À droite : sa communication (« Prévoir une action »), ses images, ce qui manque pour l'annoncer, les statuts de ses dates, les notes de l'artiste. La carte « Infos trouvées par l'IA » propose ce qui manque à la fiche.</dd></div>
+      <div><dt><?= $ecran('Concerts', 'agenda') ?></dt><dd>Toutes les représentations, avec leurs filtres (période, statut, publication, maison, recherche). « Nouveau concert » ouvre une fiche vierge. En cochant des lignes : « Valider et publier », « Mettre sous embargo » (avec une date de publication), « Ne pas publier », « Remettre à valider ». Les sorties d'albums n'y figurent pas : elles se lisent sous « Albums ».</dd></div>
+      <div><dt>Fiche d'un concert</dt><dd>Titre, orchestre, lieu, représentations, programme, participants, présentation et liens, contact communication. À droite : la carte « Publication » (le statut du concert et ses gestes), les périodes d'activité qui le contiennent, sa communication (« Prévoir une action »), ses images, ce qui manque pour l'annoncer, les statuts de ses dates, son espace de dépôt médias, les notes de l'artiste. La carte « Infos trouvées par l'IA » propose ce qui manque à la fiche.</dd></div>
+      <div><dt><?= $ecran('Périodes d\'activité', 'periodes') ?></dt><dd>Une production lyrique, une résidence, des répétitions, un enregistrement, une tournée : un titre, un type, des dates de début et de fin, l'institution, le lieu, une description, un visuel, et les concerts qui en font partie (rattachés, jamais dupliqués). Même statut de publication qu'un concert. Publiée, la période s'inscrit dans l'agenda du site, dessinée comme une plage.</dd></div>
+      <div><dt><?= $ecran('Espaces médias', 'espaces') ?></dt><dd>Tous les concerts et leur espace de dépôt médias : dates, orchestre, salle, état de l'espace, lien externe, fichiers reçus. « Générer » pour ceux qui n'en ont pas (un par un ou en masse), « Copier le lien », « Ouvrir », « Préparer le mail » : le mail de transmission s'ouvre dans votre messagerie, dans la langue du contact.</dd></div>
       <div><dt><?= $ecran('Extrait de l\'agence', 'imports') ?></dt><dd>Bouton « Importer l'agenda de l'agence » : on dépose le document de l'agence artistique, l'IA le lit, vous validez ligne par ligne.</dd></div>
     </dl>
   </div>
@@ -321,8 +326,13 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
   <div class="defile aide-defile"><table class="tableau aide-tableau">
     <thead><tr><th scope="col">Je veux…</th><th scope="col">J'ouvre…</th></tr></thead>
     <tbody>
-      <tr><th scope="row">Ajouter un concert</th><td><?= $ecran('Concerts', 'agenda') ?>, puis « Nouveau concert »</td></tr>
-      <tr><th scope="row">Faire paraître une date sur le site</th><td>La fiche du concert, « Représentations et statuts », « Annoncer » ; puis <?= $ecran('Publication', 'site') ?>, « Publier »</td></tr>
+      <tr><th scope="row">Ajouter un concert</th><td><?= $ecran('Concerts', 'agenda') ?>, puis « Nouveau concert ». Il naît « à valider »</td></tr>
+      <tr><th scope="row">Valider un concert et le faire paraître</th><td>La fiche du concert, carte « Publication », « Valider et publier » (ses dates « connues » sont annoncées) ; puis <?= $ecran('Publication', 'site') ?>, « Publier »</td></tr>
+      <tr><th scope="row">Valider plusieurs concerts d'un coup</th><td><?= $ecran('Concerts', 'agenda', ['publication' => 'a_valider', 'periode' => 'tout']) ?> : cocher, puis « Valider et publier »</td></tr>
+      <tr><th scope="row">Programmer la publication d'un concert</th><td>La fiche du concert, carte « Publication », « Mettre sous embargo » avec la date et l'heure ; « Modifier la date » ou « Annuler la programmation » ensuite. À l'échéance, Pupitre publie le concert de lui-même</td></tr>
+      <tr><th scope="row">Faire paraître une date sur le site</th><td>Le concert « publié » ; la fiche, « Représentations et statuts », « Annoncer » ; puis <?= $ecran('Publication', 'site') ?>, « Publier »</td></tr>
+      <tr><th scope="row">Générer l'espace de dépôt médias d'un concert, envoyer son lien</th><td><?= $ecran('Espaces médias', 'espaces') ?>, « Générer », puis « Copier le lien » ou « Préparer le mail » ; ou la fiche du concert, carte « Espace de dépôt médias »</td></tr>
+      <tr><th scope="row">Inscrire une production lyrique, une résidence, une tournée</th><td><?= $ecran('Périodes d\'activité', 'periodes') ?>, « Nouvelle période », puis cocher les concerts qui en font partie</td></tr>
       <tr><th scope="row">Reprendre l'agenda envoyé par l'agence</th><td><?= $ecran('Concerts', 'agenda') ?>, « Importer l'agenda de l'agence »</td></tr>
       <tr><th scope="row">Préparer une publication pour un concert</th><td>La fiche du concert, « Prévoir une action » : une publication par réseau, déjà rédigée ; ou <?= $ecran('Tableau de bord éditorial', 'editorial') ?>, « Prévoir »</td></tr>
       <tr><th scope="row">Préparer « Les concerts du mois »</th><td><?= $ecran('Social Media', 'social') ?>, « Les concerts du mois »</td></tr>
@@ -377,8 +387,9 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
     <ol class="aide-etapes">
       <li>Ouvrez <?= $ecran('Concerts', 'agenda') ?> et cliquez <?= $ecran('Nouveau concert', 'concert', ['id' => 'nouveau']) ?>.</li>
       <li>Remplissez la fiche : « Titre », « Orchestre ou ensemble », le lieu (« Salle », « Ville », « Pays »), au moins une représentation (« Date », « Heure »), le programme, les participants. Cliquez « Créer le concert » (la case « Chercher avec l'IA les infos qui manquent, après la création » est cochée d'office quand l'IA est configurée).</li>
-      <li>Le concert existe, ses dates sont <strong>« connues »</strong> : rien ne sort sur le site. La carte « Pour annoncer » dit ce qui manque encore à la fiche ; la carte « Infos trouvées par l'IA » montre ce que l'IA a trouvé sur le web (salle, billetterie, heures, programme, participants), avec la page où elle l'a lu. Cochez ce que vous reprenez, « Reprendre ce qui est coché » ; ce que vous avez déjà saisi n'est jamais touché.</li>
-      <li>Quand l'organisateur a annoncé la date : carte « Représentations et statuts », « Changer le statut », collez le lien source (la page de l'organisateur) et cliquez « Annoncer ». Pour toutes les dates d'un coup : « Tout le concert ».</li>
+      <li>Le concert existe, <strong>« à valider »</strong>, ses dates sont <strong>« connues »</strong> : rien ne sort sur le site. La carte « Pour annoncer » dit ce qui manque encore à la fiche ; la carte « Infos trouvées par l'IA » montre ce que l'IA a trouvé sur le web (salle, billetterie, heures, programme, participants), avec la page où elle l'a lu. Cochez ce que vous reprenez, « Reprendre ce qui est coché » ; ce que vous avez déjà saisi n'est jamais touché.</li>
+      <li>Quand la fiche est relue : carte « Publication », « Valider et publier ». Le concert devient « publié » et ses dates « connues » sont annoncées d'un coup (avec le lien source déjà saisi). Pas encore le moment ? « Mettre sous embargo », avec la date et l'heure où Pupitre le publiera de lui-même ; ou « Ne pas publier ». Plusieurs concerts à valider : cochez-les dans la liste, « Valider et publier ».</li>
+      <li>Pour une date qui s'ajoute ensuite : carte « Représentations et statuts », « Changer le statut », collez le lien source (la page de l'organisateur) et cliquez « Annoncer ». Pour toutes les dates d'un coup : « Tout le concert ».</li>
       <li>Le pilote publie le site (<?= $ecran('Publication', 'site') ?>, « Publier ») : la date passe d'elle-même à « publiée » et paraît sur le site.</li>
     </ol>
     <div class="defile aide-defile"><table class="tableau aide-tableau">
@@ -1003,12 +1014,19 @@ $statuts_objets = [
         [$st(STATUTS['publiee'], 'puce--ok'), STATUTS_SENS['publiee'], 'Jamais à la main : c\'est « Publier » (Site internet › Publication) qui y passe les dates annoncées.'],
         [$st(STATUTS['annulee'], 'puce--erreur'), STATUTS_SENS['annulee'], '« Annuler ou reporter », avec la raison.'],
     ]],
-    ['Un concert', 'En plus du statut de ses dates, le concert lui-même porte des marques, visibles dans la liste des concerts.', [
-        [$st('dépublié', 'puce--alerte'), 'Aucune de ses dates ne sort sur le site, quel que soit leur statut. Rien n\'est supprimé. Sans cette marque, le concert est publié.', '« Dépublier ce concert », « Publier ce concert ». Une copie (« Dupliquer ») naît dépubliée, ses dates « connues ».'],
+    ['Un concert', 'En plus du statut de ses dates, le concert lui-même porte un statut de publication (depuis le 7 décembre 2026), qui décide s\'il peut sortir sur le site, et des marques. Tout se lit dans la liste des concerts et sur la carte « Publication » de la fiche ; chaque changement est au journal, avec qui l\'a fait et quand.', [
+        [etiquette_publication('a_valider'), PUBLICATIONS_SENS['a_valider'] . ' Un concert nouveau, importé de l\'extrait de l\'agence ou dupliqué naît ainsi.', 'D\'office à la création. « Remettre à valider » y ramène.'],
+        [etiquette_publication('publie'), PUBLICATIONS_SENS['publie'] . ' Valider annonce ses dates encore « connues ». À l\'échéance d\'une publication programmée, Pupitre le fait seul et signe « publication programmée » au journal.', '« Valider et publier » (fiche, liste, tableau de bord de l\'agent) ; ou seul, à l\'échéance programmée.'],
+        [etiquette_publication('embargo'), PUBLICATIONS_SENS['embargo'] . ' La date de publication se pose, se change ou s\'annule sur la carte « Publication ».', '« Mettre sous embargo », avec ou sans date ; « Modifier la date », « Annuler la programmation ».'],
+        [etiquette_publication('non_publie'), PUBLICATIONS_SENS['non_publie'], '« Ne pas publier ». Rien n\'est supprimé : les dates gardent leur statut.'],
         [$st('à la une', 'puce--accent'), 'Marque éditoriale : le concert compte parmi les grandes dates (lettres, point de l\'équipe). Elle ne change rien à sa présence sur le site.', 'La case « À la une » de la fiche.'],
         [$st(TYPES_CONCERT['tournee']) . ' ' . $st(TYPES_CONCERT['opera']), 'La nature du concert. Une tournée n\'est pas saisie : Pupitre la reconnaît quand les dates sont dans des villes différentes.', 'À l\'enregistrement de la fiche.'],
         [$st('infos de l\'IA à relire', 'puce--accent'), 'L\'IA a trouvé des informations pour cette fiche (salle, programme, billetterie, heures…). Elles attendent, sur la fiche, d\'être reprises ou écartées : la fiche n\'est pas modifiée.', '« Chercher les infos avec l\'IA » sur la fiche, ou « Enrichir avec l\'IA » sur la liste des concerts.'],
         [$st('recherche de l\'IA en cours'), 'Une recherche a été demandée pour cette fiche et n\'est pas finie.', 'Elle disparaît quand la recherche se termine.'],
+    ]],
+    ['Une période d\'activité', 'Concerts › Périodes d\'activité. Les mêmes quatre statuts de publication qu\'un concert, les mêmes gestes (fiche, liste en masse, tableau de bord de l\'agent), la même publication programmée. Sur le site, une période publiée est « à venir », « en cours » ou passée selon le jour : ce n\'est pas un statut, le site le calcule.', [
+        [etiquette_publication('a_valider') . ' ' . etiquette_publication('publie') . ' ' . etiquette_publication('embargo') . ' ' . etiquette_publication('non_publie'), 'Comme pour un concert. Seule une période publiée sort sur le site ; elle n\'y cite que ses concerts publiés.', 'La carte « Publication » de la période, ou la liste des périodes en cochant.'],
+        [implode(' ', array_map(fn($x) => $st($x), TYPES_PERIODE)), 'La nature de la période. Elle se choisit à la saisie et donne son mot au site (« Production lyrique », « Résidence artistique »…).', 'Le champ « Type » de la fiche.'],
     ]],
     ['Un article de presse', 'Des marques indépendantes les unes des autres, plus le ton.', [
         [$st('publié', 'puce--ok') . ' ' . $st('dépublié', 'puce--alerte'), 'Dépublié, l\'article ne paraît nulle part, même « à la une » ou sélectionné pour l\'accueil.', 'Le bouton de la collection, la case de la fiche, ou les actions en masse.'],
@@ -1070,8 +1088,8 @@ $statuts_objets = [
         [$stc(DECISIONS_APERCU['attente']), 'Une personne a reçu son lien de validation et n\'a pas encore décidé.', '« Demander une validation ».'],
         [$stc(DECISIONS_APERCU['validee']) . ' ' . $stc(DECISIONS_APERCU['corrections']), 'Sa décision. Elle n\'empêche ni ne déclenche la publication : c\'est une information pour qui publie.', 'Par la personne, depuis son lien.'],
     ]],
-    ['Une zone de dépôt et ses fichiers', 'Les images d\'un concert, déposées par un contact extérieur.', [
-        ['zone ' . $st('ouverte jusqu\'au…', 'puce--ok') . ' ' . $st('fermée', 'puce--alerte'), 'Ouverte, son lien accepte des fichiers, jusqu\'à ' . DEPOT_JOURS_APRES . ' jours après la dernière représentation.', '« Ouvrir la zone de dépôt », « Fermer », « Rouvrir la zone », sur la fiche du concert.'],
+    ['Un espace de dépôt médias (zone de dépôt) et ses fichiers', 'Les images d\'un concert, déposées par un contact extérieur. Vue d\'ensemble : Concerts › Espaces médias.', [
+        ['espace ' . $st('ouvert jusqu\'au…', 'puce--ok') . ' ' . $st('fermé', 'puce--alerte') . ' ' . $st('aucun espace'), 'Ouvert, son lien accepte des fichiers, jusqu\'à ' . DEPOT_JOURS_APRES . ' jours après la dernière représentation. Un concert n\'a jamais deux espaces : « Générer » rend celui qui existe.', '« Générer un espace de dépôt médias » (fiche ou vue Espaces médias), « Fermer », « Rouvrir ».'],
         [$stc(STATUTS_DEPOT['recu']), 'Un fichier vient d\'arriver.', 'Au dépôt.'],
         [$stc(STATUTS_DEPOT['retenu']), 'Gardé : il entre dans la médiathèque.', '« Retenir ».'],
         [$stc(STATUTS_DEPOT['ecarte']), 'Non gardé.', '« Écarter ».'],
@@ -1124,7 +1142,7 @@ $statuts_objets = [
 <?php /* ================================================================== 7. Rôles et droits */ ?>
 <section class="aide-section" id="roles">
   <h2><?= $chapitre('roles') ?>Rôles et droits</h2>
-  <p class="aide-chapo">Trois rôles. Le pilote dirige et publie ; l'éditeur saisit et prépare ; l'artiste consulte sa saison et peut laisser une note sur un concert.</p>
+  <p class="aide-chapo">Quatre rôles. Le pilote dirige et publie ; l'éditeur saisit et prépare ; l'agent voit et complète les concerts, les valide ou les refuse, tient les espaces médias et l'annuaire ; l'artiste consulte sa saison et peut laisser une note sur un concert.</p>
   <div class="defile aide-defile"><table class="tableau aide-tableau">
     <thead><tr><th scope="col">Ce que l'on peut faire</th><?php foreach (ROLES as $nom_role): ?><th scope="col"><?= e($nom_role) ?></th><?php endforeach; ?></tr></thead>
     <tbody>
@@ -1134,10 +1152,11 @@ $statuts_objets = [
     </tbody>
   </table></div>
   <ul class="aide-liste">
-    <li><strong>Se connecter.</strong> L'agence entre avec son adresse et un mot de passe de douze caractères au moins. L'artiste n'a pas de mot de passe : il reçoit par mail un lien à usage unique, valable quinze minutes. Cinq échecs en un quart d'heure bloquent la connexion pendant ce quart d'heure ; deux heures sans action ferment la session.</li>
+    <li><strong>Se connecter.</strong> Pilote, éditeur et agent entrent avec leur adresse et un mot de passe de douze caractères au moins. L'artiste n'a pas de mot de passe : il reçoit par mail un lien à usage unique, valable quinze minutes. Cinq échecs en un quart d'heure bloquent la connexion pendant ce quart d'heure ; deux heures sans action ferment la session.</li>
     <li><strong>Créer un compte</strong> (pilote) : <?= $ecran('Comptes', 'comptes') ?>, « Nouveau compte », puis « Créer et envoyer le lien ». Le même écran change un rôle, renvoie un lien et désactive un compte sans le supprimer.</li>
     <li><strong>La vue de l'artiste</strong> montre « Prochain concert », « Cette semaine » et « La saison à venir ». Sous un concert, « Laisser une note » envoie un mot à l'agence : il arrive au tableau de bord, dans « À valider », et sur la fiche du concert.</li>
     <li>Un éditeur voit certains réglages sans pouvoir les changer : les règles de préparation, ce que la veille cherche, les langues du site.</li>
+    <li><strong>L'agent</strong> (depuis le 7 décembre 2026) arrive sur son tableau de bord : les repères du point de l'équipe, les prochains concerts, ce qui attend une validation (validation en masse), ce qui est sous embargo et les publications programmées, les espaces médias. Son menu a quatre entrées : Tableau de bord, Concerts (avec les périodes d'activité), Espaces médias, Annuaire. Les réglages, les comptes, les contenus du site, la communication, la médiathèque, l'import de l'agence et l'IA lui sont fermés, aussi quand il tape l'adresse d'un écran (page refusée).</li>
   </ul>
   <?= $retour ?>
 </section>

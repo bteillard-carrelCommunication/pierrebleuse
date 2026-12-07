@@ -90,6 +90,7 @@ function depot_de_concert(int $concert_id, bool $creer = false): ?array
         'jeton' => bin2hex(random_bytes(20)),
         'expire_le' => date('Y-m-d 23:59:59', strtotime(($derniere && $derniere >= aujourdhui() ? $derniere : aujourdhui()) . ' +' . DEPOT_JOURS_APRES . ' days')),
     ]);
+    journaliser('creation', 'depot', $concert_id, (string) bd_valeur('SELECT titre_en FROM concerts WHERE id = ?', [$concert_id]) . ' : espace de dépôt médias généré');
     return bd_ligne('SELECT * FROM depots WHERE id = ?', [$id]);
 }
 
@@ -180,16 +181,10 @@ function depot_inviter(int $concert_id, bool $automatique = false): string
     if (!depot_ouvert($d)) return 'La zone de dépôt de ce concert est fermée : rouvrez-la d\'abord.';
     $langue = isset(DEPOT_TEXTES[$c['contact_com_langue']]) ? $c['contact_com_langue'] : 'en';
     $t = DEPOT_TEXTES[$langue];
-    [$premiere, $derniere] = depot_dates($concert_id);
-    $quand = $premiere ? ($langue === 'en' ? date('j F Y', strtotime($premiere)) : date_fr($premiere)) : '';
-    $ou = implode(', ', array_filter([$c['salle_en'], $c['ville_en']], 'strlen'));
-    $artiste = reglage('artiste_nom') ?: 'Pierre Bleuse';
+    [$sujet, $texte, $lien] = depot_mail($c, $d);
     $nom = trim((string) $c['contact_com_nom']);
-    $expire = $langue === 'en' ? date('j F Y', strtotime($d['expire_le'])) : date_fr(substr($d['expire_le'], 0, 10));
-    $lien = depot_adresse($d);
-    $texte = sprintf($t['mail_texte'], $nom !== '' ? $nom : ($langue === 'en' ? 'there' : ''), $artiste, $c['titre_en'], implode(' · ', array_filter([$quand, $ou], 'strlen')), $lien, taille_lisible(depot_limites()[0]), $expire);
-    $texte = str_replace(['Bonjour ,', 'Hello there,'], ['Bonjour,', 'Hello,'], $texte);
-    $ok = envoyer_mail($email, $nom, sprintf($t['mail_sujet'], $c['titre_en'], $quand), $texte, [
+    $artiste = reglage('artiste_nom') ?: 'Pierre Bleuse';
+    $ok = envoyer_mail($email, $nom, $sujet, $texte, [
         'titre' => $t['mail_titre'], 'bouton' => [$t['mail_bouton'], $lien], 'nature' => 'depot', 'objet' => ['concerts', $concert_id],
         'pied' => $artiste . ($langue === 'en' ? ' · message sent by his team' : ' · message envoyé par son équipe'),
     ]);
@@ -197,6 +192,65 @@ function depot_inviter(int $concert_id, bool $automatique = false): string
     bd_modifier('depots', ['invite_le' => date('Y-m-d H:i:s'), 'invite_a' => $email], ['id' => $d['id']]);
     journaliser('envoi', 'depot', $concert_id, $c['titre_en'] . ' : invitation à déposer des images' . ($automatique ? ' (envoi de la veille)' : ''), null, ['a' => trim($nom . ' (' . adresse_masquee($email) . ')'), 'parti' => $ok ? 'oui' : 'non : voir le journal des mails']);
     return $ok ? '' : 'Le mail n\'a pas pu partir (envoi de mails non configuré, ou adresse d\'essai) : copiez l\'adresse de la zone et transmettez-la vous-même.';
+}
+
+/**
+ * Le mail de transmission d'un espace de dépôt, dans la langue du contact : [sujet, texte, lien]. Le même texte sert à
+ * l'invitation envoyée par Pupitre (depot_inviter) et au bouton « Préparer le mail » (mailto:, la messagerie de la personne).
+ * $c : la ligne du concert ; $d : sa zone de dépôt.
+ */
+function depot_mail(array $c, array $d): array
+{
+    $langue = isset(DEPOT_TEXTES[$c['contact_com_langue'] ?? '']) ? $c['contact_com_langue'] : 'en';
+    $t = DEPOT_TEXTES[$langue];
+    [$premiere] = depot_dates((int) $c['id']);
+    $quand = $premiere ? ($langue === 'en' ? date('j F Y', strtotime($premiere)) : date_fr($premiere)) : '';
+    $ou = implode(', ', array_filter([$c['salle_en'] ?? '', $c['ville_en'] ?? ''], 'strlen'));
+    $artiste = reglage('artiste_nom') ?: 'Pierre Bleuse';
+    $nom = trim((string) ($c['contact_com_nom'] ?? ''));
+    $expire = $langue === 'en' ? date('j F Y', strtotime($d['expire_le'])) : date_fr(substr($d['expire_le'], 0, 10));
+    $lien = depot_adresse($d);
+    $texte = sprintf($t['mail_texte'], $nom !== '' ? $nom : ($langue === 'en' ? 'there' : ''), $artiste, $c['titre_en'], implode(' · ', array_filter([$quand, $ou], 'strlen')), $lien, taille_lisible(depot_limites()[0]), $expire);
+    $texte = str_replace(['Bonjour ,', 'Hello there,'], ['Bonjour,', 'Hello,'], $texte);
+    return [sprintf($t['mail_sujet'], $c['titre_en'], $quand), $texte, $lien];
+}
+
+/**
+ * La vue « Espaces médias » (07/12/2026) : chaque concert (hors albums) avec, s'il en a un, son espace de dépôt. Filtres :
+ * du, au (sur la première date), institution (orchestre ou ensemble), lieu (salle ou ville), espace ('avec' | 'sans'),
+ * q (titre). Dans l'ordre des premières dates, les plus proches d'aujourd'hui d'abord quand $filtres['proches'] est posé.
+ */
+function depots_espaces(array $filtres = []): array
+{
+    $ou = ["c.type <> 'disque'"];
+    $p = [];
+    $comme = fn(string $v) => '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($v)) . '%';
+    if (trim((string) ($filtres['institution'] ?? '')) !== '') { $ou[] = '(c.ensemble_en LIKE ? OR EXISTS (SELECT 1 FROM concerts_orchestres co JOIN annuaire a ON a.id = co.fiche_id WHERE co.concert_id = c.id AND a.nom LIKE ?))'; $p[] = $comme($filtres['institution']); $p[] = $comme($filtres['institution']); }
+    if (trim((string) ($filtres['lieu'] ?? '')) !== '') { $ou[] = '(c.salle_en LIKE ? OR c.ville_en LIKE ? OR EXISTS (SELECT 1 FROM representations r2 WHERE r2.concert_id = c.id AND (r2.salle_en LIKE ? OR r2.ville_en LIKE ?)))'; array_push($p, $comme($filtres['lieu']), $comme($filtres['lieu']), $comme($filtres['lieu']), $comme($filtres['lieu'])); }
+    if (trim((string) ($filtres['q'] ?? '')) !== '') { $ou[] = 'c.titre_en LIKE ?'; $p[] = $comme($filtres['q']); }
+    if (($filtres['espace'] ?? '') === 'avec') $ou[] = 'd.id IS NOT NULL';
+    elseif (($filtres['espace'] ?? '') === 'sans') $ou[] = 'd.id IS NULL';
+    if (!empty($filtres['du'])) { $ou[] = "(SELECT MIN(r.date) FROM representations r WHERE r.concert_id = c.id AND r.statut <> 'annulee') >= ?"; $p[] = $filtres['du']; }
+    if (!empty($filtres['au'])) { $ou[] = "(SELECT MIN(r.date) FROM representations r WHERE r.concert_id = c.id AND r.statut <> 'annulee') <= ?"; $p[] = $filtres['au']; }
+    $sql = "SELECT c.id, c.cle, c.titre_en, c.ensemble_en, c.salle_en, c.ville_en, c.pays_en, c.publication, c.publier_le, c.contact_com_nom, c.contact_com_email, c.contact_com_langue,
+            (SELECT MIN(r.date) FROM representations r WHERE r.concert_id = c.id AND r.statut <> 'annulee') AS premiere,
+            (SELECT MAX(r.date) FROM representations r WHERE r.concert_id = c.id AND r.statut <> 'annulee') AS derniere,
+            d.id AS depot_id, d.jeton, d.expire_le, d.ferme, d.invite_le, d.invite_a, d.ouvert_le, d.cree_le AS depot_cree_le,
+            (SELECT COUNT(*) FROM depots_fichiers f WHERE f.depot_id = d.id) AS fichiers,
+            (SELECT COUNT(*) FROM depots_fichiers f WHERE f.depot_id = d.id AND f.statut = 'recu') AS nouveaux
+        FROM concerts c LEFT JOIN depots d ON d.id = (SELECT MAX(d2.id) FROM depots d2 WHERE d2.concert_id = c.id)
+        WHERE " . implode(' AND ', $ou) . ' ORDER BY premiere IS NULL, premiere, c.id';
+    $l = bd_lignes($sql, $p);
+    if (!empty($filtres['proches'])) {
+        $jour = aujourdhui();
+        usort($l, function ($a, $b) use ($jour) {
+            $fa = $a['premiere'] === null || $a['premiere'] < $jour;      // passés (ou sans date) après les à venir
+            $fb = $b['premiere'] === null || $b['premiere'] < $jour;
+            if ($fa !== $fb) return $fa <=> $fb;
+            return $fa ? [(string) $b['premiere'], $b['id']] <=> [(string) $a['premiere'], $a['id']] : [(string) $a['premiere'], $a['id']] <=> [(string) $b['premiere'], $b['id']];
+        });
+    }
+    return $l;
 }
 
 /**

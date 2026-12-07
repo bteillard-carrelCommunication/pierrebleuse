@@ -5,7 +5,8 @@
  * Neuf entrées de premier niveau, dans cet ordre :
  *   Tableau de bord                l'accueil : ce qui arrive, ce qui attend, ce qui cloche ;
  *   Pilotage de la communication   le calendrier éditorial, les réseaux, la lettre, les règles de préparation ;
- *   Concerts                       les concerts, leurs dates et leurs statuts, l'import de l'extrait de l'agence ;
+ *   Concerts                       les concerts, leurs dates et leurs statuts, l'import de l'extrait de l'agence ; les périodes
+ *                                  d'activité et les espaces médias (07/12/2026) ;
  *   Albums                         les albums (fiche, liens d'écoute et de commande, critiques, sortie) et leurs distinctions ;
  *   Presse                         la revue de presse : articles, citations, composition de l'accueil (02/12/2026 : au premier niveau) ;
  *   Carrière                       le parcours, les orchestres dirigés, la carte du monde, le carnet d'adresses ;
@@ -40,7 +41,11 @@ const NAVIGATION = [
         ['Courrier', 'courrier', [], 'communication', ['courrier'], 'courrier'],
         ['Images des concerts', 'depots', [], 'communication', ['depots', 'depot'], 'depot'],
     ]],
-    'concerts' => ['libelle' => 'Concerts', 'icone' => 'concerts', 'entree' => ['Concerts', 'agenda', [], 'agenda', ['agenda', 'concert', 'imports', 'import'], 'concerts']],
+    'concerts' => ['libelle' => 'Concerts', 'icone' => 'concerts', 'entrees' => [
+        ['Concerts', 'agenda', [], 'agenda', ['agenda', 'concert', 'imports', 'import'], 'concerts'],
+        ['Périodes d\'activité', 'periodes', [], 'agenda', ['periodes', 'periode'], 'calendrier'],
+        ['Espaces médias', 'espaces', [], 'depots', ['espaces'], 'depot'],
+    ]],
     'albums' => ['libelle' => 'Albums', 'icone' => 'disques', 'entrees' => [
         ['Albums', 'disques', [], 'contenus', ['disques', 'disque', 'concert:disque'], 'disques'],
         ['Distinctions', 'distinctions', [], 'contenus', ['distinctions'], 'distinctions'],
@@ -78,6 +83,26 @@ const NAVIGATION = [
     ]],
 ];
 
+/**
+ * Le menu de l'AGENT (07/12/2026) : quatre entrées, rien d'autre. Son tableau de bord, les concerts (et les périodes
+ * d'activité), les espaces médias, l'annuaire. Les droits restent vérifiés entrée par entrée, comme pour le menu général.
+ */
+const NAVIGATION_AGENT = [
+    'agent' => ['libelle' => 'Tableau de bord', 'icone' => 'tableau', 'entree' => ['Tableau de bord', 'agent', [], 'agent', ['agent', 'recherche'], 'tableau']],
+    'concerts' => ['libelle' => 'Concerts', 'icone' => 'concerts', 'entrees' => [
+        ['Concerts', 'agenda', [], 'agenda', ['agenda', 'concert'], 'concerts'],
+        ['Périodes d\'activité', 'periodes', [], 'agenda', ['periodes', 'periode'], 'calendrier'],
+    ]],
+    'espaces' => ['libelle' => 'Espaces médias', 'icone' => 'depot', 'entree' => ['Espaces médias', 'espaces', [], 'depots', ['espaces', 'depot', 'depots'], 'depot']],
+    'annuaire' => ['libelle' => 'Annuaire', 'icone' => 'annuaire', 'entree' => ['Annuaire', 'annuaire', [], 'annuaire', ['annuaire', 'fiche'], 'annuaire']],
+];
+
+/** Les sections du menu pour le compte connecté : celles de l'agent pour un agent, le menu général pour les autres. */
+function navigation_sections(): array
+{
+    return (compte()['role'] ?? '') === 'agent' ? NAVIGATION_AGENT : NAVIGATION;
+}
+
 /** Le repère de la page affichée : son nom, précisé quand une même page sert plusieurs entrées du menu. */
 function navigation_repere(string $page): string
 {
@@ -96,7 +121,7 @@ function navigation(string $repere): array
 {
     $menu = [];
     $rendre = fn(array $e) => ['libelle' => $e[0], 'url' => url($e[1], $e[2]), 'icone' => $e[5], 'active' => in_array($repere, $e[4], true)];
-    foreach (NAVIGATION as $cle => $s) {
+    foreach (navigation_sections() as $cle => $s) {
         $section = ['cle' => $cle, 'libelle' => $s['libelle'], 'court' => $s['court'] ?? $s['libelle'], 'icone' => $s['icone'], 'active' => false];
         if (isset($s['entree'])) {
             if (!peut($s['entree'][3])) continue;
@@ -124,7 +149,7 @@ function navigation(string $repere): array
 /** Où est la page affichée : [libellé de la section, intertitre ou '', libellé de l'entrée], ou [] si elle n'est pas au menu. */
 function navigation_situer(string $repere): array
 {
-    foreach (NAVIGATION as $s) {
+    foreach (navigation_sections() as $s) {
         if (isset($s['entree'])) {
             if (in_array($repere, $s['entree'][4], true)) return [$s['libelle'], '', ''];
             continue;
@@ -142,7 +167,7 @@ function navigation_situer(string $repere): array
 function navigation_ecrans(): array
 {
     $l = [];
-    foreach (NAVIGATION as $s) {
+    foreach (navigation_sections() as $s) {
         foreach (isset($s['entree']) ? [$s['entree']] : $s['entrees'] as $e) {
             if (isset($e['@']) || !peut($e[3])) continue;
             $l[] = [$e[0], isset($s['entree']) ? '' : $s['libelle'], url($e[1], $e[2]), $e[5]];

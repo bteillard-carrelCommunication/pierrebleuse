@@ -145,14 +145,17 @@ function taches_en_cours(): int
  * quart d'heure, sauf $forcer). Les règles de préparation de la communication y sont appliquées
  * (inclus/regles.php), et la parution des publications programmées est contrôlée sur Metricool (inclus/metricool.php : au cron ;
  * sur le web, le script du cron est lancé en arrière-plan s'il y a quelque chose à contrôler).
- * Rend ce qui a été fait : ['apercus' => n, 'invitations' => n, 'regles' => n, 'publications' => n].
+ * Les publications programmées (concerts et périodes sous embargo arrivés à échéance) y sont faites (07/12/2026).
+ * Rend ce qui a été fait : ['programmees' => n, 'apercus' => n, 'invitations' => n, 'regles' => n, 'publications' => n].
  */
 function travaux_reguliers(bool $forcer = false): array
 {
     try {
         if (!$forcer && (int) reglage('travaux_le') > time() - 900) return [];
         reglage_ecrire('travaux_le', (string) time());
-        $fait = array_filter(['apercus' => apercus_purger(), 'invitations' => depots_inviter_veille(), 'regles' => count(regles_appliquer()), 'publications' => publications_controle_lancer(),
+        // les publications programmées d'abord : un concert ou une période sous embargo dont l'échéance est arrivée devient « publié »
+        $programmees = (function_exists('concerts_publier_programmes') ? concerts_publier_programmes() : 0) + (function_exists('periodes_publier_programmees') ? periodes_publier_programmees() : 0);
+        $fait = array_filter(['programmees' => $programmees, 'apercus' => apercus_purger(), 'invitations' => depots_inviter_veille(), 'regles' => count(regles_appliquer()), 'publications' => publications_controle_lancer(),
             'sources' => function_exists('veille_sources_lancer') ? veille_sources_lancer() : 0,
             'point' => function_exists('point_lancer') ? point_lancer() : 0,
             'lettres' => function_exists('lettres_envois_verifier') ? lettres_envois_verifier() : 0]);
@@ -212,6 +215,7 @@ function cron_tour(bool $nuit = false): array
     $reguliers = travaux_reguliers(true);
     foreach ($reguliers as $quoi => $n) {
         $dire(match ($quoi) {
+            'programmees' => pluriel($n, 'publication programmée faite (concert ou période arrivé à échéance)', 'publications programmées faites (concerts ou périodes arrivés à échéance)'),
             'apercus' => pluriel($n, 'aperçu expiré retiré', 'aperçus expirés retirés'),
             'regles' => pluriel($n, 'action de communication préparée par une règle', 'actions de communication préparées par des règles'),
             'publications' => pluriel($n, 'publication contrôlée sur Metricool', 'publications contrôlées sur Metricool'),

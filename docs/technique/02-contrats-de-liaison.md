@@ -324,7 +324,11 @@ la langue de référence, puis `fr`.
   `ensemble` M, `maison`, `ville?` / `pays?` / `salle?` M, `representations[] {date, heure?, ville?, pays?, salle?, lien?}`,
   `avec?[] {nom, role M}`, `programme?[] {compositeur M, oeuvre M, mention? M}`, `mentions?` M, `description?` M, `tempsFort` bool,
   `lien`, `lienNature?` (`billetterie` ou `organisateur`). **Seules sortent** les représentations de statut `annoncee` ou `publiee`
-  des concerts `publie = 1`.
+  des concerts `publication = 'publie'` (`publie = 1` en miroir). Depuis la version 1.7, `periodes?[]` (clé absente quand aucune
+  période n'est publiée) : `id` (`periode-<année>-<slug>`), `periode: true`, `type` (`production_lyrique`, `residence`,
+  `repetitions`, `enregistrement`, `tournee`, `autre`), `debut`, `fin` (AAAA-MM-JJ), `titre` M, `institution?` M, `salle?` /
+  `ville?` / `pays?` M, `description?` M, `visuel?` (chemin), `concerts?[]` (clés de ses concerts publiés). Le site
+  (`js/agenda.js`, `preparerPeriode()`) les place dans la même chronologie que les concerts ; libellés `agenda.periode.*`.
 - **`PLAYLIST`** : tableau de `{id, src, piste, titre M, mention M, compositeur?, oeuvre?, mouvement?, interpretes?, orchestre?,
   nature?, credit?, ouverture?: true}`. `piste` est le chemin de l'analyse (`data/<nom>.json`).
 - **`VISUELS`** : `{clé de bloc: {elements[]}}` pour `visuel-1`, `visuel-2`, `visuel-3`, `suivre`. Élément `image`

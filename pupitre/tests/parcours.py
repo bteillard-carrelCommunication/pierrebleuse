@@ -131,7 +131,7 @@ def main():
             verifier(c.js('(function(){var l=document.querySelector(".lateral .marque__logo"); return !!l && l.alt === "Pupitre" && l.naturalWidth > 0;})()')
                      and c.js('(document.querySelector(".marque__sous-titre")||{}).textContent') == 'Pierre Bleuse',
                      'logotype de Pupitre (image chargée, texte de remplacement « Pupitre »), sous-titre lu dans les réglages')
-            ecrans = [('bord', {}), ('apercus', {}), ('depots', {}), ('resultats', {}), ('regles', {}), ('aide', {}), ('veille', {}), ('courrier', {}), ('courrier', {'vue': 'envois'}), ('agenda', {}), ('agenda', {'periode': 'tout', 'statut': 'publiee'}), ('concert', {'id': 'nouveau'}), ('annuaire', {}),
+            ecrans = [('bord', {}), ('apercus', {}), ('depots', {}), ('resultats', {}), ('regles', {}), ('aide', {}), ('veille', {}), ('courrier', {}), ('courrier', {'vue': 'envois'}), ('agenda', {}), ('agenda', {'periode': 'tout', 'statut': 'publiee'}), ('agenda', {'periode': 'tout', 'publication': 'a_valider'}), ('concert', {'id': 'nouveau'}), ('periodes', {}), ('periode', {'id': 'nouvelle'}), ('espaces', {}), ('espaces', {'periode': 'tout', 'espace': 'sans'}), ('annuaire', {}),
                       ('annuaire', {'categorie': 'salle'}), ('fiche', {'id': 'nouvelle'}), ('imports', {}),
                       ('blocs', {}), ('bloc', {'cle': 'general'}), ('bloc', {'cle': 'ouverture'}), ('bloc', {'cle': 'bio'}), ('bloc', {'cle': 'agenda'}), ('bloc', {'cle': 'disques'}),
                       ('bloc', {'cle': 'parcours-fonctions'}), ('bloc', {'cle': 'parcours-collaborations'}), ('bloc', {'cle': 'parcours-monde'}), ('bloc', {'cle': 'presse'}),
@@ -195,6 +195,12 @@ def main():
             c.attendre(1.5)
             verifier(c.js('!!document.querySelector(".statut--annoncee")'), 'avec un lien source, la représentation passe à « Annoncée »')
             page_saine(c, 'fiche du concert d\'essai')
+            # 07/12 : un concert naît « à valider » et ne sort pas sur le site ; « Valider et publier » (carte « Publication ») le publie
+            verifier(c.js('!!document.getElementById("publication")') and 'à valider' in (c.js('(document.querySelector(".titre__suite") || {}).textContent') or ''), 'le concert créé est « à valider », la carte « Publication » est là')
+            c.js('Array.prototype.filter.call(document.querySelectorAll("#publication .publication__gestes button[type=submit]"), function (b) { return b.textContent.trim() === "Valider et publier"; })[0].click()')
+            c.attendre(1.5)
+            verifier('validé et publié' in message(c), '« Valider et publier » : le concert est publié')
+            page_saine(c, 'fiche du concert d\'essai, validée')
 
             aller(c, 'site')
             c.js('(function(){var d=document.querySelector("details.ecart"); if (d) d.open = true;})()')

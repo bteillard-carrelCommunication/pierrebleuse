@@ -13,6 +13,24 @@
 defined('PUPITRE') or exit;
 
 const NOTES_DE_VERSION = [
+    '1.7' => [
+        'date' => '2026-12-07',
+        'titre' => 'Rôle « agent », validation des concerts, espaces médias, périodes d\'activité',
+        'evolutions' => [
+            'Un quatrième rôle, « agent » : un menu à quatre entrées (Tableau de bord, Concerts, Espaces médias, Annuaire). L\'agent voit et complète les concerts, les valide ou les refuse, génère les espaces de dépôt médias, tient l\'annuaire. Réglages, comptes, contenus du site, communication et médiathèque lui restent fermés, aussi par l\'adresse.',
+            'Concerts : chaque concert porte un statut de publication : « à valider », « publié », « sous embargo », « non publié ». Un concert nouveau, importé ou dupliqué naît « à valider » et ne sort pas sur le site tant qu\'il n\'est pas validé et publié. La carte « Publication » de la fiche porte les gestes ; la liste les offre en masse, avec un filtre « Publication ».',
+            'Concerts : « Mettre sous embargo » accepte une date et une heure de publication ; à l\'échéance, Pupitre publie le concert de lui-même et le note au journal (« publication programmée »). La date se modifie ou s\'annule à tout moment. Valider un concert annonce ses dates « connues ».',
+            'Espaces médias : une vue de tous les concerts et de leur espace de dépôt (dates, orchestre, salle, état, lien externe, fichiers reçus), avec « Copier le lien », « Ouvrir », « Préparer le mail » (le mail de transmission, prêt dans votre messagerie, dans la langue du contact) et « Générer » pour les concerts qui n\'ont pas d\'espace, un par un ou en masse. Filtres : période, institution, lieu, avec ou sans espace.',
+            'Concerts : sur la fiche, la carte « Espace de dépôt médias » dit « Générer un espace de dépôt médias » ; un concert n\'a jamais deux espaces.',
+            'Périodes d\'activité : une production lyrique, une résidence, des répétitions, un enregistrement, une tournée, dates de début et de fin, institution, lieu, description, visuel. On y rattache des concerts existants, sans les dupliquer. Même statut de publication que les concerts, avec la publication programmée.',
+            'Site : une période publiée s\'inscrit dans la chronologie de l\'agenda, dessinée comme une plage (une barre à la place du point, sa durée, « En cours » pendant qu\'elle dure), sur l\'accueil, sur la page des concerts et dans le texte de repli. Sa fiche se déplie comme celle d\'un concert et liste ses concerts publiés. Les animations du site ne changent pas.',
+            'Tableau de bord de l\'agent : les repères du point de l\'équipe, les prochains concerts, les concerts et périodes à valider (validation en masse), ce qui est sous embargo et les publications programmées, les espaces médias et les concerts qui en manquent.',
+            'Alertes : « n concerts attendent une validation » ; une publication programmée dans la semaine est signalée.',
+        ],
+        'corrections' => [
+            'Concerts : le journal du concert garde chaque changement de statut de publication, avec qui l\'a fait et quand.',
+        ],
+    ],
     '1.6' => [
         'date' => '2026-12-05',
         'titre' => 'Statuts expliqués, concerts enrichis en masse',

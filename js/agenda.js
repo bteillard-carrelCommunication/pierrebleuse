@@ -29,6 +29,17 @@
    « Temps fort » : le drapeau tempsFort reste dans les données et dans l'état
    calculé (ev.tempsFort, classe fiche--fort, attribut data-temps-fort), mais
    il n'a plus d'affichage : ni étiquette ni titre agrandi.
+
+   Périodes d'activité (07/12/2026) : data/agenda.js porte aussi, sous
+   « periodes », les productions, résidences, tournées… publiées (un début,
+   une fin, une institution, un lieu, une description, un visuel, les clés des
+   concerts rattachés). Elles entrent dans la MÊME chronologie que les
+   concerts : à l'affiche, dans le tableau des concerts, sur concerts.html, à
+   la place de leur début (ou d'aujourd'hui quand elles sont en cours), avec le
+   dessin d'une plage (fiche--periode, tableau__periode) et une fiche à elles
+   (fichePeriode) qui cite ses concerts publiés. Rien ne change pour les
+   concerts ni pour les animations : une période est un événement de plus,
+   préparé par preparerPeriode(), reconnu par ev.periode.
    ========================================================================== */
 (function () {
   'use strict';
@@ -162,10 +173,61 @@
 
   /* calculer(donnees, { date }) : tout ce qu'une page a besoin de savoir.
      { date, prochain, affiche[], saison[{ mois, evenements[] }], derniers[], aVenir[], passes[], vide } */
+  /* Une période d'activité, prête pour les règles et le rendu : le même contrat qu'un concert préparé
+     (id, titre, type, ensemble, jours, reps, premiere, derniere, prochaine, passe, source), ev.periode à
+     vrai, et en plus : debut, fin, enCours, genre (le libellé de son type), institution, lieu, concerts
+     (ceux de ses concerts rattachés qui sont publiés, résolus plus tard par calculer). Une période en
+     cours se range à aujourd'hui ; une période à venir, à son début ; une période finie, à sa fin. */
+  function preparerPeriode(p, jour) {
+    var debut = p.debut, fin = p.fin || p.debut;
+    var passe = fin < jour;
+    var enCours = !passe && debut <= jour;
+    var ancre = enCours ? jour : debut;
+    var ville = C.choisir(p.ville), pays = C.choisir(p.pays), salle = C.choisir(p.salle);
+    var jourUnique = { date: ancre, heures: [], heure: '', ville: ville, pays: pays, salle: salle, lien: '', passee: passe };
+    var cle = 'agenda.periode.' + (p.type || 'autre');
+    return {
+      id: p.id,
+      periode: true,
+      type: 'periode',
+      genre: C.t(cle) || C.t('agenda.periode.autre'),
+      titre: C.choisir(p.titre),
+      ensemble: C.choisir(p.institution),
+      institution: C.choisir(p.institution),
+      description: C.choisir(p.description),
+      visuel: p.visuel && p.visuel.src ? p.visuel : null,
+      mentions: '',
+      lien: '',
+      tempsFort: false,
+      debut: debut,
+      fin: fin,
+      enCours: enCours,
+      jours: [jourUnique],
+      reps: [jourUnique],
+      villes: ville ? [ville] : [],
+      premiere: debut,
+      derniere: fin,
+      prochaine: jourUnique,
+      passe: passe,
+      concertsCles: Array.isArray(p.concerts) ? p.concerts : [],
+      concerts: [],
+      source: p
+    };
+  }
+
   function calculer(donnees, options) {
     var jour = (options && options.date) || dateReference();
-    var tous = ((donnees && donnees.evenements) || []).map(function (e) { return preparer(e, jour); })
+    var concertsPrepares = ((donnees && donnees.evenements) || []).map(function (e) { return preparer(e, jour); })
       .filter(function (ev) { return ev.reps.length; });
+    var parCle = {};
+    concertsPrepares.forEach(function (ev) { parCle[ev.id] = ev; });
+    var periodes = ((donnees && donnees.periodes) || []).filter(function (p) { return p && p.id && RE_DATE.test(p.debut || ''); })
+      .map(function (p) {
+        var ev = preparerPeriode(p, jour);
+        ev.concerts = ev.concertsCles.map(function (cle) { return parCle[cle]; }).filter(Boolean);
+        return ev;
+      });
+    var tous = concertsPrepares.concat(periodes);
 
     var aVenir = tous.filter(function (ev) { return !ev.passe; }).sort(function (a, b) {
       return (a.prochaine.date + a.prochaine.heure + a.id).localeCompare(b.prochaine.date + b.prochaine.heure + b.id);
@@ -187,9 +249,9 @@
       g.evenements.push(ev);
     });
 
-    /* Prochain concert : la prochaine représentation (un disque n'est pas un concert). */
+    /* Prochain concert : la prochaine représentation (un disque n'est pas un concert, une période non plus). */
     var prochain = null;
-    var concerts = aVenir.filter(function (ev) { return ev.type !== 'disque'; });
+    var concerts = aVenir.filter(function (ev) { return ev.type !== 'disque' && !ev.periode; });
     if (concerts.length) {
       var ev = concerts[0];
       var r = ev.prochaine;
@@ -210,6 +272,7 @@
       derniers: passes.slice(0, NB_DERNIERS),
       aVenir: aVenir,
       passes: passes,
+      periodes: periodes,
       vide: aVenir.length === 0
     };
   }
@@ -267,7 +330,28 @@
      titre, date, heure, lieu, salle, orchestre, programme, avec, mentions, « En savoir plus ».
      Le titre et « En savoir plus » déplient la fiche du concert sur place (panneau) ; sans script,
      le titre mène à la fiche interne, sur concerts.html. */
+  /* La plage d'une période : « 13 mars – 28 avril 2027 » ; « En cours » quand aujourd'hui est dedans. */
+  function plagePeriode(ev) {
+    return ecrirePlage(ev.debut, ev.fin, OPT.annee);
+  }
+  /* Fiche « À l'affiche » d'une période : le genre, le titre, la plage, le lieu, l'institution, le visuel,
+     « En savoir plus » qui déplie sa fiche (fichePeriode) comme pour un concert. */
+  function fichePeriodeCarte(ev) {
+    var s = '<article class="fiche fiche--periode bloc-quart" data-revele data-concert-fiche="' + C.echapper(ev.id) + '" data-periode>';
+    s += '<p class="fiche__genre">' + h(ev.genre) + '</p>';
+    s += '<h4 class="fiche__titre"><a class="fiche__vers" href="' + C.echapper(adresseFiche(ev)) + '" data-concert="' + C.echapper(ev.id) + '" title="' + C.echapper(C.brut(C.t('concerts.detail'))) + '">' + h(ev.titre) + '</a></h4>';
+    s += '<ul class="fiche__dates"><li><span class="fiche__jour">' + h(plagePeriode(ev)) + '</span>' + (ev.enCours ? ' <span class="fiche__heure">' + h(C.t('agenda.periode.encours')) + '</span>' : '') + '</li></ul>';
+    var ou = lieu(ev.jours[0]);
+    if (ou || ev.jours[0].salle) s += '<p class="fiche__lieu">' + h(ou) + (ev.jours[0].salle ? (ou ? '<br>' : '') + h(ev.jours[0].salle) : '') + '</p>';
+    if (ev.institution && ev.titre.toLowerCase().indexOf(ev.institution.toLowerCase()) < 0) s += '<p class="fiche__ensemble">' + h(ev.institution) + '</p>';
+    if (ev.visuel) s += '<img class="fiche__visuel" src="' + C.echapper(ev.visuel.src) + '" alt="' + C.echapper(C.choisir(ev.visuel.alt) || '') + '" loading="lazy">';
+    if (ev.concerts.length) s += '<p class="fiche__serie">' + h(C.t(ev.concerts.length > 1 ? 'concerts.compte.n' : 'concerts.compte.un', { n: ev.concerts.length })) + '</p>';
+    s += '<button type="button" class="lien fiche__plus" data-concert="' + C.echapper(ev.id) + '" aria-expanded="false">' + h(C.t('agenda.plus')) + '</button>';
+    return s + '</article>';
+  }
+
   function fiche(ev) {
+    if (ev.periode) return fichePeriodeCarte(ev);
     var tournee = (ev.type === 'tournee');
     var s = '<article class="fiche bloc-quart' + (ev.tempsFort ? ' fiche--fort' : '') + '" data-revele data-concert-fiche="' + C.echapper(ev.id) + '">';
     s += '<h4 class="fiche__titre"><a class="fiche__vers" href="' + C.echapper(adresseFiche(ev)) + '" data-concert="' + C.echapper(ev.id) + '" title="' + C.echapper(C.brut(C.t('concerts.detail'))) + '">' + h(ev.titre) + '</a></h4>';
@@ -345,7 +429,7 @@
     var titre = fiche
       ? '<button type="button" class="tableau__ouvrir" data-fiche="' + C.echapper(ev.id) + '" aria-expanded="false" aria-controls="f-' + C.echapper(ev.id) + '" title="' + C.echapper(C.brut(C.t('concerts.detail'))) + '">' + h(ev.titre) + '</button>'
       : titreLie(ev, ev.type === 'disque');
-    var s = '<td><span class="tableau__titre">' + titre + '</span>';
+    var s = '<td>' + (ev.periode ? '<span class="tableau__genre">' + h(ev.genre) + (ev.enCours ? ' · ' + h(C.t('agenda.periode.encours')) : '') + '</span>' : '') + '<span class="tableau__titre">' + titre + '</span>';
     if (ev.ensemble && ev.titre.toLowerCase().indexOf(ev.ensemble.toLowerCase()) < 0) {
       s += '<span class="tableau__ensemble">' + h(ev.ensemble) + '</span>';
     }
@@ -363,7 +447,7 @@
      déplie la fiche sous la ligne, où se trouvent les liens ; on ne quitte pas la page. */
   function celluleAction(ev, mode) {
     var s = '';
-    if (mode === 'accueil') {
+    if (mode === 'accueil' || ev.periode) {
       if (ev.type !== 'disque' || ev.source.description || ev.lien) {
         s += '<button type="button" class="lien" data-fiche="' + C.echapper(ev.id) + '">' + h(C.t('agenda.plus')) + '</button>';
       }
@@ -398,10 +482,10 @@
       enTete(['agenda.col.mois', 'agenda.col.date', 'agenda.col.lieu', 'agenda.col.infos', 'agenda.col.lien']) + '<tbody>';
     groupes.forEach(function (g) {
       g.evenements.forEach(function (ev, i) {
-        var quand = ev.premiere === ev.derniere ? ecrire(ev.premiere, OPT.jour) : ecrirePlage(ev.premiere, ev.derniere, OPT.courte);
-        s += '<tr id="c-' + C.echapper(ev.id) + '"' + (ev.tempsFort ? ' data-temps-fort' : '') + '>' +
+        var quand = ev.periode ? ecrirePlage(ev.debut, ev.fin, OPT.courte) : (ev.premiere === ev.derniere ? ecrire(ev.premiere, OPT.jour) : ecrirePlage(ev.premiere, ev.derniere, OPT.courte));
+        s += '<tr id="c-' + C.echapper(ev.id) + '"' + (ev.tempsFort ? ' data-temps-fort' : '') + (ev.periode ? ' class="tableau__periode" data-periode' : '') + '>' +
           (i === 0 ? '<th scope="row" class="tableau__mois">' + h(g.mois) + '</th>' : '<td class="tableau__mois tableau__mois--suite"></td>') +
-          '<td class="tableau__date">' + h(quand) + '</td>' + celluleLieu(ev) + celluleInfos(ev, true) + celluleAction(ev, 'accueil') + '</tr>' +
+          '<td class="tableau__date">' + h(quand) + (ev.periode ? '<span class="tableau__barre" aria-hidden="true"></span>' : '') + '</td>' + celluleLieu(ev) + celluleInfos(ev, true) + celluleAction(ev, 'accueil') + '</tr>' +
           ligneFicheVide(ev, 5);
       });
     });
@@ -438,7 +522,7 @@
       var ev = parId[id];
       if (!ligne || !ev) return;
       if (oui && options.uneSeule) Object.keys(ouvertes).forEach(function (autre) { if (autre !== id) ouvrir(autre, false); });
-      if (oui && !ligne.firstChild.firstChild) ligne.firstChild.innerHTML = ficheConcert(ev, { permalien: !!options.permalien });
+      if (oui && !ligne.firstChild.firstChild) ligne.firstChild.innerHTML = ficheDe(ev, { permalien: !!options.permalien });
       ligne.hidden = !oui;
       if (oui) ouvertes[id] = true; else delete ouvertes[id];
       var b = bouton(id);
@@ -487,7 +571,7 @@
         if (!P || !ev || !carte) return;                     /* sans panneau : le titre mène à la page des concerts */
         e.preventDefault();
         var declencheur = carte.querySelector('.fiche__plus[data-concert]') || b;
-        P.basculer(carte.parentNode, carte, declencheur, ficheConcert(ev, { permalien: true }), C.brut(ev.titre));
+        P.basculer(carte.parentNode, carte, declencheur, ficheDe(ev, { permalien: true }), C.brut(ev.titre));
       });
     }
     return etat;
@@ -507,7 +591,7 @@
   function indexer(ev) {
     if (ev.index) return ev.index;
     var src = ev.source;
-    var morceaux = [ev.titre, ev.ensemble, ev.mentions, ecrirePlage(ev.premiere, ev.derniere, OPT.annee), ev.type === 'disque' ? C.t('agenda.disque') : ''];
+    var morceaux = [ev.titre, ev.ensemble, ev.mentions, ecrirePlage(ev.premiere, ev.derniere, OPT.annee), ev.type === 'disque' ? C.t('agenda.disque') : '', ev.periode ? ev.genre : '', ev.periode ? ev.description : ''];
     ev.jours.forEach(function (d) { morceaux.push(d.pays, d.ville, d.salle, ecrire(d.date, OPT.longue)); });
     (src.programme || []).forEach(function (p) { morceaux.push(C.choisir(p.compositeur), C.choisir(p.oeuvre), C.choisir(p.mention)); });
     (src.avec || []).forEach(function (a) { morceaux.push(a.nom, C.choisir(a.role)); });
@@ -587,7 +671,7 @@
       colonnes(['17%', '15%', '19%', '', '11%']) +
       enTete(['agenda.col.date', 'agenda.col.lieu', 'agenda.col.salle', 'agenda.col.infos', 'agenda.col.lien']) + '<tbody>';
     evenements.forEach(function (ev) {
-      s += '<tr id="c-' + C.echapper(ev.id) + '"' + (ev.tempsFort ? ' data-temps-fort' : '') + '><td class="tableau__date">' + h(ecrirePlage(ev.premiere, ev.derniere, OPT.annee)) + '</td>' +
+      s += '<tr id="c-' + C.echapper(ev.id) + '"' + (ev.tempsFort ? ' data-temps-fort' : '') + (ev.periode ? ' class="tableau__periode" data-periode' : '') + '><td class="tableau__date">' + h(ecrirePlage(ev.premiere, ev.derniere, OPT.annee)) + (ev.periode ? '<span class="tableau__barre" aria-hidden="true"></span>' : '') + '</td>' +
         celluleLieu(ev) + celluleSalle(ev) + celluleInfos(ev, true) + celluleAction(ev, 'page') + '</tr>' +
         ligneFicheVide(ev, 5);
     });
@@ -666,6 +750,41 @@
     }
     return s + '</div></div>';
   }
+  /* La fiche d'une période (ligne dépliée, panneau de l'accueil) : la plage et le lieu, l'institution, le
+     visuel ; la description ; les concerts publiés qu'elle réunit, chacun menant à sa ligne sur la page des
+     concerts (où il se déplie). options.permalien : le lien vers la page des concerts. */
+  function fichePeriode(ev, options) {
+    options = options || {};
+    var s = '<div class="concert-fiche concert-fiche--periode"><div class="concert-fiche__colonne">';
+    s += '<p class="fiche__label">' + h(ev.genre) + '</p>';
+    s += '<ul class="fiche__dates"><li><span class="fiche__jour">' + h(plagePeriode(ev)) + '</span>' + (ev.enCours ? ' <span class="fiche__heure">' + h(C.t('agenda.periode.encours')) + '</span>' : '') + '</li></ul>';
+    var d = ev.jours[0];
+    var ou = lieu(d);
+    if (ou || d.salle) s += '<p class="fiche__lieu">' + h(ou) + (d.salle ? (ou ? '<br>' : '') + h(d.salle) : '') + '</p>';
+    if (ev.institution) s += '<p class="fiche__ensemble">' + h(ev.institution) + '</p>';
+    if (options.permalien) s += '<p class="concert-fiche__page"><a class="lien" href="' + C.echapper(adresseFiche(ev)) + '">' + h(C.t('agenda.page')) + '</a></p>';
+    s += '</div><div class="concert-fiche__colonne">';
+    if (ev.visuel) s += '<img class="fiche__visuel" src="' + C.echapper(ev.visuel.src) + '" alt="' + C.echapper(C.choisir(ev.visuel.alt) || '') + '" loading="lazy">';
+    if (ev.concerts.length) {
+      s += '<p class="fiche__label">' + h(C.t('agenda.periode.concerts')) + '</p><ul class="periode-fiche__concerts">';
+      ev.concerts.forEach(function (c) {
+        var quand = c.premiere === c.derniere ? ecrire(c.premiere, OPT.annee) : ecrirePlage(c.premiere, c.derniere, OPT.annee);
+        var ou = lieu(c.jours[0] || {});
+        s += '<li><a class="lien" href="' + C.echapper(adresseFiche(c)) + '">' + h(c.titre) + '</a> <span class="fiche__etape">' + h(quand) + (ou ? ' · ' + h(ou) : '') + '</span></li>';
+      });
+      s += '</ul>';
+    }
+    s += '</div><div class="concert-fiche__colonne concert-fiche__colonne--large">';
+    if (ev.description) {
+      s += '<p class="fiche__label">' + h(C.t('concerts.description')) + '</p>' +
+        ev.description.split(/\n\s*\n/).map(function (p) { return '<p class="concert-fiche__texte">' + h(p.trim()).replace(/\n/g, '<br>') + '</p>'; }).join('');
+    }
+    return s + '</div></div>';
+  }
+  /* La fiche d'un événement, concert ou période. */
+  function ficheDe(ev, options) {
+    return ev.periode ? fichePeriode(ev, options) : ficheConcert(ev, options);
+  }
   function rendrePage(options) {
     var donnees = window.AGENDA_DONNEES;
     var zone = document.querySelector('[data-concerts]');
@@ -718,6 +837,7 @@
     ecrireHeure: ecrireHeure,
     formats: OPT,
     ficheConcert: ficheConcert,
+    fichePeriode: fichePeriode,
     rendreAccueil: rendreAccueil,
     rendrePage: rendrePage,
     etat: null

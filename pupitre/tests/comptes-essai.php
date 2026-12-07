@@ -1,6 +1,6 @@
 <?php
 /**
- * Comptes d'essai pour tests/parcours.py : un pilote, un éditeur, un artiste, à des adresses en
+ * Comptes d'essai pour tests/parcours.py : un pilote, un éditeur, un agent, un artiste, à des adresses en
  * « .test » qui ne reçoivent rien. Ils sont créés pour la durée d'un essai, puis retirés.
  *
  *     ESSAI_MDP=… php pupitre/tests/comptes-essai.php creer     (le mot de passe vient de l'environnement)
@@ -12,7 +12,7 @@
 if (PHP_SAPI !== 'cli') { http_response_code(403); exit; }
 require __DIR__ . '/../inclus/amorce.php';
 
-const COMPTES_ESSAI = ['pilote' => 'pilote@essai.pupitre.test', 'editeur' => 'editeur@essai.pupitre.test', 'artiste' => 'artiste@essai.pupitre.test'];
+const COMPTES_ESSAI = ['pilote' => 'pilote@essai.pupitre.test', 'editeur' => 'editeur@essai.pupitre.test', 'agent' => 'agent@essai.pupitre.test', 'artiste' => 'artiste@essai.pupitre.test'];
 
 $action = $argv[1] ?? '';
 if ($action === 'creer') {

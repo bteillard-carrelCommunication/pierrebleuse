@@ -39,6 +39,7 @@ const TRADUISIBLES = [
     'programme' => ['Programmes des concerts', 'id', 'oeuvre_en', ['compositeur' => 'Compositeur', 'oeuvre' => 'Œuvre', 'mention' => 'Mention']],
     'participants' => ['Participants des concerts', 'id', 'nom', ['role' => 'Rôle']],
     'maisons' => ['Maisons', 'id', 'nom_en', ['nom' => 'Nom']],
+    'periodes' => ['Périodes d\'activité', 'id', 'titre_en', ['titre' => 'Titre', 'institution' => 'Institution ou orchestre', 'salle' => 'Lieu', 'ville' => 'Ville', 'pays' => 'Pays', 'description' => 'Description']],
     'annuaire' => ['Annuaire', 'id', 'nom', ['ville' => 'Ville', 'pays' => 'Pays']],
     'medias' => ['Médiathèque', 'id', 'nom_origine', ['alt' => 'Texte alternatif']],
     'medias_usages' => ['Médias des blocs et des collections', 'id', 'titre_en', ['titre' => 'Titre', 'description' => 'Description', 'alt' => 'Texte alternatif']],
@@ -65,7 +66,7 @@ const TRADUISIBLES = [
  */
 const SECTIONS_TRADUCTION = [
     'pages' => ['Textes des pages', ['textes', 'libelles']],
-    'concerts' => ['Concerts', ['concerts', 'representations', 'programme', 'participants', 'maisons']],
+    'concerts' => ['Concerts', ['concerts', 'representations', 'programme', 'participants', 'maisons', 'periodes']],
     'presse' => ['Presse', ['articles', 'articles_citations']],
     'disques' => ['Discographie', ['disques', 'distinctions']],
     'parcours' => ['Parcours et carte du monde', ['fonctions', 'collaborations', 'parcours_orchestres']],

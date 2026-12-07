@@ -13,6 +13,10 @@ const PAGES = [
     'bord' => ['tableau-de-bord.php', 'bord'],
     'agenda' => ['agenda/liste.php', 'agenda'],
     'concert' => ['agenda/concert.php', 'agenda'],
+    'periodes' => ['agenda/periodes.php', 'agenda'],
+    'periode' => ['agenda/periode.php', 'agenda'],
+    'espaces' => ['agenda/espaces.php', 'depots'],
+    'agent' => ['agent.php', 'agent'],
     'annuaire' => ['annuaire/liste.php', 'annuaire'],
     'fiche' => ['annuaire/fiche.php', 'annuaire'],
     'imports' => ['import/liste.php', 'import'],
@@ -60,18 +64,18 @@ const PAGES = [
     'veille' => ['veille/veille.php', 'communication'],
     'point' => ['communication/point.php', 'communication'],
     'courrier' => ['communication/courrier.php', 'communication'],
-    'depots' => ['communication/depots.php', 'communication'],
-    'depot' => ['communication/depots.php', 'communication'],
+    'depots' => ['communication/depots.php', 'depots'],
+    'depot' => ['communication/depots.php', 'depots'],
     'notifications' => ['notifications.php', 'bord'],
-    'recherche' => ['recherche.php', 'bord'],
+    'recherche' => ['recherche.php', 'aide'],
     'interface' => ['reglages/interface.php', 'reglages'],
-    'aide' => ['aide/aide.php', 'bord'],
-    'versions' => ['aide/versions.php', 'bord'],
+    'aide' => ['aide/aide.php', 'aide'],
+    'versions' => ['aide/versions.php', 'aide'],
     'avenir' => ['avenir.php', 'bord'],
 ];
 
 $compte = exiger_connexion();
-$page = recu('page') ?: ($compte['role'] === 'artiste' ? 'artiste' : 'bord');
+$page = recu('page') ?: match ($compte['role']) { 'artiste' => 'artiste', 'agent' => 'agent', default => 'bord' };
 
 // Le code attend une base à niveau : tant que des migrations restent à passer, seul l'écran « Base » répond.
 if (migrations_en_attente() && $page !== 'base') {

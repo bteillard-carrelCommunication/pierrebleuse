@@ -166,9 +166,9 @@ function export_agenda(array $statuts = STATUTS_SUR_LE_SITE): array
         $reps = bd_lignes("SELECT * FROM representations WHERE statut IN ($marques) ORDER BY date, heure, id", $statuts);
         $par_concert = [];
         foreach ($reps as $r) $par_concert[(int) $r['concert_id']][] = $r;
-        // un concert dépublié ne sort pas, quel que soit le statut de ses dates
+        // seul un concert « publié » sort (statut de publication, 07/12/2026 ; publie en est le miroir), quel que soit le statut de ses dates
         $concerts = $par_concert
-            ? bd_lignes('SELECT * FROM concerts WHERE publie = 1 AND id IN (' . implode(',', array_keys($par_concert)) . ')')
+            ? bd_lignes('SELECT * FROM concerts WHERE publie = 1 ' . (bd_colonne_existe('concerts', 'publication') ? "AND publication = 'publie' " : '') . 'AND id IN (' . implode(',', array_keys($par_concert)) . ')')
             : [];
         // dans l'ordre de la première représentation qui sort
         usort($concerts, fn($a, $b) => [$par_concert[$a['id']][0]['date'], $a['id']] <=> [$par_concert[$b['id']][0]['date'], $b['id']]);
@@ -216,12 +216,48 @@ function export_agenda(array $statuts = STATUTS_SUR_LE_SITE): array
             $version = max($version, substr($c['modifie_le'], 0, 10));
         }
     }
-    return [
+    $d = [
         'version' => $version ?: date('Y-m-d'),
         'note' => NOTE_AGENDA,
         'maisons' => (object) $maisons,
         'evenements' => $evenements,
     ];
+    // les périodes d'activité publiées (07/12/2026) : la clé manque tant qu'il n'y en a aucune, les anciens scripts du site l'ignorent
+    $periodes = export_periodes(array_column($evenements, 'id'));
+    if ($periodes) {
+        $d['periodes'] = $periodes;
+        foreach ($periodes as $p) $d['version'] = max($d['version'], $p['@version']);
+        $d['periodes'] = array_map(fn($p) => array_diff_key($p, ['@version' => 1]), $periodes);
+    }
+    return $d;
+}
+
+/**
+ * Les périodes d'activité publiées, dans l'ordre de leur début : id (periode-…), type, titre, institution, lieu, dates,
+ * description, concerts rattachés (seulement ceux qui sortent sur le site : $cles_sorties), visuel publiable.
+ */
+function export_periodes(array $cles_sorties): array
+{
+    if (!function_exists('periodes_lister') || !bd_table_existe('periodes')) return [];
+    $l = [];
+    $medias = null;
+    foreach (periodes_lister(['publication' => 'publie']) as $p) {
+        $e = ['id' => $p['cle'], 'periode' => true, 'type' => $p['type'], 'titre' => multi('periodes', $p, 'titre'), 'debut' => $p['debut'], 'fin' => $p['fin']];
+        foreach (['institution', 'salle', 'ville', 'pays'] as $k) {
+            if ($p[$k . '_en'] !== '') $e[$k] = multi('periodes', $p, $k);
+        }
+        if (trim((string) $p['description_en']) !== '') $e['description'] = multi('periodes', $p, 'description');
+        $concerts = array_values(array_filter(array_column(periode_concerts((int) $p['id']), 'cle'), fn($c) => in_array($c, $cles_sorties, true)));
+        if ($concerts) $e['concerts'] = $concerts;
+        if ($p['media_id']) {
+            $medias = $medias ?? medias_par_id();
+            $m = $medias[(int) $p['media_id']] ?? null;
+            if ($m && media_publiable($m)) $e['visuel'] = ['src' => media_chemin_site($m), 'alt' => multi('medias', $m, 'alt')];
+        }
+        $e['@version'] = substr((string) $p['modifie_le'], 0, 10);
+        $l[] = $e;
+    }
+    return $l;
 }
 
 /**

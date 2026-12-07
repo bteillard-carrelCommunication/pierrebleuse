@@ -80,6 +80,7 @@ function point_donnees(?array $reglages = null): array
                 'titre' => preg_replace('/\*/', '', (string) $x['titre_en']), 'ensemble' => (string) $x['ensemble_en'],
                 'salle' => (string) $x['lieu_salle'], 'ville' => (string) $x['lieu_ville'], 'pays' => (string) $x['lieu_pays'],
                 'statut' => (string) $x['statut'], 'une' => !empty($x['temps_fort']), 'depublie' => empty($x['publie']),
+                'publication' => (string) ($x['publication'] ?? ($x['publie'] ? 'publie' : 'non_publie')), 'publier_le' => (string) ($x['publier_le'] ?? ''),
                 'concert_id' => (int) $x['concert_id'],
             ];
         }
@@ -108,7 +109,9 @@ function point_ligne_date(array $x): array
     $quoi = $x['titre'] . ($x['ensemble'] !== '' && normaliser($x['ensemble']) !== normaliser($x['titre']) ? ' · ' . $x['ensemble'] : '');
     $ou = implode(', ', array_filter([$x['salle'], $x['ville'], $x['pays']]));
     $etat = STATUTS[$x['statut']] ?? $x['statut'];
-    $notes = array_filter([$x['statut'] === 'embargo' ? 'ne pas diffuser' : '', $x['statut'] === 'connue' ? 'pas encore annoncée' : '', $x['une'] ? 'à la une' : '', $x['depublie'] ? 'concert dépublié' : '']);
+    $publication = $x['publication'] ?? ($x['depublie'] ? 'non_publie' : 'publie');
+    $notes = array_filter([$x['statut'] === 'embargo' ? 'ne pas diffuser' : '', $x['statut'] === 'connue' ? 'pas encore annoncée' : '', $x['une'] ? 'à la une' : '',
+        $publication !== 'publie' ? 'concert ' . mb_strtolower(PUBLICATIONS[$publication] ?? $publication) : '']);
     return [$quand, $quoi, $ou, $etat, implode(' ; ', $notes)];
 }
 
