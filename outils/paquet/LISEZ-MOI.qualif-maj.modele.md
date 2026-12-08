@@ -158,18 +158,20 @@ sauvegarde à l'étape 5 (`pupitre/stockage/sauvegardes/`, hors web) : celle-ci 
 l'écran **« Base de données »** : y lire la liste ({{MIGRATIONS_A_JOUER}}), puis « **Passer les migrations** ». Attendu : « {{MIGRATIONS}}
 migrations passées, aucune en attente ». Retour sur `deploiement.php` › « Relancer les contrôles » : Base de données tout OK.
 
-Ce que font les migrations de la version 1.5 : `021` ajoute le nombre de recherches à chaque appel à l'IA, retire du journal les
-empreintes de mot de passe qui s'y trouvaient, ajoute les colonnes de l'envoi à Metricool, la table des mesures des comptes sociaux,
-les colonnes du ton d'un article (veille, presse) et le libellé « Click to start » ; `022` ajoute les colonnes de l'envoi d'une lettre
-par Mailjet. Rien n'est supprimé dans les contenus. Si `019` ou `020` attendaient encore, elles passent du même geste.
-**La version 1.6 n'apporte aucune migration** : si le paquet de la version 1.5 a déjà été déposé et migré, Pupitre s'ouvre directement.
+Ce que fait la migration de la version 1.7, `023-agent-publication-periodes` : elle élargit la liste des rôles d'un compte au rôle
+« agent » ; elle donne à chaque concert son **statut de publication** (`publication` : à valider, publié, sous embargo, non publié) et sa
+date de publication programmée (`publier_le`), en reprenant l'existant **sans rien changer de ce qui sort sur le site** (un concert
+publié reste « publié », un concert dépublié devient « non publié » ; la colonne `publie` reste, tenue en miroir) ; elle crée les tables
+des périodes d'activité (`periodes`, `periodes_concerts`) ; elle ajoute 9 libellés du site (`agenda.periode.*` : types de période,
+« En cours », « Concerts de cette période »), en anglais avec leur traduction française validée. Rien n'est supprimé dans les contenus.
+Si `021` ou `022` attendaient encore, elles passent du même geste.
 
 ### Étape 6 — Publier depuis Pupitre *(indispensable)*
 
 Site internet › **Publication** : l'écran liste des écarts (ce sont les fichiers du poste déposés à l'étape 1, qui ne reflètent pas la
 base en ligne) → « **Publier** ». Pupitre réécrit `data/*.js`, les zones statiques des pages, `css/reglages.css`, copie les médias
 manquants dans `assets/pupitre/` et donne aux pages une nouvelle version (`?v=…`). Relancer l'écran : « aucun écart ». Le site montre
-de nouveau les contenus en ligne, avec les nouveaux libellés (réglettes de volume) ; les trois pages légales sont réécrites depuis
+de nouveau les contenus en ligne, avec les nouveaux libellés (périodes d'activité) ; les trois pages légales sont réécrites depuis
 la base. **Sans cette publication**, le site garderait les contenus du poste, et le formulaire de la lettre viserait l'adresse du poste
 (aucune inscription n'aboutirait).
 
@@ -177,7 +179,19 @@ la base. **Sans cette publication**, le site garderait les contenus du poste, et
 
 - Administration › **Réglages** : « Adresse du site » = `{{DESTINATION}}/` (avec la barre finale ; la lettre d'information en a besoin).
 - Administration › **Base de données** : {{MIGRATIONS}} migrations, aucune en attente.
-- **Ce qui est ARRÊTÉ tant qu'un pilote ne l'ouvre pas** (Administration › Réglages) : l'écriture vers Metricool (carte « Réseaux
+- **Nouveautés de la version 1.7** :
+  - Administration › **Comptes** : créer le ou les comptes « **agent** » (rôle « Agent », mot de passe de douze caractères au moins, à
+    transmettre). L'agent entre par le même écran de connexion ; son menu n'a que Tableau de bord, Concerts (avec les périodes
+    d'activité), Espaces médias et Annuaire.
+  - **Concerts** : juste après la migration, les concerts qui paraissaient sur le site sont « publié », les autres « non publié » ;
+    **aucun n'est « à valider »**, et le site n'a pas changé. Les concerts créés, importés ou dupliqués **à partir de maintenant** naissent
+    « à valider » : ils ne sortent sur le site qu'après « Valider et publier » (carte « Publication » de la fiche, gestes en masse de la
+    liste, ou tableau de bord de l'agent), puis la publication du site.
+  - Administration › **Langues** : les 9 libellés `agenda.periode.*` sont là, en anglais, avec un français « validé » ; relire les deux
+    textes et les reprendre si besoin, puis publier.
+  - Concerts › **Périodes d'activité** : rien à saisir pour la préproduction ; pour l'essai du § 4, une période publiée doit paraître
+    dans l'agenda du site comme une plage et le quitter une fois « non publiée » ou supprimée (après publication du site).
+- **Si ce n'est pas encore fait depuis la version 1.5** — ce qui est ARRÊTÉ tant qu'un pilote ne l'ouvre pas (Administration › Réglages) : l'écriture vers Metricool (carte « Réseaux
   sociaux : Metricool ») et l'envoi d'une lettre par Mailjet (carte « Lettre : envoi par Mailjet »). **Ni l'un ni l'autre n'a encore
   été essayé contre le vrai service** : ouvrir d'abord « comptes de test seulement » et « liste de test seulement », et faire un essai.
 - Pilotage › **Point de l'équipe** : saisir les destinataires, le jour et l'heure, cocher l'envoi hebdomadaire. Il dépend des tâches
@@ -239,7 +253,7 @@ Retourner sur `pupitre/deploiement.php`, relancer les contrôles une dernière f
 | Pupitre › Site internet › Pages légales | trois pages, « FR, EN », un compte de passages à compléter ; « Modifier » ouvre le texte ; après « Enregistrer » puis « Publier », la page du site suit |
 | Pupitre › Administration › Réglages, « Analyse des bandes-son » | « possible », avec les versions de Python et de ffmpeg trouvées sur le serveur (l'outil est écrit pour Python 3.9 et ffmpeg 8 : avec un ffmpeg ancien, 4.x, l'analyse échoue) |
 | Pupitre › Musiques › Playlist, « Analyser » sur un titre sans analyse | « analyse demandée », puis, la page rechargée, « analysée » et `data/….json` ; après « Publier », la nuée suit ce titre |
-| Pupitre › menu | « Presse » au premier niveau, « Distinctions » sous « Albums » ; au pied du menu, « Nouveautés » : les notes de version, {{VERSION_PUPITRE}} en tête |
+| Pupitre › menu (pilote, éditeur) | neuf entrées au premier niveau ; « **Concerts** » est désormais une section qui s'ouvre sur Concerts, Périodes d'activité, Espaces médias ; « Presse » au premier niveau, « Distinctions » sous « Albums » ; au pied du menu, « Nouveautés » : les notes de version, {{VERSION_PUPITRE}} en tête |
 | Pupitre › Tableau de bord › Actions à réaliser | cocher plusieurs lignes, « Valider » ou « Refuser » : les compteurs baissent sans rechargement |
 | Pupitre › Presse | un clic sur « Média » ou « Date » trie la collection ; l'entonnoir d'« État » la filtre |
 | Le site, lecture automatique refusée par le navigateur (première visite) | « Click to start » au milieu de l'écran ; un clic n'importe où lance la musique et l'efface |
@@ -248,7 +262,18 @@ Retourner sur `pupitre/deploiement.php`, relancer les contrôles une dernière f
 | Pupitre › Mode d'emploi (pied du menu) | au sommaire, « Les statuts et ce qu'ils veulent dire » : un tableau par objet (date de concert, article, action, traduction, alerte…) avec le mot affiché, son sens, ce qui le fait changer |
 | Pupitre › Concerts | une case par ligne, « Tout cocher », le compte des cases cochées, le bouton « Enrichir avec l'IA » ; sur un téléphone, la case est au-dessus de la date et rien ne dépasse de l'écran |
 | Pupitre › Concerts, **un seul** concert incomplet coché, « Enrichir avec l'IA » (appel réel à l'IA : il a un coût) | « Recherche de l'IA demandée pour 1 concert » ; la ligne porte « recherche de l'IA en cours » puis, la page rechargée après une à deux minutes, « infos de l'IA à relire » ; la fiche du concert n'a pas changé, sa carte « Infos trouvées par l'IA » liste ce qui est à reprendre ou à écarter |
-| Pupitre › Concerts | les prochains concerts d'abord, puis « Les concerts passés » des trois derniers mois, puis « Voir tous les concerts » ; « Dupliquer » sur une fiche crée une copie dépubliée |
+| Pupitre › Concerts | les prochains concerts d'abord, puis « Les concerts passés » des trois derniers mois, puis « Voir tous les concerts » ; « Dupliquer » sur une fiche crée une copie « à valider », qui ne sort pas sur le site |
+| Pupitre › Concerts, **juste après la migration** | chaque ligne porte la puce de son statut : « publié » pour tous les concerts qui paraissaient déjà sur le site, « non publié » pour les autres, **aucun « à valider »** ; le filtre « Publication » les isole ; après « Publier », l'agenda du site est le même qu'avant |
+| Pupitre › Concerts › « Nouveau concert », enregistré | la fiche est « à valider » (mention sous le titre, encart dans la liste « … concert attend une validation ») et porte la carte « **Publication** » ; après « Publier », il n'est pas dans l'agenda du site ; « **Valider et publier** » : « validé et publié » ; après « Publier », il y est |
+| Fiche d'un concert, carte « Publication », « Mettre sous embargo » avec une échéance dans cinq minutes | « sous embargo » avec la date ; absent du site après « Publier » ; au premier tour des tâches de fond passé l'échéance (étape 10), il devient « publié » de lui-même, son journal porte une entrée signée « publication programmée », et il paraît à la publication suivante du site ; en attendant, le tableau de bord de l'agent le liste sous « Prochaines publications programmées » |
+| Pupitre › Concerts, deux concerts cochés, « Valider et publier » puis « Ne pas publier » | les deux puces changent, sans recharger la page ; le journal de chaque concert porte le geste et son auteur ; un concert à plusieurs dates n'est traité qu'une fois |
+| Pupitre › Concerts › **Espaces médias** | une ligne par concert : dates ; concert, orchestre, lieu ; l'espace (« ouvert jusqu'au … » ou « fermé », le nombre de fichiers, « invité le … » / « pas encore invité » / « sans contact com. ») ; le lien externe et les documents. « Générer » sur une ligne crée l'espace **une seule fois** (le refaire ne crée pas de doublon) ; « Copier le lien », « Ouvrir », « Préparer le mail » (la messagerie s'ouvre, texte dans la langue du contact) ; filtres par période et par état ; cases à cocher et « Générer les espaces manquants » |
+| Fiche d'un concert sans espace, carte « Espace de dépôt médias » | « **Générer un espace de dépôt médias** » : le même espace que celui de la vue Espaces médias (jamais deux par concert) ; la page externe de dépôt ne montre rien de Pupitre ni d'un autre concert |
+| Pupitre › Concerts › **Périodes d'activité** › « Nouvelle période » | titre, type (production lyrique, résidence, répétitions, enregistrement, tournée, autre), début, fin, institution, lieu, ville, pays, description, visuel, notes ; « Concerts rattachés » : une case par concert, ceux dont une date tombe dans la période sont proposés, rien n'est dupliqué ; la fiche naît « à valider » ; la liste a les mêmes gestes en masse que les concerts |
+| Une période **publiée**, puis « Publier » le site | `{{DESTINATION}}/` et `{{DESTINATION}}/concerts.html` : dans l'agenda, la période est une **plage** (du début à la fin, son type, « En cours » si la date du jour est dedans, ses concerts rattachés dessous), à sa place dans la chronologie ; les concerts isolés, la nuée et les animations n'ont pas changé ; JavaScript coupé, la liste de repli la montre aussi |
+| Se connecter avec un compte « **agent** » | le menu n'a que **Tableau de bord, Concerts, Espaces médias, Annuaire** (plus « Nouveautés » et le mode d'emploi au pied) ; son tableau de bord : prochains concerts, « à valider » (validation en masse), « Sous embargo » et « Prochaines publications programmées », les espaces médias |
+| Compte « agent », par l'adresse : `?page=reglages`, `?page=comptes`, `?page=regles`, `?page=presse`, `?page=lettres`, `?page=mediatheque`, `?page=import`, `?page=le-site` | **403**, « Accès refusé » à chaque fois ; un envoi de formulaire vers ces pages est refusé de même |
+| Compte « agent », fiche d'un concert | il complète la fiche, valide, met sous embargo ou refuse (« Ne pas publier »), génère l'espace de dépôt ; **pas** d'« Enrichir avec l'IA » (fiche ni liste) |
 | Pupitre › Veille et Presse | un ton (positif, neutre, négatif) se pose à la main ; « Ton (IA) » et « Analyser le ton (IA) » le proposent ; un ton posé à la main n'est pas remplacé |
 | Pupitre › Pilotage › Point de l'équipe | l'aperçu montre les dates des trois prochains mois ; « M'envoyer un essai » part vers soi seul |
 | Pupitre › Pilotage › Comptes sociaux | après « Relever maintenant », les abonnés et les mesures par réseau (rien pour un réseau non connecté) |
@@ -262,7 +287,7 @@ Retourner sur `pupitre/deploiement.php`, relancer les contrôles une dernière f
 | `{{DESTINATION_PUPITRE}}/.env`, `/stockage/.htaccess`, `/inclus/amorce.php` | **403** |
 | `{{DESTINATION_PUPITRE}}/cron.php` (sans clé) | **403** ; avec la clé : du texte, « fin du tour » en dernière ligne |
 | `{{DESTINATION_PUPITRE}}/deploiement.php` | **404** (après l'étape 11) |
-| Pupitre › Aide | le mode d'emploi décrit les pages légales, les réglettes de volume, le mode `?debug`, la galerie de vidéos, les citations de l'ouverture |
+| Pupitre › Aide | le mode d'emploi décrit le rôle « agent » (quatre rôles), la carte « Publication » et les quatre statuts d'un concert, les périodes d'activité, les espaces médias ; et toujours les pages légales, les réglettes de volume, le mode `?debug`, la galerie de vidéos, les citations de l'ouverture |
 
 ---
 

@@ -35,8 +35,11 @@ Les fichiers identiques entre la version en ligne et le paquet ne sont pas repri
 3. **Republier depuis Pupitre** (Site internet › Publication) : les fichiers publiés (`data/`, zones des pages, `css/reglages.css`)
    se régénèrent depuis la base en ligne, avec une nouvelle version.
 4. La base peut rester migrée : l'ancienne version de Pupitre ignore les tables et colonnes qu'elle ne connaît pas ({{MIGRATIONS_A_JOUER}}
-   n'ajoute que des tables, des colonnes et des libellés). Pour la ramener aussi en arrière : importer la sauvegarde de l'étape 4
-   (phpMyAdmin, MySQL 8). Les inscriptions à la lettre et les sources de veille saisies entre-temps seraient perdues.
+   n'ajoute que des tables, des colonnes, une valeur de rôle et des libellés ; la colonne `publie` qu'elle lit est tenue à jour par la
+   nouvelle version). Deux réserves : un compte « agent » créé entre-temps ne pourrait plus entrer avec l'ancienne version (lui redonner
+   le rôle « éditeur », ou le fermer) ; un concert mis « sous embargo » avec une échéance ne se publierait plus de lui-même. Pour la
+   ramener aussi en arrière : importer la sauvegarde de l'étape 4 (phpMyAdmin, MySQL 8). Les inscriptions à la lettre, les sources de
+   veille, les périodes d'activité et les statuts de publication posés entre-temps seraient perdus.
 5. Remettre `pupitre/.env` s'il a été modifié (`MAILJET_LISTE_ID` en plus ne gêne pas l'ancienne version).
 
 Valable tant que `A_REPOSER/` et, pour la base, la sauvegarde existent.
