@@ -319,8 +319,12 @@ function repli_presse(array $articles, string $langue): array
         $c = article_citation($a);
         if ($c) $s .= '<blockquote class="article__verbatim" lang="' . site_attribut(($c['langue'] ?? '') ?: $langue) . '">' . site_html($c['texte']) . '</blockquote>';
         $nom = site_attribut((string) ($a['media'] ?? ''));
+        $c = $a['logoCadre'] ?? null;
+        $c = is_array($c) && count($c) === 6 && (int) $c[2] > 0 && (int) $c[3] > 0 ? array_map('intval', $c) : null;
+        $image = 'src="' . site_attribut((string) ($a['logo'] ?? '')) . '" alt="' . $nom . '" decoding="async">';
         $s .= '<p class="article__media">' . (!empty($a['logo'])
-            ? '<img class="article__logo" src="' . site_attribut($a['logo']) . '" alt="' . $nom . '" decoding="async">'
+            ? ($c ? '<span class="article__logo article__logo--cadre" style="--lx:' . $c[0] . ';--ly:' . $c[1] . ';--ll:' . $c[2] . ';--lh:' . $c[3] . ';--lL:' . $c[4] . '"><img ' . $image . '</span>'
+                  : '<img class="article__logo" ' . $image)
             : '<span class="article__nom' . (!empty($a['typo']) ? ' article__nom--' . site_attribut($a['typo']) : '') . '">' . site_html((string) ($a['media'] ?? '')) . '</span>') . '</p>';
         $texte = site_choisir($a['chapeau'] ?? '', $langue) ?: site_choisir($a['resume'] ?? '', $langue);
         if ($texte === '' && !$c) $texte = site_choisir($a['titre'] ?? '', $langue);            // ni citation ni résumé : le titre tient lieu de texte
@@ -434,7 +438,8 @@ function repli_telechargements(array $liste, string $langue): array
         $li = $info !== '' ? '<li class="tel--detail">' : '<li>';
         if ($fichier === '') $l[] = $li . '<span>' . $libelle . '</span> <span class="avenir">' . site_html(site_libelle('a_venir', $langue)) . '</span>' . $suite . '</li>';
         elseif (preg_match('#^https?://#i', $fichier)) $l[] = $li . '<a href="' . site_attribut($fichier) . '"' . $hreflang . ' target="_blank" rel="noopener">' . $libelle . '</a>' . $suite . '</li>';
-        else $l[] = $li . '<a href="' . site_attribut($fichier) . '"' . $hreflang . ' download>' . $libelle . '</a>' . $suite . '</li>';
+        // un fichier du site : chaque segment de son chemin est encodé (espace, parenthèse, accent), comme le fait js/sections.js (cheminFichier)
+        else $l[] = $li . '<a href="' . site_attribut(implode('/', array_map('rawurlencode', explode('/', $fichier)))) . '"' . $hreflang . ' download>' . $libelle . '</a>' . $suite . '</li>';
     }
     return $l;
 }
@@ -583,7 +588,8 @@ function repli_zones(array $exports, ?string $langue = null): array
         if (($site['blocs'][$cle] ?? true) !== false) $z[zone_visuel($cle)] = repli_visuel($visuel, $langue);
     }
     // les pages de texte rédigées dans Pupitre (inclus/pages_site.php) : sans texte, la page reste telle quelle
-    return $z + repli_pages((array) ($d['@pages'] ?? []), $site, $langue);
+    // « @maj » : le jour de la dernière mise en ligne, que ces pages peuvent citer ({{date}})
+    return $z + repli_pages((array) ($d['@pages'] ?? []), $site, $langue, (string) ($d['@maj'] ?? ''));
 }
 
 /**

@@ -115,7 +115,8 @@ $imports = bd_lignes("SELECT i.*, (SELECT COUNT(*) FROM import_lignes l WHERE l.
 $comptes_proposes = bd_lignes("SELECT x.*, a.nom FROM annuaire_comptes x JOIN annuaire a ON a.id = x.fiche_id WHERE x.etat = 'propose' ORDER BY x.id DESC LIMIT 30");
 $n_comptes = (int) bd_valeur("SELECT COUNT(*) FROM annuaire_comptes x JOIN annuaire a ON a.id = x.fiche_id WHERE x.etat = 'propose'");
 $notes = bd_lignes("SELECT n.*, c.titre_en, k.nom FROM notes_artiste n JOIN concerts c ON c.id = n.concert_id JOIN comptes k ON k.id = n.compte_id WHERE n.statut = 'a_traiter' ORDER BY n.id DESC");
-$a_valider = count($imports) + $n_comptes + count($notes);
+$logos_proposes = logos_a_valider();          // logos de médias trouvés par la recherche automatique (inclus/logos.php)
+$a_valider = count($imports) + $n_comptes + count($notes) + count($logos_proposes);
 
 // alertes, par niveau
 $alertes = alertes_lire();
@@ -271,6 +272,11 @@ $outils = fn(string $nom) => '<span class="bord__outils">'
               <a class="bouton bouton--petit" href="<?= e(url('fiche', ['id' => $c['fiche_id']])) ?>">Corriger</a>
               <form method="post"><?= champ_csrf() ?><input type="hidden" name="action" value="compte_social"><input type="hidden" name="id" value="<?= (int) $c['id'] ?>"><input type="hidden" name="etat" value="a_revoir"><button type="submit" class="bouton bouton--petit">Refuser</button></form>
             </div></li>
+        <?php endforeach; ?>
+        <?php foreach ($logos_proposes as $l): ?>
+          <li><span class="item__titre"><?= e($l['nom']) ?> · logo</span>
+            <span>Logo proposé par Pupitre : tant qu'il n'est pas validé, le site écrit le nom du média.</span>
+            <div class="item__actions"><a class="bouton bouton--petit bouton--doux" href="<?= e(url('fiche', ['id' => $l['id']])) ?>#logo">Voir et valider</a></div></li>
         <?php endforeach; ?>
         <?php foreach ($notes as $n): ?>
           <li class="item--case"><input type="checkbox" class="item__case" form="lot-valider" name="sel[]" value="note:<?= (int) $n['id'] ?>" aria-label="Cocher la note de <?= e($n['nom']) ?>">

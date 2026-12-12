@@ -29,3 +29,8 @@ foreach ($r['articles'] as $l) {
         implode(',', $l['albums']) ?: '-', implode(',', $l['concerts']) ?: '-', $l['citations'], $l['notes'] ? '  [' . implode(' ; ', $l['notes']) . ']' : '');
 }
 echo ($ecrire ? 'Importé' : 'À blanc (rien n\'est écrit)') . ' : ' . count($r['articles']) . " articles.\n";
+if (!empty($r['logos_demandes'])) {
+    // les nouveaux médias : leur logo est cherché en tâche de fond, puis proposé sur leur fiche de l'annuaire, à valider
+    $parti = function_exists('taches_lancer_en_fond') && taches_lancer_en_fond();
+    echo 'Logos : ' . $r['logos_demandes'] . ' recherche(s) déposée(s) pour les nouveaux médias' . ($parti ? ', lancée(s).' : ' ; elles passeront avec les prochaines tâches de fond.') . " À valider ensuite sur les fiches (tableau de bord, « à valider »).\n";
+}

@@ -24,6 +24,7 @@ const TACHES = [
     'visuel_completer' => 'visuel_completer_tache',
     'objet_infos' => 'objet_infos_tache',
     'ton_analyse' => 'ton_tache',
+    'logo_media' => 'logo_media_tache',
 ];
 
 const TACHE_DELAI = 1200;      // une tâche « en cours » depuis vingt minutes est tenue pour interrompue

@@ -10,11 +10,11 @@
   <meta name="robots" content="noindex">
   <link rel="icon" href="data:,">
 
-  <link rel="stylesheet" href="css/polices.css?v=20261207b">
+  <link rel="stylesheet" href="css/polices.css?v=20261212a">
 
-  <link rel="stylesheet" href="css/etourneaux.css?v=20261207b">
-  <link rel="stylesheet" href="css/site.css?v=20261207b">
-  <link rel="stylesheet" href="css/reglages.css?v=20261207b">
+  <link rel="stylesheet" href="css/etourneaux.css?v=20261212a">
+  <link rel="stylesheet" href="css/site.css?v=20261212a">
+  <link rel="stylesheet" href="css/reglages.css?v=20261212a">
 
   <script>
     document.documentElement.classList.add('js');
@@ -26,10 +26,10 @@
   </script>
   <!-- Réglages du site (data/site.js : langues, blocs visibles ; la couleur de fond est dans css/reglages.css), libellés de l'interface (data/libelles.js)
        et textes éditables (data/textes.js), puis langue et dictionnaire : avant tout le reste (pose <html lang>, prépare le menu) -->
-  <script src="data/site.js?v=20261207b"></script>
-  <script src="data/libelles.js?v=20261207b"></script>
-  <script src="data/textes.js?v=20261207b"></script>
-  <script src="js/contenu.js?v=20261207b"></script>
+  <script src="data/site.js?v=20261212a"></script>
+  <script src="data/libelles.js?v=20261212a"></script>
+  <script src="data/textes.js?v=20261212a"></script>
+  <script src="js/contenu.js?v=20261212a"></script>
 </head>
 <body>
 
@@ -52,10 +52,11 @@
           <li><a href="#contact" data-t="nav.contact">Contact</a></li>
         </ul>
       </nav>
-      <!-- Petit lecteur : lecture / pause, et le pictogramme (disque et note) qui ouvre la liste des titres -->
+      <!-- Petit lecteur : lecture / pause, et le pictogramme (disque et note) qui ouvre la liste des titres ; à sa droite, en petit,
+           « Play another track » (libellé lecteur.autre, traduit dans Pupitre), là où la barre a la place de l'écrire -->
       <div class="mini barre__apparait js-seulement" data-lecteur>
         <button type="button" class="mini__bouton" data-ecouter data-etat="arret" aria-pressed="false" aria-label="Play"><span class="ecoute__icone" aria-hidden="true"></span></button>
-        <button type="button" class="mini__playlist" data-playlist aria-expanded="false" aria-controls="playlist-volet" aria-label="Choose the music" data-t-attr="aria-label:lecteur.titres"><span class="ecoute__icone picto-playlist" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><ellipse cx="6.1" cy="12.2" rx="2.85" ry="2.05" transform="rotate(-22 6.1 12.2)"/><rect x="7.95" y="2.2" width="1.15" height="10"/><path d="M9.1 2.2c.15 2 1.5 2.75 2.55 3.6 1.1.9 1.55 2.25.95 3.85.3-1.45-.45-2.45-1.5-3.05-.65-.35-1.3-.6-2-.75z"/></svg></span></button>
+        <button type="button" class="mini__playlist" data-playlist aria-expanded="false" aria-controls="playlist-volet" aria-label="Play another track" data-t-attr="aria-label:lecteur.autre"><span class="ecoute__icone picto-playlist" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><ellipse cx="6.1" cy="12.2" rx="2.85" ry="2.05" transform="rotate(-22 6.1 12.2)"/><rect x="7.95" y="2.2" width="1.15" height="10"/><path d="M9.1 2.2c.15 2 1.5 2.75 2.55 3.6 1.1.9 1.55 2.25.95 3.85.3-1.45-.45-2.45-1.5-3.05-.65-.35-1.3-.6-2-.75z"/></svg></span><span class="ecoute__mot" data-t="lecteur.autre">Play another track</span></button>
         <div class="volet" id="playlist-volet" data-playlist-volet data-lenis-prevent hidden>
           <ul class="titres" data-titres aria-label="Choose the music" data-t-attr="aria-label:lecteur.titres"></ul>
         </div>
@@ -101,11 +102,12 @@
           <blockquote class="ouverture__citation" data-t="ouverture.citation">“The further I progress, the freer I feel”</blockquote>
           <!-- CITATION-STATIQUE:FIN -->
           <!-- Lecteur : deux pictogrammes sous la citation. Lecture / pause (sans libellé), puis la note
-               de musique, qui ouvre dessous la liste des titres (data/playlist.js, remplie par js/main.js).
+               de musique, qui ouvre dessous la liste des titres (data/playlist.js, remplie par js/main.js) ;
+               à sa droite, en petit, « Play another track » (libellé lecteur.autre, traduit dans Pupitre).
                Le même lecteur que celui de la barre du haut : un seul son, des états accordés. -->
           <div class="lecteur js-seulement" data-lecteur>
             <button type="button" class="ecoute__bouton" data-ecouter data-etat="arret" aria-pressed="false" aria-label="Play"><span class="ecoute__icone" aria-hidden="true"></span></button>
-            <button type="button" class="ecoute__bouton" data-playlist aria-expanded="false" aria-controls="playlist-volet-ouverture" aria-label="Choose the music" data-t-attr="aria-label:lecteur.titres"><span class="ecoute__icone picto-playlist" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><ellipse cx="6.1" cy="12.2" rx="2.85" ry="2.05" transform="rotate(-22 6.1 12.2)"/><rect x="7.95" y="2.2" width="1.15" height="10"/><path d="M9.1 2.2c.15 2 1.5 2.75 2.55 3.6 1.1.9 1.55 2.25.95 3.85.3-1.45-.45-2.45-1.5-3.05-.65-.35-1.3-.6-2-.75z"/></svg></span></button>
+            <button type="button" class="ecoute__bouton" data-playlist aria-expanded="false" aria-controls="playlist-volet-ouverture" aria-label="Play another track" data-t-attr="aria-label:lecteur.autre"><span class="ecoute__icone picto-playlist" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><ellipse cx="6.1" cy="12.2" rx="2.85" ry="2.05" transform="rotate(-22 6.1 12.2)"/><rect x="7.95" y="2.2" width="1.15" height="10"/><path d="M9.1 2.2c.15 2 1.5 2.75 2.55 3.6 1.1.9 1.55 2.25.95 3.85.3-1.45-.45-2.45-1.5-3.05-.65-.35-1.3-.6-2-.75z"/></svg></span><span class="ecoute__mot" data-t="lecteur.autre">Play another track</span></button>
             <div class="volet volet--ouverture" id="playlist-volet-ouverture" data-playlist-volet data-lenis-prevent hidden>
               <ul class="titres" data-titres aria-label="Choose the music" data-t-attr="aria-label:lecteur.titres"></ul>
             </div>
@@ -326,7 +328,7 @@
         <!-- PRESSE-STATIQUE:FIN -->
       </div>
       <div class="grille">
-        <p class="rang__suite bloc-droite" data-revele><a class="bouton" href="presse.html" data-t="presse.tous">All articles</a></p>
+        <p class="rang__suite bloc-droite" data-revele><a class="bouton" href="presse.html" target="_blank" rel="noopener" data-t="presse.tous">All articles</a></p>
       </div>
     </section>
 
@@ -339,8 +341,8 @@
           <ul class="liste" data-revele data-telechargements data-rendu>
             <!-- TELECHARGEMENTS-STATIQUE:DEBUT (repli sans JavaScript, généré par Pupitre, ne pas modifier à la main) -->
             <li><span>Biography, in French</span> <span class="avenir">coming soon</span></li>
-            <li><span>Biography, in English</span> <span class="avenir">coming soon</span></li>
-            <li><span>Photographs</span> <span class="avenir">coming soon</span></li>
+            <li><a href="assets/downloads/2026-27%20Pierre%20Bleuse%20Biography.docx" hreflang="en" download>Biography, in English</a></li>
+            <li><a href="assets/downloads/2026-12-10-Photos_Pierre_bleuse.zip" download>Photographs</a></li>
             <li><span>Visual identity</span> <span class="avenir">coming soon</span></li>
             <!-- TELECHARGEMENTS-STATIQUE:FIN -->
           </ul>
@@ -446,19 +448,19 @@
   <audio data-audio preload="none"></audio>
 
   <!-- Données, puis rendu synchrone, avant le moteur qui recense les [data-revele] à son chargement -->
-  <script src="data/agenda.js?v=20261207b"></script>
-  <script src="data/playlist.js?v=20261207b"></script>
-  <script src="data/visuels.js?v=20261207b"></script>
-  <script src="data/disques.js?v=20261207b"></script>
-  <script src="data/presse.js?v=20261207b"></script>
-  <script src="data/orchestres.js?v=20261207b"></script>
-  <script src="data/cartes.js?v=20261207b"></script>
-  <script src="data/parcours.js?v=20261207b"></script>
-  <script src="data/telechargements.js?v=20261207b"></script>
-  <script src="data/contacts.js?v=20261207b"></script>
-  <script src="data/reseaux.js?v=20261207b"></script>
-  <script src="js/agenda.js?v=20261207b"></script>
-  <script src="js/sections.js?v=20261207b"></script>
+  <script src="data/agenda.js?v=20261212a"></script>
+  <script src="data/playlist.js?v=20261212a"></script>
+  <script src="data/visuels.js?v=20261212a"></script>
+  <script src="data/disques.js?v=20261212a"></script>
+  <script src="data/presse.js?v=20261212a"></script>
+  <script src="data/orchestres.js?v=20261212a"></script>
+  <script src="data/cartes.js?v=20261212a"></script>
+  <script src="data/parcours.js?v=20261212a"></script>
+  <script src="data/telechargements.js?v=20261212a"></script>
+  <script src="data/contacts.js?v=20261212a"></script>
+  <script src="data/reseaux.js?v=20261212a"></script>
+  <script src="js/agenda.js?v=20261212a"></script>
+  <script src="js/sections.js?v=20261212a"></script>
   <script>
     try { window.SiteContenu.appliquer(document); }
     catch (e) { document.documentElement.classList.remove('i18n-attente'); console.error(e); }
@@ -468,23 +470,23 @@
   </script>
 
   <!-- Bibliothèques : versions figées, servies par le site (js/lib/) -->
-  <script src="js/lib/lenis-1.1.14.min.js?v=20261207b"></script>
-  <script src="js/lib/gsap-3.12.5.min.js?v=20261207b"></script>
+  <script src="js/lib/lenis-1.1.14.min.js?v=20261212a"></script>
+  <script src="js/lib/gsap-3.12.5.min.js?v=20261212a"></script>
 
   <!-- Moteur de la nuée, animations des blocs visuels (registre et modules) et lecteur de musique -->
-  <script src="js/lumiere.js?v=20261207b"></script>
-  <script src="js/animations.js?v=20261207b"></script>
-  <script src="js/parametres.js?v=20261207b"></script>
-  <script src="js/musique.js?v=20261207b"></script>
-  <script src="js/sync.js?v=20261207b"></script>
-  <script src="js/nuee.js?v=20261207b"></script>
+  <script src="js/lumiere.js?v=20261212a"></script>
+  <script src="js/animations.js?v=20261212a"></script>
+  <script src="js/parametres.js?v=20261212a"></script>
+  <script src="js/musique.js?v=20261212a"></script>
+  <script src="js/sync.js?v=20261212a"></script>
+  <script src="js/nuee.js?v=20261212a"></script>
   <!-- Mise au point (pause de l'animation, réglages de la nuée, version allégée) : seulement en mode debug, adresse
        chargée avec ?debug (ou ?debug=1) ou #debug. Hors de ce mode, ni le panneau ni ses liens du pied de page ne
        sont chargés : js/main.js construit les liens, et le script du panneau n'est écrit qu'ici. -->
   <script>
     window.__debug = /(^|[?&])debug(=(?!0(&|$))|&|$)/.test(location.search) || /(^|[#&])debug(=(?!0(&|$))|&|$)/.test(location.hash);
-    if (window.__debug) document.write('<script src="js/reglages.js?v=20261207b"><\/script>');
+    if (window.__debug) document.write('<script src="js/reglages.js?v=20261212a"><\/script>');
   </script>
-  <script src="js/main.js?v=20261207b"></script>
+  <script src="js/main.js?v=20261212a"></script>
 </body>
 </html>

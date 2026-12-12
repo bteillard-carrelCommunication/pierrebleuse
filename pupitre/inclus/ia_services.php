@@ -251,7 +251,7 @@ function adresse_sure(string $url)
 function page_recuperer(string $url, int $taille_max = 3145728, array $o = []): array
 {
     // $o : 'agent' (le nom déclaré au serveur), 'entetes' (en-têtes de requête en plus ou à la place de ceux par défaut :
-    // Accept, If-None-Match, If-Modified-Since…). Une réponse 304 rend ['ok' => true, 'inchangee' => true]. Le résultat
+    // Accept, If-None-Match, If-Modified-Since…), 'tout' (accepter autre chose qu'une page : une image, du JSON ; le contenu est rendu dans 'html'). Une réponse 304 rend ['ok' => true, 'inchangee' => true]. Le résultat
     // porte aussi 'etag', 'modifie' (Last-Modified) et 'type' (Content-Type), pour les requêtes conditionnelles de la veille.
     $rien = ['ok' => false, 'erreur' => '', 'html' => '', 'url' => $url, 'http' => 0, 'etag' => '', 'modifie' => '', 'type' => ''];
     $entetes_demande = ['Accept: text/html,application/xhtml+xml;q=0.9,*/*;q=0.5', 'Accept-Language: fr,en;q=0.8,de;q=0.6'];
@@ -301,7 +301,7 @@ function page_recuperer(string $url, int $taille_max = 3145728, array $o = []): 
         if (in_array($http, [401, 402, 403, 451], true)) return ['erreur' => 'Le site refuse la lecture de cette page (accès réservé ou protégé). Pupitre ne contourne aucun mur de paiement : collez le texte de l\'article si vous y avez accès.', 'http' => $http, 'url' => $url] + $rien;
         if ($http === 304) return ['ok' => true, 'inchangee' => true, 'http' => 304, 'url' => $url] + $rien;           // requête conditionnelle : rien de neuf
         if ($http !== 200) return ['erreur' => 'Le site a répondu par une erreur (' . $http . ').', 'http' => $http, 'url' => $url] + $rien;
-        if ($type !== '' && !str_contains($type, 'html') && !str_contains($type, 'xml') && !str_contains($type, 'text/plain')) return ['erreur' => 'Cette adresse ne mène pas à une page web (' . mb_substr($type, 0, 40) . ').', 'http' => $http, 'url' => $url] + $rien;
+        if (empty($o['tout']) && $type !== '' && !str_contains($type, 'html') && !str_contains($type, 'xml') && !str_contains($type, 'text/plain')) return ['erreur' => 'Cette adresse ne mène pas à une page web (' . mb_substr($type, 0, 40) . ').', 'http' => $http, 'url' => $url] + $rien;
         return ['ok' => true, 'erreur' => '', 'html' => $corps, 'url' => $url, 'http' => $http, 'etag' => (string) ($entetes_reponse['etag'] ?? ''), 'modifie' => (string) ($entetes_reponse['last-modified'] ?? ''), 'type' => $type];
     }
     return ['erreur' => 'Trop de redirections.'] + $rien;

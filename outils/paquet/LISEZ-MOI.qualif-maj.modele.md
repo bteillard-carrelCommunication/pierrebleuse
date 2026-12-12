@@ -38,8 +38,12 @@ contrôles (9) → tâches de fond (10) → effacer l'outillage (11).
   **ils sont réécrits par la publication en ligne à l'étape 6**. Entre les étapes 1 et 6, le site montre les contenus du poste.
 - **La migration se passe dans Pupitre**, pas par la page de contrôle : Pupitre sauvegarde la base dans `stockage/sauvegardes/`
   puis joue {{MIGRATIONS_A_JOUER}}. Tant qu'elle attend, Pupitre n'ouvre que l'écran « Base de données ».
-- **L'outillage du dépôt précédent n'est plus en ligne** (vérifié à la fabrication : voir « Relevé du serveur »). Ce paquet apporte
-  le sien (`pupitre/deploiement.php`, `pupitre/deploy/`) ; **l'étape 11 l'efface**. Ne pas sauter l'étape 11.
+- **L'outillage du dépôt précédent** : le 12/12/2026, `pupitre/deploiement.php` du paquet précédent répondait encore (son étape 11
+  n'a pas été faite). Ce paquet apporte le sien (`pupitre/deploiement.php`, `pupitre/deploy/`), qui le remplace ; **l'étape 11
+  l'efface**. Ne pas sauter l'étape 11.
+- **Les logos des médias et les fichiers à télécharger partent avec l'étape 1** (`assets/presse/logos_media/`, `assets/downloads/`,
+  `assets/presse/logo-provisoire.svg`) : les migrations de l'étape 5 inscrivent dans la médiathèque les fichiers qu'elles trouvent.
+  **Ne pas passer les migrations avant la fin du dépôt.**
 - **Des fichiers ne se laisseront pas écraser par FTP** : ceux que le Pupitre en ligne a réécrits en publiant (ils appartiennent à
   PHP). Depuis la version 1.3, Pupitre laisse ces fichiers remplaçables : le dépôt FTP devrait cette fois les écraser. S'il en reste,
   c'est sans gravité : la page de contrôle les met en place d'un bouton (étapes 1 et 3), comme au dépôt du 02/12/2026.
@@ -123,6 +127,7 @@ Deux rappels, que la page de contrôle affiche à l'étape 3 :
 | Variable | Valeur |
 |---|---|
 | `MAILJET_LISTE_ID` | l'identifiant numérique de la liste de contacts Mailjet qui reçoit les inscrits du site (Mailjet › Contacts › la liste › son identifiant). **Vide : les inscrits restent dans Pupitre** (écran « Inscriptions à la lettre »), rien ne part vers Mailjet ; le rattrapage se fait d'un bouton une fois la liste réglée. **Depuis cette version l'inscription est directe** : avec une liste réglée, chaque adresse donnée sur le site y entre aussitôt. En préproduction : la laisser vide, ou viser une liste d'essai |
+| `ANTHROPIC_API_KEY` | inchangée. **Nouveau dans cette version** : le logo d'un média est produit par l'IA, qui a besoin de l'outil « exécution de code » et de l'API des fichiers d'Anthropic. Avec la clé du poste, ils répondent (essai du 12/12/2026) ; si le compte de la clé en ligne les refusait, la recherche d'un logo le dirait dans son message et rien d'autre ne serait touché : les ouvrir alors dans la console d'Anthropic. Sans clé : pas de recherche de logo, le bouton est grisé |
 | `ESSAIS_RESEAU_LOCAL` | **ne pas la renseigner** (réservée au poste de développement) |
 
 Ne jamais envoyer ce fichier par mail ni le ranger dans ce paquet.
@@ -134,7 +139,7 @@ Ne jamais envoyer ce fichier par mail ni le ranger dans ce paquet.
 
 | Section | Attendu |
 |---|---|
-| PHP et hébergement | 8.4.x, toutes les extensions chargées, `exec` permis (information) |
+| PHP et hébergement | 8.4.x, toutes les extensions chargées, `exec` permis (information). **Nouveau : « Extension gd »** : « chargée », ou « absente… Facultative » (À voir, pas KO : les logos produits par l'IA sont alors contrôlés sur leur en-tête seulement, et un logo déposé à la main s'affiche sans cadrage). **Noter ce que dit cette ligne** : GD n'a jamais été mesurée sur ce serveur |
 | `.env` | tout « renseignée » ; `MAILJET_LISTE_ID` renseignée ou « vide » (information) |
 | Base de données | connexion établie, MySQL 8.4 ; **« Migrations : {{NB_MIGRATIONS_A_JOUER}} en attente ({{MIGRATIONS_A_JOUER}}) : Pupitre affichera l'écran Base »** et **« Migration du paquet : … n'est pas passée »** — À voir : c'est l'étape 5 |
 | Droits d'écriture | tout OK |
@@ -158,39 +163,51 @@ sauvegarde à l'étape 5 (`pupitre/stockage/sauvegardes/`, hors web) : celle-ci 
 l'écran **« Base de données »** : y lire la liste ({{MIGRATIONS_A_JOUER}}), puis « **Passer les migrations** ». Attendu : « {{MIGRATIONS}}
 migrations passées, aucune en attente ». Retour sur `deploiement.php` › « Relancer les contrôles » : Base de données tout OK.
 
-Ce que fait la migration de la version 1.7, `023-agent-publication-periodes` : elle élargit la liste des rôles d'un compte au rôle
-« agent » ; elle donne à chaque concert son **statut de publication** (`publication` : à valider, publié, sous embargo, non publié) et sa
-date de publication programmée (`publier_le`), en reprenant l'existant **sans rien changer de ce qui sort sur le site** (un concert
-publié reste « publié », un concert dépublié devient « non publié » ; la colonne `publie` reste, tenue en miroir) ; elle crée les tables
-des périodes d'activité (`periodes`, `periodes_concerts`) ; elle ajoute 9 libellés du site (`agenda.periode.*` : types de période,
-« En cours », « Concerts de cette période »), en anglais avec leur traduction française validée. Rien n'est supprimé dans les contenus.
-Si `021` ou `022` attendaient encore, elles passent du même geste.
+Ce que font les deux migrations de la version 1.8 :
+
+- `024-corrections-du-11-decembre` : ajoute le libellé du site `lecteur.autre` (« Play another track », français validé) ; inscrit
+  dans la médiathèque le logo provisoire (`assets/presse/logo-provisoire.svg`) et les fichiers de `assets/downloads/` (biographies,
+  photographies à télécharger), **là où ils sont** (`medias.chemin_site` : rien n'est copié), et les rattache aux téléchargements ;
+  complète les mentions légales (directeur de la publication, date de mise à jour `{{date}}`).
+- `025-logos-des-medias` : ajoute à la médiathèque les colonnes `cadre` (la boîte du dessin d'un logo) et `origine` (« logo_ia » :
+  produit par la recherche automatique) ; inscrit les 19 logos de `assets/presse/logos_media/` et rattache chacun au média de
+  l'annuaire qui porte son nom (« le-monde.png » → « Le Monde ») ; un média qui a déjà un logo le garde, un fichier sans média
+  reste où il est. Le compte rendu de la migration dit combien de logos ont été rattachés : **les médias de l'annuaire en ligne
+  ne sont pas forcément ceux du poste.**
+
+Rien n'est supprimé dans les contenus. **Si l'étape 1 n'était pas finie** (dossiers `assets/` incomplets), ces deux migrations
+passeraient sans rien inscrire : dans ce cas, Administration › Base de données permet de les défaire puis de les repasser.
 
 ### Étape 6 — Publier depuis Pupitre *(indispensable)*
 
 Site internet › **Publication** : l'écran liste des écarts (ce sont les fichiers du poste déposés à l'étape 1, qui ne reflètent pas la
 base en ligne) → « **Publier** ». Pupitre réécrit `data/*.js`, les zones statiques des pages, `css/reglages.css`, copie les médias
 manquants dans `assets/pupitre/` et donne aux pages une nouvelle version (`?v=…`). Relancer l'écran : « aucun écart ». Le site montre
-de nouveau les contenus en ligne, avec les nouveaux libellés (périodes d'activité) ; les trois pages légales sont réécrites depuis
-la base. **Sans cette publication**, le site garderait les contenus du poste, et le formulaire de la lettre viserait l'adresse du poste
+de nouveau les contenus en ligne, avec le nouveau libellé du lecteur, **les logos des médias à la place de leurs noms** dans la revue
+de presse de l'accueil, et les mentions légales sans capital ni siège ; les trois pages légales sont réécrites depuis la base. **Sans cette publication**, le site garderait les contenus du poste, et le formulaire de la lettre viserait l'adresse du poste
 (aucune inscription n'aboutirait).
 
 ### Étape 7 — Réglages et contenus de cette version
 
 - Administration › **Réglages** : « Adresse du site » = `{{DESTINATION}}/` (avec la barre finale ; la lettre d'information en a besoin).
 - Administration › **Base de données** : {{MIGRATIONS}} migrations, aucune en attente.
-- **Nouveautés de la version 1.7** :
-  - Administration › **Comptes** : créer le ou les comptes « **agent** » (rôle « Agent », mot de passe de douze caractères au moins, à
-    transmettre). L'agent entre par le même écran de connexion ; son menu n'a que Tableau de bord, Concerts (avec les périodes
-    d'activité), Espaces médias et Annuaire.
-  - **Concerts** : juste après la migration, les concerts qui paraissaient sur le site sont « publié », les autres « non publié » ;
-    **aucun n'est « à valider »**, et le site n'a pas changé. Les concerts créés, importés ou dupliqués **à partir de maintenant** naissent
-    « à valider » : ils ne sortent sur le site qu'après « Valider et publier » (carte « Publication » de la fiche, gestes en masse de la
-    liste, ou tableau de bord de l'agent), puis la publication du site.
-  - Administration › **Langues** : les 9 libellés `agenda.periode.*` sont là, en anglais, avec un français « validé » ; relire les deux
-    textes et les reprendre si besoin, puis publier.
-  - Concerts › **Périodes d'activité** : rien à saisir pour la préproduction ; pour l'essai du § 4, une période publiée doit paraître
-    dans l'agenda du site comme une plage et le quitter une fois « non publiée » ou supprimée (après publication du site).
+- **Nouveautés de la version 1.8** :
+  - **Annuaire**, fiche d'un média : une carte « **Logo** ». Les médias rattachés par la migration 025 montrent leur logo, validé.
+    Pour un média sans logo, « **Chercher son logo** » : Pupitre retrouve des images (site du média, Wikidata, recherche sur le
+    web) et **l'IA produit elle-même le fichier** (blanc sur fond transparent, PNG de 800 × 450, au nom du média). Le logo est
+    **proposé** : « Valider ce logo » le fait paraître à la publication suivante ; tant qu'il ne l'est pas, le site écrit le nom.
+    La même recherche part d'elle-même quand un article fait entrer un **nouveau** média dans l'annuaire (saisie ou import).
+    **Elle demande une minute ou deux, dépend des tâches de fond (étape 10) et coûte environ 0,20 $ par média** (deux appels à
+    l'IA ; mesuré le 12/12/2026).
+  - **Tableau de bord** : les logos proposés figurent dans « à valider ».
+  - Site internet › **Pages légales** › Mentions légales : relire le texte (plus de capital ni de siège ; directeur de la
+    publication ; « Dernière mise à jour » suit la date de publication), puis publier.
+  - **Presse** : les logos ne paraissent que pour les articles « Sélectionné pour la page d'accueil » ; `presse.html` garde les noms.
+    Pour juger la revue de presse avec des logos partout sans rien changer : `{{DESTINATION}}/?logos=1`.
+  - Administration › **Langues** : le libellé `lecteur.autre` (« Play another track ») est là, en anglais, français validé.
+  - Trois logos fournis sont à refaire un jour (dessin petit ou peu net) : Fanfare, Gramophone, Klassik Heute.
+- **Si ce n'est pas encore fait depuis la version 1.7** : créer le ou les comptes « **agent** » (Administration › Comptes) ; les
+  concerts créés depuis naissent « à valider » et ne sortent qu'après « Valider et publier ».
 - **Si ce n'est pas encore fait depuis la version 1.5** — ce qui est ARRÊTÉ tant qu'un pilote ne l'ouvre pas (Administration › Réglages) : l'écriture vers Metricool (carte « Réseaux
   sociaux : Metricool ») et l'envoi d'une lettre par Mailjet (carte « Lettre : envoi par Mailjet »). **Ni l'un ni l'autre n'a encore
   été essayé contre le vrai service** : ouvrir d'abord « comptes de test seulement » et « liste de test seulement », et faire un essai.
@@ -235,6 +252,15 @@ Retourner sur `pupitre/deploiement.php`, relancer les contrôles une dernière f
 
 | Adresse ou geste | Attendu |
 |---|---|
+| **Nouveau en 1.8.** `{{DESTINATION}}/`, section Presse (articles sélectionnés pour l'accueil) | le **logo** du média remplace son nom quand sa fiche a un logo validé : blanc, aligné à gauche sur le texte, de poids voisin d'un média à l'autre ; un média sans logo garde son nom écrit ; JavaScript coupé, la liste de repli montre les mêmes logos |
+| **Nouveau en 1.8.** Le site, « Click to start » ou le bouton de lecture, puis descendre jusqu'aux vidéos | **un seul geste ouvre tous les sons** : à l'arrivée sur une vidéo, elle s'ouvre avec son son et la musique se tait ; en la quittant, la musique ne reprend pas d'elle-même (le bouton « Play another track » la relance). **À éprouver sur un vrai Safari et un vrai iPhone** : Safari accorde le son vidéo par vidéo, et seul Chrome a pu être essayé automatiquement |
+| **Nouveau en 1.8.** `{{DESTINATION}}/mentions-legales.html` | en français et en anglais : ni capital, ni siège ; le directeur de la publication ; « Dernière mise à jour » à la date de la dernière publication |
+| **Nouveau en 1.8.** Les liens vers un concert ou un article de presse | s'ouvrent dans un nouvel onglet |
+| **Nouveau en 1.8.** Pupitre › Annuaire › un média rattaché par la migration (Le Monde, The Guardian…) | carte « Logo » : l'image sur fond sombre, « Sur le site, ce logo remplace le nom du média », aucun bouton de validation |
+| **Nouveau en 1.8.** Pupitre › Annuaire › un média **sans logo**, dont le « Site » est renseigné, « **Chercher son logo** » (appel réel à l'IA : environ 0,20 $) | « recherche demandée », puis, la page rechargée après une à deux minutes : soit le logo, « **Produit par l'IA, à valider** », avec sa provenance et les boutons « Valider ce logo », « Refuser », « Chercher de nouveau » ; soit « Aucun logo n'a été produit », avec la raison donnée par l'IA. Dans la médiathèque, le fichier porte le nom du média (`le-figaro.png`). **Si le message dit que l'API a refusé la requête ou que l'exécution de code n'est pas autorisée** : voir l'étape 2 |
+| **Nouveau en 1.8.** Le même logo, « Valider ce logo », puis « Publier » | le logo paraît sur le site si un article de ce média est sélectionné pour l'accueil ; « Refuser » le retire et le site écrit le nom |
+| **Nouveau en 1.8.** Pupitre › Administration › Consommation de l'IA | les appels « logo d'un média (production) », « (vérification) », « (recherche) » y figurent |
+| **Nouveau en 1.8.** Pupitre › Médiathèque | le « Logo de média provisoire », les fichiers à télécharger et les 19 logos y sont, sans avoir été copiés (ils restent dans `assets/`) |
 | `{{DESTINATION}}/` | l'accueil, la nuée, la bascule FR / EN. **La page ne défile plus d'elle-même** quand on s'arrête entre deux sections ; le bouton « Scroll » mène à la section suivante, alignée en haut |
 | L'ouverture | avec des articles « à la une » : leurs citations tournent, dans leur langue, avec auteur, **journal** et année dessous ; puis la phrase saisie **si la case « Montrer la phrase de l'artiste en ouverture » est cochée** (Pupitre › Site internet › Blocs › Ouverture) ; décochée, la phrase ne paraît pas, texte saisi ou non ; rien s'il n'y a ni phrase montrée ni article « à la une ». Seul « À la une » alimente ces citations : « Sélectionné pour la page d'accueil » et le rang ne règlent que les vignettes de la section Presse |
 | Une section vidéo, musique en marche | la musique se tait, la vidéo se fait entendre ; sur l'image, en bas à gauche : **lecture / pause** et **son / muet** de la vidéo ; le bouton de la barre du haut ne commande que la musique (l'actionner ramène la musique, la vidéo se tait) ; en quittant la section, la musique reprend |
@@ -287,7 +313,7 @@ Retourner sur `pupitre/deploiement.php`, relancer les contrôles une dernière f
 | `{{DESTINATION_PUPITRE}}/.env`, `/stockage/.htaccess`, `/inclus/amorce.php` | **403** |
 | `{{DESTINATION_PUPITRE}}/cron.php` (sans clé) | **403** ; avec la clé : du texte, « fin du tour » en dernière ligne |
 | `{{DESTINATION_PUPITRE}}/deploiement.php` | **404** (après l'étape 11) |
-| Pupitre › Aide | le mode d'emploi décrit le rôle « agent » (quatre rôles), la carte « Publication » et les quatre statuts d'un concert, les périodes d'activité, les espaces médias ; et toujours les pages légales, les réglettes de volume, le mode `?debug`, la galerie de vidéos, les citations de l'ouverture |
+| Pupitre › Aide | le mode d'emploi décrit « Le logo du média » (chapitre Presse) ; et toujours le rôle « agent » (quatre rôles), la carte « Publication » et les quatre statuts d'un concert, les périodes d'activité, les espaces médias ; et toujours les pages légales, les réglettes de volume, le mode `?debug`, la galerie de vidéos, les citations de l'ouverture |
 
 ---
 
@@ -306,6 +332,12 @@ qu'elle ne connaît pas. Pour la ramener aussi en arrière : la sauvegarde de l'
   préproduction sert d'essai, décider où l'on saisit ; `php pupitre/sql/mise-a-jour.php` sait rapatrier une base vers l'autre poste.
 - **Mailjet** : le mail qui confirme une inscription part par le vrai Mailjet (clés du `.env` en ligne). Avec `MAILJET_LISTE_ID`, chaque
   adresse donnée sur le site entre aussitôt dans cette liste : en préproduction, viser une liste d'essai ou laisser vide.
+- **Logos produits par l'IA.** L'IA propose, une personne valide : regarder chaque logo proposé avant de le valider (est-ce bien ce
+  média, entier, net ?). Les images sources et le fichier produit transitent par l'API d'Anthropic et y sont effacés à la fin de
+  chaque recherche. Le PNG porte une signature de provenance (Content Credentials) qui dit qu'il sort d'un outil d'Anthropic. Un
+  import de presse qui fait entrer vingt nouveaux médias lance vingt recherches (environ 4 $) : elles passent une à une, en tâche de fond.
+- **Extension GD** : jamais mesurée sur ce serveur avant ce paquet ; la page de contrôle le dit à l'étape 3. Sans elle, tout marche,
+  avec un contrôle allégé des logos produits.
 - **Son sur téléphone** : rien n'émule un vrai téléphone. Le partage du son entre la musique et les vidéos (iPhone : volume non réglable
   par le site, donc arrêt net et non fondu ; Android) est à éprouver sur les appareils où le défaut avait été vu.
 - **Metricool est en mode test** dans la base ; le contrôle des parutions n'a été éprouvé que sur un faux Metricool.

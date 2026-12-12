@@ -12,12 +12,16 @@ Sert, sur 127.0.0.1 :
   /flux/rss.xml    un flux RSS avec ETag (la relecture conditionnelle reçoit 304), /flux/atom.xml un flux Atom,
   /pages/rubrique.html une page surveillée (un lien nouveau citant l'artiste à partir du second passage),
   /pages/attendu.html une adresse annoncée (404 trois fois, puis l'article) : les sources suivies de la veille.
+  /anthropic/v1/files…  la fausse API des fichiers de l'IA (dépôt, description, contenu, suppression, liste), et, dans
+                   /anthropic/v1/messages, un faux outil d'exécution de code : le « logo » qu'il rend est un PNG fabriqué
+                   ici ; le nom du fichier demandé choisit le cas (…hors-format…, …sans-logo…, …corrige…, …pause…) ;
+  /pages/media-logo.html une fausse page d'accueil de média, qui déclare son logo (/pages/logo-source.png).
 Et, si un second port est donné, une fausse boîte aux lettres IMAP (sans chiffrement) : une réponse, un message
 d'absence et un rejet ; identifiant « essai », mot de passe « secret ».
 
 Les essais (tests/nouveautes.py) le lancent eux-mêmes et l'arrêtent. Rien ici n'est une donnée réelle.
 """
-import datetime, json, re, socketserver, sys, threading
+import datetime, json, re, socketserver, struct, sys, threading, zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -72,6 +76,43 @@ PAGES = {
 }
 
 
+# ---------- la fausse API des fichiers et le faux outil d'exécution de code (inclus/ia_fichiers.php, inclus/logos.php) ----------
+FICHIERS = {}          # identifiant => {'filename', 'mime_type', 'octets', 'downloadable'}
+RANG = [0]
+
+
+def png(largeur, hauteur, lignes):
+    """Un PNG RGBA 8 bits ; lignes : une suite d'octets RGBA par ligne."""
+    def bloc(nom, donnees):
+        return struct.pack('>I', len(donnees)) + nom + donnees + struct.pack('>I', zlib.crc32(nom + donnees) & 0xffffffff)
+    brut = b''.join(b'\x00' + l for l in lignes)
+    return b'\x89PNG\r\n\x1a\n' + bloc(b'IHDR', struct.pack('>IIBBBBB', largeur, hauteur, 8, 6, 0, 0, 0)) + bloc(b'IDAT', zlib.compress(brut, 9)) + bloc(b'IEND', b'')
+
+
+def logo_essai(largeur=800, hauteur=450, bande=40, fond=b'\x00\x00\x00\x00'):
+    """Un « logo » au format : des barres blanches dans une boîte de 760 × 200, centrée ; le reste est le fond (transparent)."""
+    blanc = b'\xff\xff\xff\xff'
+    marge_x, marge_y = (largeur - 760) // 2, (hauteur - 200) // 2
+    vide = fond * largeur
+    if marge_x < 0 or marge_y < 0:
+        return png(largeur, hauteur, [blanc * largeur] * hauteur)
+    barres = b''.join((blanc if (x // bande) % 2 == 0 else fond) for x in range(760))
+    pleine = fond * marge_x + barres + fond * (largeur - 760 - marge_x)
+    return png(largeur, hauteur, [vide] * marge_y + [pleine] * 200 + [vide] * (hauteur - 200 - marge_y))
+
+
+def fichier_ranger(nom, mime, octets, produit):
+    RANG[0] += 1                                     # un identifiant ne resserre jamais, même après une suppression
+    ident = 'file_essai%03d' % RANG[0]
+    FICHIERS[ident] = {'filename': nom, 'mime_type': mime, 'octets': octets, 'downloadable': produit}
+    return ident
+
+
+def fichier_decrire(ident):
+    f = FICHIERS[ident]
+    return {'id': ident, 'type': 'file', 'filename': f['filename'], 'mime_type': f['mime_type'], 'size_bytes': len(f['octets']), 'downloadable': f['downloadable'], 'created_at': '2030-01-01T00:00:00Z'}
+
+
 class Web(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -121,10 +162,85 @@ class Web(BaseHTTPRequestHandler):
                 'usage': {'input_tokens': 900, 'output_tokens': 300, 'server_tool_use': {'web_search_requests': 2}},
                 'content': [{'type': 'text', 'text': texte_reponse, 'citations': [{'url': 'https://exemple.test/evenement', 'title': 'Page d\'essai'}]}]}
 
+    def cle_bonne(self):
+        if self.headers.get('x-api-key') == 'cle-essai':
+            return True
+        self.rendre(401, {'type': 'error', 'error': {'type': 'authentication_error', 'message': 'invalid x-api-key'}})
+        return False
+
+    def fichier_deposer(self, brut):
+        # le dépôt d'un fichier : un formulaire « multipart », champ « file »
+        borne = re.search(r'boundary=(.+)', self.headers.get('Content-Type', ''))
+        if not borne:
+            return self.rendre(400, {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'multipart attendu'}})
+        for partie in brut.split(b'--' + borne.group(1).strip().encode()):
+            entete, _, donnees = partie.partition(b'\r\n\r\n')
+            nom = re.search(rb'name="file"; filename="([^"]+)"', entete)
+            if nom:
+                mime = re.search(rb'Content-Type: ([^\r\n]+)', entete)
+                ident = fichier_ranger(nom.group(1).decode(), mime.group(1).decode() if mime else 'application/octet-stream', donnees[:-2] if donnees.endswith(b'\r\n') else donnees, False)
+                return self.rendre(200, fichier_decrire(ident))
+        return self.rendre(400, {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'champ file absent'}})
+
+    def execution(self, corps):
+        # le faux outil d'exécution de code : il « produit » le logo demandé, puis, à l'échange suivant, le confirme ou le corrige
+        refus = lambda m: self.rendre(400, {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': m}})
+        messages = corps.get('messages', [])
+        blocs_de = lambda m: m.get('content') if isinstance(m.get('content'), list) else [{'type': 'text', 'text': str(m.get('content'))}]
+        texte_de = lambda m: ' '.join(b.get('text', '') for b in blocs_de(m) if b.get('type') == 'text')
+        premier, dernier = messages[0], messages[-1]
+        nom = re.search(r'Nom exact du fichier à produire : (\S+)', texte_de(premier))
+        deposes = [b.get('file_id') for b in blocs_de(premier) if b.get('type') == 'container_upload']
+        if not nom or not deposes or any(i not in FICHIERS for i in deposes):
+            return refus('fichier déposé inconnu, ou nom du fichier absent')
+        if not any(b.get('type') == 'image' for b in blocs_de(premier)) or 'blanc pur' not in corps.get('system', ''):
+            return refus('images ou consignes absentes')
+        nom = nom.group(1)
+        tours = sum(1 for m in messages if m.get('role') == 'user')
+        reprise = dernier.get('role') == 'assistant'             # un tour mis en pause, renvoyé tel quel
+        if (tours > 1 or reprise) and corps.get('container') != 'conteneur_essai':
+            return refus('le conteneur du premier échange est attendu')
+        if tours > 1 and not any(b.get('type') == 'image' for b in blocs_de(dernier)):
+            return refus('la vue du fichier sur fond sombre est attendue')
+        produits, arret = [], 'end_turn'
+        d = {'fichier': nom, 'source': 1, 'cadre': [20, 125, 760, 200], 'agrandissement': 1.2, 'raison': 'Réponse du faux service : source 1 retenue.'}
+        if 'sans-logo' in nom:
+            d = {'fichier': None, 'source': None, 'cadre': None, 'agrandissement': 0, 'raison': 'Réponse du faux service : aucune source n\'est le logo de ce média.'}
+        elif 'pause' in nom and tours == 1 and not reprise:
+            arret = 'pause_turn'
+        elif tours == 1:
+            produits = [(nom, logo_essai(400, 300) if 'hors-format' in nom else logo_essai()), ('apercu.png', logo_essai(fond=b'\x07\x0a\x16\xff'))]
+        elif 'hors-format' in nom and 'Le contrôle du programme a relevé' in texte_de(dernier) or 'corrige' in nom:
+            produits = [(nom, logo_essai(bande=8)), ('apercu.png', logo_essai(bande=8, fond=b'\x07\x0a\x16\xff'))]        # des barres plus fines : le fichier corrigé se reconnaît
+            d['raison'] = 'Réponse du faux service : fichier corrigé.'
+        else:
+            d['raison'] = 'Réponse du faux service : fichier confirmé.'
+        contenu = [{'type': 'server_tool_use', 'id': 'srvtoolu_essai', 'name': 'bash_code_execution', 'input': {'command': 'python3 logo.py'}}]
+        if arret == 'end_turn':
+            contenu.append({'type': 'bash_code_execution_tool_result', 'tool_use_id': 'srvtoolu_essai', 'content': {
+                'type': 'bash_code_execution_result', 'stdout': 'ok', 'stderr': '', 'return_code': 0,
+                'content': [{'type': 'bash_code_execution_output', 'file_id': fichier_ranger(n, 'image/png', o, True)} for n, o in produits]}})
+            contenu.append({'type': 'text', 'text': 'Fait.\n```json\n' + json.dumps(d, ensure_ascii=False) + '\n```'})
+        return self.rendre(200, {'id': 'msg_essai', 'type': 'message', 'role': 'assistant', 'model': 'faux', 'stop_reason': arret,
+                                 'container': {'id': 'conteneur_essai', 'expires_at': '2030-01-01T00:00:00Z'},
+                                 'usage': {'input_tokens': 2000, 'output_tokens': 500, 'server_tool_use': {'code_execution_requests': 1}}, 'content': contenu})
+
+    def do_DELETE(self):
+        u = urlparse(self.path)
+        if not u.path.startswith('/anthropic/v1/files/') or not self.cle_bonne():
+            return None if u.path.startswith('/anthropic/v1/files/') else self.rendre(404, 'introuvable', 'text/plain')
+        ident = u.path.rsplit('/', 1)[1]
+        if FICHIERS.pop(ident, None) is None:
+            return self.rendre(404, {'type': 'error', 'error': {'type': 'not_found_error'}})
+        return self.rendre(200, {'id': ident, 'type': 'file_deleted'})
+
     def do_POST(self):
         # une fausse API de l'IA : la réponse arrive en flux, comme la vraie, et suit le schéma demandé
         u = urlparse(self.path)
-        corps = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)) or b'{}')
+        brut = self.rfile.read(int(self.headers.get('Content-Length') or 0))
+        if u.path == '/anthropic/v1/files':
+            return self.fichier_deposer(brut) if self.cle_bonne() else None
+        corps = json.loads(brut or b'{}')
         if u.path != '/anthropic/v1/messages':
             return self.rendre(404, {'type': 'error', 'error': {'type': 'not_found_error'}})
         if self.headers.get('x-api-key') != 'cle-essai':
@@ -133,6 +249,8 @@ class Web(BaseHTTPRequestHandler):
         if isinstance(blocs, str):
             blocs = [{'type': 'text', 'text': blocs}]
         texte = ' '.join(b.get('text', '') for b in blocs if b.get('type') == 'text')
+        if any(str(t.get('type', '')).startswith('code_execution') for t in corps.get('tools', [])):
+            return self.execution(corps)
         if corps.get('tools'):
             # la recherche sur le web (ia_chercher) : réponse complète, non diffusée, qui finit par un bloc JSON ; les cas piégés y sont : ils doivent être écartés
             return self.rendre(200, self.recherche(texte))
@@ -174,6 +292,24 @@ class Web(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        if u.path == '/anthropic/v1/files' or u.path.startswith('/anthropic/v1/files/'):
+            if not self.cle_bonne():
+                return
+            morceaux = u.path[len('/anthropic/v1/files'):].strip('/').split('/')
+            if morceaux == ['']:
+                return self.rendre(200, {'data': [fichier_decrire(i) for i in FICHIERS], 'has_more': False})
+            if morceaux[0] not in FICHIERS:
+                return self.rendre(404, {'type': 'error', 'error': {'type': 'not_found_error'}})
+            if len(morceaux) == 1:
+                return self.rendre(200, fichier_decrire(morceaux[0]))
+            if not FICHIERS[morceaux[0]]['downloadable']:          # comme la vraie : un fichier déposé ne se retélécharge pas
+                return self.rendre(400, {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'not downloadable'}})
+            return self.rendre(200, FICHIERS[morceaux[0]]['octets'], 'image/png')
+        if u.path == '/pages/logo-source.png':
+            return self.rendre(200, logo_essai(600, 240, fond=b'\xff\xff\xff\xff'), 'image/png')
+        if u.path == '/pages/media-logo.html':
+            return self.rendre(200, '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Média d\'essai</title><script type="application/ld+json">'
+                               '{"@type": "NewsMediaOrganization", "name": "Média d\'essai", "logo": {"@type": "ImageObject", "url": "/pages/logo-source.png"}}</script></head><body><h1>Média d\'essai</h1></body></html>', 'text/html')
         if u.path.startswith('/metricool/'):
             if self.headers.get('X-Mc-Auth') != 'jeton-essai' or q.get('userId') != '42':
                 return self.rendre(401, {'error': 'unauthorized'})

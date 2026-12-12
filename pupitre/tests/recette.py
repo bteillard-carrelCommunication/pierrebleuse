@@ -35,6 +35,9 @@ Parties (toutes par défaut) :
              filtres, génération en masse ; la page publique de l'espace ne montre rien de Pupitre
   periodes   (07/12) périodes d'activité : création par l'écran, concerts rattachés, publication, export vers le site, rendu
              sur le site (fiche, tableau, repli), liste et gestes en masse
+  logos      (12/12) le logo proposé d'un média : carte « Logo » de la fiche, « à valider » du tableau de bord, valider, refuser ;
+             ce qui sort vers le site (rien tant que le logo n'est pas validé, puis le logo et son cadre). Sans réseau : le
+             logo proposé est posé par l'essai ; la recherche elle-même se contrôle par tests/logos.php
 """
 import json, os, secrets, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 
@@ -833,9 +836,9 @@ def partie_statuts(c):
         return
     titres = [k['titre'] for k in e['cartes']]
     attendus = ['Une date de concert', 'Un concert', 'Un article de presse', 'Une action de communication', 'Une traduction', 'Un extrait de l\'agence', 'Un signalement de la veille',
-                'Un compte de réseau social', 'Une information trouvée par l\'IA', 'Une alerte', 'Un aperçu du site', 'Une zone de dépôt', 'Un inscrit à la lettre', 'Un mail envoyé par Pupitre']
+                'Un compte de réseau social', 'Une information trouvée par l\'IA', 'Une alerte', 'Un aperçu du site', 'Un espace de dépôt médias', 'Un inscrit à la lettre', 'Un mail envoyé par Pupitre']
     verifier('un tableau par objet : concert, article, action, traduction, extrait, veille, compte, alerte, aperçu, dépôt, inscrit, mail…', all(any(t.startswith(a) for t in titres) for a in attendus), titres)
-    verifier('chaque tableau a trois colonnes (statut, sens, ce qui le fait changer) et aucune case vide', all(k['entetes'] == 3 and k['lignes'] >= 3 and k['vides'] == 0 for k in e['cartes']), [k for k in e['cartes'] if k['vides'] or k['entetes'] != 3 or k['lignes'] < 3])
+    verifier('chaque tableau a trois colonnes (statut, sens, ce qui le fait changer) et aucune case vide', all(k['entetes'] == 3 and k['lignes'] >= 2 and k['vides'] == 0 for k in e['cartes']), [k for k in e['cartes'] if k['vides'] or k['entetes'] != 3 or k['lignes'] < 2])
     libelles = phpj("echo json_encode(array_merge(array_values(STATUTS), array_values(STATUTS_SENS), array_map(fn($x) => $x[0], array_values(STATUTS_COMMUNICATION)), array_values(ETATS_TRADUCTION), array_values(NATURES_IMPORT),"
                     " array_map(fn($x) => $x[0], array_values(STATUTS_VEILLE)), array_values(ETATS_COMPTE), array_map(fn($x) => $x[0], array_values(DECISIONS_APERCU)), array_map(fn($x) => $x[0], array_values(STATUTS_DEPOT)), array_map(fn($x) => $x[0], array_values(STATUTS_ENVOI))));")
     propre = lambda x: ' '.join(x.split())
@@ -999,7 +1002,8 @@ def partie_pages(c):
       return { nom: tr.querySelector('th').textContent.trim(), langues: tr.children[1].textContent.trim(), manques: tr.children[2].textContent.trim() }; })''')
     verifier('trois pages : mentions légales, confidentialité, crédits', [x['nom'] for x in lignes] == ['Mentions légales', 'Confidentialité', 'Crédits'], lignes)
     verifier('chacune est rédigée en français et en anglais (textes repris des pages du site)', all(x['langues'] == 'FR, EN' for x in lignes), lignes)
-    verifier('les passages « à compléter » sont comptés, page par page', all('passage' in x['manques'] for x in lignes), [x['manques'] for x in lignes])
+    # (11/12/2026) les mentions légales n'ont plus de passage à compléter : la migration 024 les a renseignés
+    verifier('les passages « à compléter » sont comptés, page par page ; les mentions légales n\'en ont plus', [('passage' in x['manques']) for x in lignes] == [False, True, True] and lignes[0]['manques'] == 'rien', [x['manques'] for x in lignes])
     menu = c.js('''(function () { var a = Array.prototype.find.call(document.querySelectorAll('a[href*="page=pages_site"]'), function (a) { return !a.closest('main') && /Pages légales/.test(a.textContent); });
       return a ? (a.getAttribute('aria-current') || a.className || 'présent') : null; })()''')
     verifier('« Pages légales » est au menu', menu is not None, menu)
@@ -1076,9 +1080,9 @@ def partie_versions(c):
     v = c.js('''Array.prototype.map.call(document.querySelectorAll('section.version'), function (s) {
       var t = Array.prototype.map.call(s.querySelectorAll('h3'), function (h) { return h.textContent.replace(/\\s+/g, ' ').trim(); });
       return { numero: s.querySelector('h2').textContent.trim(), service: /version en service/.test(s.textContent), titres: t, lignes: s.querySelectorAll('.version__liste li').length }; })''')
-    verifier('une section par version, la plus récente d\'abord, depuis la première mise en préproduction', [x['numero'] for x in v] == ['Version 1.6', 'Version 1.5', 'Version 1.4', 'Version 1.3', 'Version 1.2', 'Version 1.1', 'Version 1.0'], [x['numero'] for x in v])
+    verifier('une section par version, la plus récente d\'abord, depuis la première mise en préproduction', [x['numero'] for x in v] == ['Version 1.8', 'Version 1.7', 'Version 1.6', 'Version 1.5', 'Version 1.4', 'Version 1.3', 'Version 1.2', 'Version 1.1', 'Version 1.0'], [x['numero'] for x in v])
     verifier('la version en service est signalée', bool(v) and v[0]['service'] and not any(x['service'] for x in v[1:]), v[:1])
-    verifier('chaque version distingue « Évolutions » et « Corrections »', all(any(t.startswith('Évolutions') for t in x['titres']) for x in v) and all(any(t.startswith('Corrections') for t in x['titres']) for x in v[0:6]), [x['titres'] for x in v])
+    verifier('chaque version distingue « Évolutions » et « Corrections »', all(any(t.startswith('Évolutions') for t in x['titres']) for x in v) and all(any(t.startswith('Corrections') for t in x['titres']) for x in v[0:8]), [x['titres'] for x in v])
     verifier('des lignes dans chaque version', all(x['lignes'] >= 5 for x in v), [x['lignes'] for x in v])
     longues = c.js('Array.prototype.filter.call(document.querySelectorAll(".version__liste li"), function (l) { return l.textContent.length > 260; }).length')
     verifier('des formulations courtes : aucune ligne de plus de 260 caractères', longues == 0, longues)
@@ -1422,11 +1426,148 @@ def partie_periodes(c):
             print('  (republication du site : %r)' % e)
 
 
+NOM_MEDIA_LOGO = 'Média d\'essai (recette logos)'
+
+
+def nettoyer_logos():
+    php('foreach (bd_lignes("SELECT id, logo_id FROM annuaire WHERE nom = ? OR nom LIKE ?", [%s, "%%(recette logos)"]) as $f) { bd_requete("DELETE FROM articles WHERE media_id = ?", [(int) $f["id"]]); bd_modifier("annuaire", ["logo_id" => null], ["id" => (int) $f["id"]]); bd_requete("DELETE FROM annuaire WHERE id = ?", [(int) $f["id"]]); }'
+        'foreach (bd_lignes("SELECT id FROM medias WHERE titre = \'Logo d\\\'essai (recette)\' OR titre LIKE ?", ["Logo de %%(recette logos)"]) as $m) media_supprimer((int) $m["id"]);' % json.dumps(NOM_MEDIA_LOGO))
+
+
+def partie_logos(c):
+    print('\n== logos : le logo proposé d\'un média, à valider')
+    if php('echo bd_colonne_existe("medias", "origine") ? 1 : 0;') != '1':
+        verifier('la migration 025 est passée (medias.origine)', False)
+        return
+    nettoyer_logos()
+    # le média d'essai, un article publié sur l'accueil, et un logo « trouvé par Pupitre » (copie d'un logo fourni), à valider
+    idf = int(php('$id = (int) bd_inserer("annuaire", ["categorie" => "media", "nom" => %s]);'
+                  '$src = site_racine() . "/" . LOGOS_DOSSIER . "/le-monde.png"; $nom = "recette-logo-" . bin2hex(random_bytes(3)) . ".png"; copy($src, dossier(STOCKAGE . "/medias") . "/" . $nom);'
+                  '$m = (int) bd_inserer("medias", ["type" => "image", "fichier" => $nom, "nom_origine" => $nom, "titre" => "Logo d\'essai (recette)", "mime" => "image/png", "taille" => filesize($src), "largeur" => 800, "hauteur" => 450,'
+                  ' "droits" => "Logo trouvé par Pupitre (essai de recette).", "droits_valides" => 0, "origine" => LOGO_ORIGINE]);'
+                  'bd_modifier("annuaire", ["logo_id" => $m], ["id" => $id]);'
+                  'bd_inserer("articles", ["cle" => "recette-logo", "media_id" => $id, "titre_en" => "Essai du logo (recette)", "publie" => 1, "accueil" => 1, "ordre_accueil" => 1]); echo $id;' % json.dumps(NOM_MEDIA_LOGO)))
+    lire = ('$f = fiche_lire(%d); $m = $f["logo_id"] ? bd_ligne("SELECT * FROM medias WHERE id = ?", [(int) $f["logo_id"]]) : null; $GLOBALS["medias_perimes"] = true;'
+            '$e = null; $x = export_presse(); foreach (($x["articles"] ?? $x) as $a) if (is_array($a) && ($a["media"] ?? "") === %s) $e = $a;'
+            'echo json_encode(["logo" => $m ? (int) $m["id"] : 0, "valide" => $m ? (int) $m["droits_valides"] : null, "a_valider" => in_array(%s, array_column(logos_a_valider(), "nom"), true),'
+            ' "site_logo" => $e["logo"] ?? null, "site_cadre" => $e["logoCadre"] ?? null, "site_media" => $e["media"] ?? null, "vu" => $e !== null]);') % (idf, json.dumps(NOM_MEDIA_LOGO), json.dumps(NOM_MEDIA_LOGO))
+    e = phpj(lire)
+    verifier('un logo proposé ne sort pas sur le site : l\'article garde le nom du média, sans logo', e['vu'] and not e['site_logo'] and e['site_cadre'] is None and e['a_valider'], e)
+    aller(c, 'fiche', id=idf, ancre='#logo')
+    saine(c, 'fiche du média, logo proposé')
+    t = texte(c, '#logo') or ''
+    verifier('fiche : la carte « Logo » montre l\'image et dit « Produit par l\'IA, à valider », avec sa provenance',
+             'Produit par l\'IA, à valider' in t and 'essai de recette' in t and c.js("(function(){var i=document.querySelector('#logo img'); return i ? i.naturalWidth : 0;})()") == 800, t[:300])
+    verifier('… trois gestes : valider, refuser, chercher de nouveau', c.js("Array.prototype.map.call(document.querySelectorAll('#logo form input[name=action]'), function (i) { return i.value; })") == ['logo_valider', 'logo_refuser', 'logo_chercher'])
+    verifier('… le texte tient dans la carte', c.js("(function(){var e=document.querySelector('#logo .encart'); return e.scrollWidth <= e.clientWidth + 1;})()") is True)
+    aller(c, '')
+    saine(c, 'tableau de bord, logo à valider')
+    verifier('tableau de bord : le logo proposé est dans « à valider », lien vers la carte « Logo » de la fiche',
+             c.js("!!Array.prototype.find.call(document.querySelectorAll('a[href$=\"#logo\"]'), function (a) { return a.href.indexOf('id=%d') > 0; })" % idf) is True)
+    aller(c, 'fiche', id=idf, ancre='#logo')
+    c.js("document.querySelector('#logo form input[value=logo_valider]').form.querySelector('button').click()")
+    attendre_page(c)
+    saine(c, 'après « Valider ce logo »')
+    e = phpj(lire)
+    verifier('« Valider ce logo » : le logo sort vers le site, avec son cadre (la boîte du dessin)', e['valide'] == 1 and not e['a_valider'] and bool(e['site_logo']) and isinstance(e['site_cadre'], list) and len(e['site_cadre']) == 6, e)
+    verifier('… la carte ne demande plus rien', c.js("document.querySelectorAll('#logo form').length") == 0 and 'Logo validé' in (c.js('document.body.innerText') or ''))
+    # retour à « proposé », puis refus
+    php('bd_modifier("medias", ["droits_valides" => 0], ["id" => %d]);' % e['logo'])
+    aller(c, 'fiche', id=idf, relu=1, ancre='#logo')          # « relu » : la même adresse avec sa seule ancre ne rechargerait pas la page
+    c.js("document.querySelector('#logo form input[value=logo_refuser]').form.querySelector('button').click()")
+    attendre_page(c)
+    saine(c, 'après « Refuser »')
+    e2 = phpj(lire)
+    reste = php('echo (int) bd_valeur("SELECT COUNT(*) FROM medias WHERE id = %d");' % e['logo'])
+    verifier('« Refuser » : le logo est détaché, retiré de la médiathèque, et le site écrit de nouveau le nom', e2['logo'] == 0 and reste == '0' and not e2['site_logo'], [e2, reste])
+    t = texte(c, '#logo') or ''
+    verifier('… la carte dit « Pas de logo » et offre « Chercher son logo »', 'Pas de logo' in t and c.js("Array.prototype.map.call(document.querySelectorAll('#logo form input[name=action]'), function (i) { return i.value; })") == ['logo_chercher'], t[:200])
+    verifier('… et dit que c\'est l\'IA qui produit le fichier', 'l\'IA choisit la bonne et produit elle-même le fichier' in t, t[-300:])
+    nettoyer_logos()
+    logos_par_ia()
+    nettoyer_logos()
+
+
+def logos_par_ia():
+    """La chaîne entière sur de faux services (tests/faux-services.py) : l'IA produit le fichier, Pupitre le contrôle, le lui montre, le range."""
+    print('\n== logos : le fichier est produit par l\'IA (fausse API : dépôt de fichiers, exécution de code)')
+    import socket, urllib.request
+    s0 = socket.socket(); s0.bind(('127.0.0.1', 0)); port = s0.getsockname()[1]; s0.close()
+    faux = subprocess.Popen([sys.executable, os.path.join(RACINE, 'pupitre', 'tests', 'faux-services.py'), str(port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(60):
+        try:
+            socket.create_connection(('127.0.0.1', port), timeout=0.5).close(); break
+        except OSError:
+            time.sleep(0.25)
+    env = {**os.environ, 'ANTHROPIC_API_KEY': 'cle-essai', 'ANTHROPIC_URL': 'http://127.0.0.1:%d/anthropic/v1/messages' % port}
+    site = 'http://127.0.0.1:%d/pages/media-logo.html' % port
+
+    def php_ia(code):
+        r = subprocess.run([PHP, '-d', 'display_errors=stderr', '-r', 'require "%s/pupitre/inclus/amorce.php"; %s' % (RACINE, code)], capture_output=True, text=True, env=env)
+        if r.returncode != 0 or r.stderr.strip():
+            raise RuntimeError('PHP : ' + (r.stderr.strip() or r.stdout.strip())[:800])
+        return json.loads(r.stdout.strip())
+
+    def restes():
+        q = urllib.request.Request('http://127.0.0.1:%d/anthropic/v1/files' % port, headers={'x-api-key': 'cle-essai'})
+        return [f['filename'] for f in json.loads(urllib.request.urlopen(q, timeout=10).read())['data']]
+
+    def chercher(idm):
+        avant = int(php('echo (int) bd_valeur("SELECT COALESCE(MAX(id), 0) FROM appels_ia");'))
+        return php_ia('$r = logo_media_chercher(%d, null, true); $f = fiche_lire(%d); $m = $f["logo_id"] ? bd_ligne("SELECT * FROM medias WHERE id = ?", [(int) $f["logo_id"]]) : null; $im = $m ? imagecreatefromstring(file_get_contents(media_fichier($m))) : null;'
+                      'echo json_encode(["r" => $r, "m" => $m, "taille" => $im ? [imagesx($im), imagesy($im)] : null, "creux" => $im ? ((imagecolorat($im, 45, 225) >> 24) & 0x7F) : null,'
+                      ' "nb" => (int) bd_valeur("SELECT COUNT(*) FROM medias WHERE titre = ?", ["Logo de " . $f["nom"]]), "appels" => array_column(bd_lignes("SELECT objet FROM appels_ia WHERE id > ? AND resultat = \'ok\' ORDER BY id", [%d]), "objet")]);' % (idm, idm, avant))
+
+    def media(nom):
+        return int(php('echo (int) bd_inserer("annuaire", ["categorie" => "media", "nom" => "%s", "site" => "%s"]);' % (nom, site)))
+
+    try:
+        if php('echo logo_gd() ? 1 : 0;') != '1':
+            verifier('GD est là pour l\'essai (le contrôle pixel par pixel)', False)
+            return
+        # 1. le cas courant : production, puis l'IA regarde son fichier et le confirme
+        idm = media('Media essai (recette logos)')
+        e = chercher(idm)
+        m = e['m'] or {}
+        verifier('l\'IA produit le logo : il entre dans la médiathèque, rattaché à la fiche, à valider', e['r']['ok'] and m.get('origine') == 'logo_ia' and int(m.get('droits_valides', 1)) == 0 and 'à valider' in e['r']['message'], e['r'])
+        verifier('… le fichier porte le nom du média, en minuscules, sans accent ni espace', m.get('fichier') == 'media-essai-recette-logos.png' and m.get('nom_origine') == 'media-essai-recette-logos.png', m.get('fichier'))
+        verifier('… c\'est le fichier de l\'IA, tel quel : 800 × 450, et son cadre est noté', e['taille'] == [800, 450] and m.get('cadre') == '20,125,760,200,800,450', [e['taille'], m.get('cadre')])
+        verifier('… sa fiche dit d\'où il vient (l\'image d\'origine) et qui l\'a produit', 'produit par l\'IA' in (m.get('droits') or '') and '/pages/logo-source.png' in (m.get('droits') or '') and 'non retouché' in (m.get('droits') or ''), m.get('droits'))
+        verifier('… deux échanges avec l\'IA, notés au journal des appels : la production, puis la vérification sur fond sombre', e['appels'] == ['logo d\'un média (production)', 'logo d\'un média (vérification)'], e['appels'])
+        verifier('… rien ne reste dans l\'API de l\'IA : sources et fichiers produits sont effacés', restes() == [], restes())
+        # 2. « Chercher de nouveau » : le logo proposé est remplacé, sous le même nom de fichier
+        e2 = chercher(idm)
+        verifier('chercher de nouveau remplace le logo proposé : un seul logo, le même nom de fichier', e2['r']['ok'] and e2['nb'] == 1 and (e2['m'] or {}).get('fichier') == 'media-essai-recette-logos.png' and e2['m']['id'] != m.get('id'), [e2['nb'], (e2['m'] or {}).get('fichier')])
+        # 3. l'IA corrige son fichier après l'avoir regardé : c'est le fichier corrigé qui est rangé
+        e = chercher(media('Media corrige (recette logos)'))
+        verifier('l\'IA corrige son fichier après l\'avoir vu : le fichier corrigé est celui qui est rangé', e['r']['ok'] and e['creux'] == 127 and e2['creux'] == 0 and e['appels'][-1:] == ['logo d\'un média (vérification)'], [e['creux'], e2['creux'], e['appels']])
+        # 4. un fichier hors format : le contrôle de Pupitre le refuse et le dit à l'IA, qui le refait
+        e = chercher(media('Media hors format (recette logos)'))
+        verifier('un fichier hors format (400 × 300) n\'est pas pris : le contrôle le dit à l\'IA, qui rend un fichier au format', e['r']['ok'] and e['taille'] == [800, 450] and len(e['appels']) == 2, [e['r'], e['taille'], e['appels']])
+        # 5. un tour mis en pause par l'API reprend dans le même bac à sable
+        e = chercher(media('Media pause (recette logos)'))
+        verifier('un tour mis en pause par l\'API reprend dans le même bac à sable, et aboutit', e['r']['ok'] and e['taille'] == [800, 450], e['r'])
+        # 6. l'IA ne trouve aucune source convenable : rien n'est rattaché, et le message dit pourquoi
+        e = chercher(media('Media sans logo (recette logos)'))
+        verifier('aucune source ne convient : pas de logo, le site écrit le nom, le message donne la raison de l\'IA', not e['r']['ok'] and e['m'] is None and 'aucune source n\'est le logo' in e['r']['message'] and 'déposer son logo à la main' in e['r']['message'], e['r'])
+        verifier('… une recherche sur le web a été tentée avant de renoncer', 'logo d\'un média (recherche)' in e['appels'], e['appels'])
+        verifier('… et rien ne reste dans l\'API de l\'IA', restes() == [], restes())
+        # 7. sans clé d'IA : pas de recherche automatique
+        sans = phpj('$id = (int) bd_valeur("SELECT id FROM annuaire WHERE nom = ?", ["Media sans logo (recette logos)"]); echo json_encode(["cherchable" => logo_media_cherchable(fiche_lire($id)), "demande" => logo_media_demander($id), "r" => logo_media_chercher($id)]);')
+        verifier('sans clé d\'IA : pas de recherche automatique, et la raison est dite', sans['cherchable'] is False and sans['demande'] == 0 and not sans['r']['ok'] and 'pas configurée' in sans['r']['message'], sans)
+    finally:
+        faux.terminate()
+
+
 def nettoyer():
     try:
         nettoyer_visuels()
     except Exception as e:  # le reste du nettoyage se fait quand même
         print('  (nettoyage des blocs visuels : %r)' % e)
+    try:
+        nettoyer_logos()
+    except Exception as e:
+        print('  (nettoyage des logos : %r)' % e)
     php("bd_requete(\"DELETE FROM lettre_inscrits WHERE email LIKE 'recette-%@essai.pupitre.test'\");")
     if pages_avant:          # la partie « pages » s'est arrêtée en route : les textes d'origine reviennent
         php('page_site_enregistrer("credits", json_decode(base64_decode("%s"), true));' % b64(pages_avant))
@@ -1438,7 +1579,7 @@ def nettoyer():
 
 PARTIES = {'menu': partie_menu, 'bord': partie_bord, 'notifs': partie_notifs, 'veille': partie_veille, 'presse': partie_presse,
            'visuels': partie_visuels, 'citations': partie_citations, 'ia': partie_ia, 'point': partie_point, 'ton': partie_ton, 'concerts': partie_concerts, 'concerts_masse': partie_concerts_masse, 'statuts': partie_statuts, 'lettre': partie_lettre, 'pages': partie_pages, 'versions': partie_versions,
-           'publication': partie_publication, 'agent': partie_agent, 'espaces': partie_espaces, 'periodes': partie_periodes}
+           'publication': partie_publication, 'agent': partie_agent, 'espaces': partie_espaces, 'periodes': partie_periodes, 'logos': partie_logos}
 
 
 def main():

@@ -100,7 +100,7 @@ $libelle_titre = libelles_tous()['legal.' . $cle] ?? null;
       <details class="rendu">
         <summary>Aperçu du rendu en <?= e(mb_strtolower(langue_nom($l))) ?> (texte enregistré)</summary>
         <div class="rendu__page" lang="<?= e($l) ?>">
-          <?= implode("\n", page_texte_html($texte)) ?>
+          <?= implode("\n", page_texte_html($texte, (string) $l, site_jour_publie())) ?>
         </div>
       </details>
       <?php endif; ?>
@@ -120,6 +120,7 @@ $libelle_titre = libelles_tous()['legal.' . $cle] ?? null;
       <dt>Adresse seule</dt><dd>Une adresse <code>https://…</code> ou une adresse e-mail écrite seule devient un lien d'elle-même.</dd>
       <dt><code>*italique*</code> <code>**gras**</code></dt><dd>Pour un titre d'œuvre, un mot à souligner.</dd>
       <dt><code>==à compléter==</code></dt><dd>Un passage qui attend une information : affiché en couleur d'alerte sur le site, et compté sur l'écran des pages légales.</dd>
+      <dt><code>{{date}}</code></dt><dd>La date de la dernière mise en ligne du site, dans la langue du texte : « Dernière mise à jour : {{date}} ». Pupitre l'écrit à chaque publication, il n'y a rien à tenir à la main.</dd>
     </dl>
     <p class="aide">Un paragraphe qui commence par « Dernière mise à jour » est composé en petit, comme une mention. Les espaces insécables de la typographie sont posées par le site : n'en saisissez pas.</p>
   </aside>

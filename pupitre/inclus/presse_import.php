@@ -124,13 +124,14 @@ function presse_citations(array $a, string $langue_article): array
  * Importe un fichier de revue de presse déjà décodé. Options :
  *   ecrire     faux (défaut) : à blanc, rien n'est écrit, le compte rendu dit ce qui le serait ;
  *   titres_en  [adresse de l'article => titre en langue de rédaction] : titres fournis quand le fichier n'en donne pas.
- * Rend ['articles' => [ligne…], 'erreurs' => [...], 'medias_crees' => n]. Chaque ligne : titre, media, action (créé | fusionné | refusé),
+ * Rend ['articles' => [ligne…], 'erreurs' => [...], 'medias_crees' => n, 'logos_demandes' => n (recherches de logo déposées pour les nouveaux médias)]. Chaque ligne : titre, media, action (créé | fusionné | refusé),
  * id, albums, concerts, citations, notes.
  */
 function presse_importer(array $d, array $o = []): array
 {
     $ecrire = !empty($o['ecrire']);
-    $rapport = ['articles' => [], 'erreurs' => [], 'medias_crees' => 0];
+    $rapport = ['articles' => [], 'erreurs' => [], 'medias_crees' => 0, 'logos_demandes' => 0];
+    $medias_neufs = [];
     if (($d['format'] ?? '') !== PRESSE_IMPORT_FORMAT) { $rapport['erreurs'][] = 'Format inconnu : « ' . ($d['format'] ?? '?') . ' » au lieu de « ' . PRESSE_IMPORT_FORMAT . ' ».'; return $rapport; }
     $ref = langue_reference();
     $traduire = function (string $objet, int $id, string $champ, array $par_langue) {
@@ -153,7 +154,7 @@ function presse_importer(array $d, array $o = []): array
         $type = isset(TYPES_ARTICLE[$a['type'] ?? '']) ? $a['type'] : '';
 
         [$media_id, $media_cree] = presse_media((array) ($a['media'] ?? []), $langue, $ecrire);
-        if ($media_cree) { $rapport['medias_crees']++; $ligne['notes'][] = 'nouveau média'; }
+        if ($media_cree) { $rapport['medias_crees']++; $ligne['notes'][] = 'nouveau média'; if ($media_id) $medias_neufs[] = (int) $media_id; }
         $albums = presse_albums((array) ($a['sujet']['albums'] ?? []));
         $concerts = presse_concerts((array) ($a['sujet']['concerts'] ?? []));
         $ligne['albums'] = $albums;
@@ -231,5 +232,7 @@ function presse_importer(array $d, array $o = []): array
         $rapport['articles'][] = $ligne;
     }
     if ($ecrire) $GLOBALS['donnees_modifiees'] = true;
+    // les médias entrés dans l'annuaire avec cet import : leur logo est cherché en tâche de fond, et proposé sur leur fiche (inclus/logos.php)
+    if ($ecrire && function_exists('logo_media_demander')) foreach (array_unique($medias_neufs) as $fiche) if (logo_media_demander($fiche)) $rapport['logos_demandes']++;
     return $rapport;
 }

@@ -165,6 +165,123 @@ passe d'un bouton. Les migrations en place :
 | 021 | suivi de la consommation de l'IA (`appels_ia.recherches`, index sur la date), nettoyage du journal (anciennes empreintes de mot de passe) | les lignes du journal concernées sont masquées |
 | 022 | envoi d'une lettre par Mailjet depuis Pupitre (`communications.mailjet_brouillon`, `mailjet_liste`, `mailjet_etat`, `mailjet_le`) | aucune : colonnes ajoutées, vides |
 | 023 | rôle « agent » (`comptes.role` élargi), statut de publication des concerts (`concerts.publication`, `publier_le` ; `publie` tenu en miroir), périodes d'activité (`periodes`, `periodes_concerts`), neuf libellés `agenda.periode.*` | chaque concert publié devient « publié », chaque concert dépublié « non publié » : rien ne change sur le site |
+| 024 | libellé `lecteur.autre`, logo provisoire et fichiers de `assets/downloads/` inscrits dans la médiathèque (`medias.chemin_site`), mentions légales (directeur de la publication, `{{date}}`) | les passages « à compléter » des mentions légales sont remplacés s'ils sont encore écrits comme au départ |
+| 025 | logos des médias : `medias.cadre` (la boîte du dessin), `medias.origine` (« logo_ia » : trouvé par la recherche automatique) ; les logos de `assets/presse/logos_media/` inscrits et rattachés | chaque média dont un fichier porte le nom reçoit son logo, sauf s'il en a déjà un ; le capital et le siège écrits par la première forme de la 024 sont retirés des mentions légales |
+
+## Logos des médias et son du site (12/12/2026, version 1.8, migration 025)
+
+- **Le format d'un logo de média.** Un PNG de 800 × 450, le dessin en blanc sur fond transparent, centré, dans une zone utile
+  de 760 × 340. Dix-neuf logos fournis sont dans `assets/presse/logos_media/`, chacun au nom de son média
+  (`le-monde.png`, `the-new-york-times.png`).
+- **Trois chemins vers la fiche d'un média** (`inclus/logos.php`, dont l'en-tête dit tout) : un fichier choisi dans la
+  médiathèque (champ « Logo ») ; un fichier posé dans `assets/presse/logos_media/` au nom du média, que
+  `logos_dossier_rattacher()` inscrit et rattache (la migration 025 l'appelle ; nom et fichier se reconnaissent à leurs
+  lettres et chiffres seuls : « Colin's Column » ↔ `colins-column.png`) ; la **recherche automatique**.
+- **La recherche automatique** (tâche de fond `logo_media`) : **c'est l'IA qui produit le fichier, pas Pupitre.** Elle part
+  d'elle-même quand un article fait entrer un NOUVEAU média dans l'annuaire (formulaire d'article : premier article du
+  média ; import de presse : `logos_demandes` au bilan), ou par le bouton « Chercher son logo » de la fiche. Elle suit la
+  commande de l'équipe, reprise dans les consignes `logo-generation` : « retrouver le logo du média et le traiter pour le
+  fournir au format 800 × 450 px en monochrome blanc, PNG transparent ; le fichier porte le nom du média, en minuscules,
+  sans accent ni espace ». Dans l'ordre :
+  (a) *retrouver* : Pupitre relève des images candidates (le logo de l'entrée Wikidata du média, P154, si son site officiel,
+  P856, est celui de la fiche ; le logo déclaré dans les données structurées de son site et de son dernier article,
+  JSON-LD ; les images « logo » de sa page ; son icône) et les télécharge (`logo_sources_reunir()`, quatre au plus) ; s'il
+  n'en a aucune, l'IA cherche une image sur le web (consignes `logo-media`) ;
+  (b) *traiter* : les images sont déposées dans l'API des fichiers d'Anthropic ; l'IA les voit, choisit celle qui est bien
+  le logo du média, et produit elle-même le PNG par du code qu'elle écrit et lance dans son bac à sable (outil
+  « exécution de code », `inclus/ia_fichiers.php`, `logo_ia_generer()`) ; ou n'en produit aucun et dit pourquoi ;
+  (c) *contrôler* : Pupitre reprend le fichier et le contrôle sans le retoucher (`logo_controler()` : PNG, 800 × 450, fond
+  transparent, dessin blanc, dans la zone utile, centré, pas un aplat), puis le MONTRE à l'IA sur le fond sombre du site
+  (`logo_apercu()`) : elle le confirme, ou le corrige dans le même bac à sable. Trois échanges au plus ; un fichier qui
+  ne passe pas le contrôle n'est jamais rangé. Si l'IA juge qu'aucune image ne convient, une recherche sur le web est
+  tentée, puis un second essai.
+  Le fichier rendu entre tel quel dans la médiathèque, sous le nom du média (`logo_nom_fichier()` : « Le Monde » →
+  `le-monde.png`, publié dans `assets/pupitre/`). Tout ce qui a été déposé ou produit dans l'API est effacé à la fin.
+  **Pourquoi Pupitre télécharge encore les images** : le bac à sable de l'IA n'a pas d'accès à Internet.
+  **Sans clé d'IA, pas de recherche automatique** (bouton grisé, rien à l'entrée d'un nouveau média) : les logos se
+  déposent à la main. Une image qui mène à un autre site est toujours écartée (le logo d'un autre).
+- **Ce que cela coûte** (mesuré le 12/12/2026 sur deux médias, modèle `claude-opus-5-5`) : un logo produit = deux appels
+  (production, vérification), 37 000 jetons en entrée et 2 100 en sortie, 73 secondes, soit environ 0,19 $ au tarif de ce
+  jour (4 $ et 20 $ le million de jetons) ; un média sans logo trouvable = un appel de production et une recherche sur le
+  web, 40 000 et 2 000 jetons, 65 secondes, environ 0,20 $. Le temps de bac à sable est facturé à part par Anthropic
+  (1 550 heures offertes par mois et par organisation, 0,05 $ l'heure au-delà ; cinq minutes comptées par appel) : très
+  en dessous du seuil pour une revue de presse. Chaque appel est au journal (`appels_ia`, Administration ›
+  Consommation de l'IA), sous « logo d'un média (production) », « (vérification) », « (recherche) ».
+- **L'IA propose, une personne valide.** Le logo produit entre dans la médiathèque avec `droits_valides = 0` et
+  `origine = 'logo_ia'` ; sa provenance (l'image d'origine retenue) est écrite dans « droits ». Il est rattaché à la fiche,
+  mais `media_publiable()` le retient : le site écrit le nom tant que quelqu'un n'a pas cliqué « Valider ce logo » (carte
+  « Logo » de la fiche ; aussi « Refuser » et « Chercher de nouveau », qui remplace le logo proposé sous le même nom de
+  fichier). Le tableau de bord liste les logos proposés dans « à valider ». Le PNG rendu par l'API porte une signature de
+  provenance (Content Credentials, C2PA) qui dit qu'il sort d'un outil d'Anthropic : Pupitre la laisse.
+- **Ce que le serveur doit avoir.** Une clé d'API d'Anthropic dont le compte autorise l'outil « exécution de code » et
+  l'API des fichiers (éprouvé le 12/12 avec la clé du poste ; si un compte les refusait, la tâche le dirait). L'extension **GD** de PHP n'est plus indispensable à la recherche : elle
+  sert au contrôle pixel par pixel du fichier rendu, à la vue sur fond sombre et au calcul du cadre d'un logo (**à
+  vérifier sur chaque serveur** : `php -m | grep -i gd`). Sans GD : le contrôle se limite à l'en-tête du PNG, l'IA regarde
+  l'aperçu qu'elle a produit elle-même, le cadre est celui qu'elle déclare (éprouvé le 12/12 sur la fausse API), et un
+  logo déposé à la main s'affiche sans cadrage. Les logos fournis restent cadrés : leurs cadres sont relevés d'avance dans
+  `assets/presse/logos_media/cadres.json` (`php pupitre/outils/logos-cadres.php` le refait quand un logo du dossier
+  change ; `tests/logos.php` contrôle qu'il est à jour). Un logo vectoriel (SVG) est dessiné en PNG par Pupitre avant
+  d'être confié à l'IA si le serveur a l'extension Imagick ou la commande `rsvg-convert` ; sinon il part tel quel, et
+  l'IA l'écarte si son bac à sable ne sait pas le dessiner (Wikimedia Commons rend lui-même ses SVG en PNG : cette source
+  n'en dépend pas). Un SVG venu du web n'est accepté que s'il ne contient qu'un dessin (`logo_svg_sur()`).
+- **Sur le site.** `data/presse.js` porte `logoCadre` (la boîte du dessin dans le fichier : `medias.cadre`, calculé une fois
+  par `logo_cadre()`). `js/sections.js` et `repli_presse()` écrivent alors `.article__logo--cadre` : la boîte est rognée
+  par CSS, le logo s'aligne à gauche sur le texte et les logos ont un poids voisin, qu'ils soient larges ou ramassés
+  (`css/site.css`).
+- **Son : un geste vaut pour tous les sons** (`js/main.js`, `ouvrirSons()`). Un clic sur « Click to start » ou sur le
+  bouton de lecture ouvre aussi le son des vidéos placées plus bas : à l'arrivée sur une vidéo, elle s'ouvre avec son son,
+  et la musique se tait. Chrome et Firefox accordent le son à la page entière au premier geste ; Safari l'accorde vidéo par
+  vidéo, d'où l'ouverture de chaque vidéo pendant le geste. Demander la musique (bouton de lecture, autre titre) efface le
+  choix « vidéo muette » de la session.
+- **Sur un serveur, déposer `assets/presse/logos_media/` (logos et `cadres.json`) AVANT de passer la migration 025** : elle
+  ne rattache que les fichiers qu'elle trouve. Puis « Publier ».
+
+Essais : `php pupitre/tests/logos.php` (41, sans base ni réseau : le contrôle du fichier rendu, les sources, les logos
+fournis) ; `python3 pupitre/tests/recette.py logos` (28 : carte « Logo », tableau de bord, valider, refuser, ce qui sort
+vers le site, puis la chaîne entière sur la fausse API de `tests/faux-services.py` : production, vérification, correction,
+fichier hors format, tour mis en pause, aucune source, sans clé ; rien de payant) ; `python3 outils/tests-son.py` (le son, dans
+Chrome ; la règle propre à Safari se vérifie à la main sur un vrai Safari et un vrai iPhone).
+
+## Corrections du 11/12/2026 (version 1.8, migration 024)
+
+Une liste de corrections du site, dont plusieurs passent par Pupitre.
+
+- **Musique.** À chaque chargement de la page, le site repart du morceau d'ouverture, à son début : `js/main.js` ne note plus
+  le titre ni la position en quittant la page (clé `pb-musique-reprise`, effacée si elle existe). Le choix « musique en pause »
+  de la session (`pb-musique`) reste suivi.
+- **« Play another track ».** Libellé `lecteur.autre` (migration 024, repli dans `js/contenu.js`), écrit dans le bouton de la
+  liste des titres (`.ecoute__mot`) : sous la citation de l'ouverture, et dans la barre du haut à partir de 1440 px de large.
+  Il se traduit sur l'écran Langues et dans le bloc « Ouverture » (`inclus/blocs.php`).
+- **Citations de l'ouverture.** La phrase, puis l'auteur, le média et l'année, chacun sur sa ligne, à toutes les largeurs
+  (`.citation__source span { display: block }`, plus de point médian).
+- **Positions.** Toutes les lignes de la liste des fonctions ont le dessin de `.liste__une` (CSS seulement : la case « à la une »
+  d'une fonction ne change plus rien à l'écran pour cette liste).
+- **Logos de la revue de presse.** Le mécanisme existait (Annuaire › fiche d'un média › Logo → `logo` dans `data/presse.js`) ;
+  le logo prend désormais la hauteur d'une ligne du nom qu'il remplace. `assets/presse/logo-provisoire.svg` est un logo
+  provisoire, inscrit dans la médiathèque par la migration : à rattacher à un média en attendant son vrai logo (blanc,
+  monochrome ; le site rend de toute façon en blanc tout ce qui est opaque, donc pas d'aplat de fond dans un logo). Sans logo,
+  le nom reste écrit. `?logos=1` sur l'adresse du site montre le logo provisoire à la place de tous les noms sans logo : un
+  outil de mise au point, qui ne change aucun contenu.
+- **Téléchargements.** Les fichiers de `assets/downloads/` (biographie en anglais, photographies) sont inscrits dans la
+  médiathèque là où ils sont (`medias.chemin_site`, rien n'est copié) et rattachés aux lignes `bio-en` et `photos`. Le champ
+  « adresse » d'un téléchargement n'accepte qu'une adresse complète (https://…) : un fichier du site passe par la médiathèque.
+  Le chemin d'un fichier du site est encodé segment par segment, à l'identique dans `js/sections.js` (`cheminFichier`) et dans
+  `repli_telechargements()` : un nom avec une espace ou une parenthèse donne une adresse bien formée.
+  **Sur un serveur, déposer `assets/downloads/` et `assets/presse/logo-provisoire.svg` AVANT de passer la migration 024** : elle
+  n'inscrit que les fichiers qu'elle trouve.
+- **Mentions légales.** La migration remplace, dans les deux langues et seulement s'ils sont encore écrits comme au départ, les
+  passages « à compléter » : nom du directeur de la publication, « à confirmer avec l'éditeur » retiré. **Le capital et le
+  siège de l'éditeur n'y figurent pas** (décision du 12/12/2026) : la 024 ne les écrit plus, et la 025 les retire d'une base
+  où sa première forme les avait écrits.
+- **`{{date}}` dans une page légale** : la date de la dernière publication du site, dans la langue du texte
+  (`page_date_html()`, `inclus/pages_site.php`). `site_exports()` donne le jour de la version en place (`@maj`, lu dans le
+  `?v=AAAAMMJJx` de `index.html`) : entre deux publications la page ne change pas, le site n'est pas « à publier » parce que le
+  jour a changé. `publier()` remet ces dates au jour de la nouvelle version (`publication_dater()`).
+- **Nouvel onglet.** Depuis l'accueil, « Tous les concerts », « Tous les articles » et tout lien vers `concerts.html` ou
+  `presse.html` s'ouvrent dans un nouvel onglet (`liensSortants()` de `js/contenu.js`) ; les titres des fiches « À l'affiche »
+  déplient toujours la fiche sur place ; entre ces deux pages, et pour revenir à l'accueil, on reste dans l'onglet.
+
+Essais : `php pupitre/tests/pages-site.php` (40), `php pupitre/tests/repli.php`, `python3 outils/tests-site.py`.
 
 ## Évolutions du 07/12/2026 (version 1.7)
 

@@ -414,6 +414,8 @@ function export_presse(): array
             'langue' => $a['langue'],
         ];
         if ((string) $a['typo'] !== '') $e['typo'] = $a['typo'];
+        // la boîte du dessin dans l'image du logo (inclus/logos.php) : le site y découpe le logo, pour l'aligner et lui donner son poids
+        if ($e['logo'] !== '' && ($cadre = logo_cadre($logo))) $e['logoCadre'] = $cadre;
         $citations = [];
         foreach (bd_lignes('SELECT * FROM articles_citations WHERE article_id = ? ORDER BY principale DESC, ordre, id', [$id]) as $c) {
             $x = ['texte' => trim($c['texte']), 'langue' => $c['langue'] !== '' ? $c['langue'] : $a['langue']];
@@ -566,6 +568,20 @@ const FICHIERS_DU_SITE = [
     'data/telechargements.js' => ['TELECHARGEMENTS', 'export_telechargements'],
 ];
 
+/** Le jour d'un numéro de version du site (20261211b → 2026-12-11) ; '' s'il n'en porte pas. */
+function version_jour(string $version): string
+{
+    return preg_match('/^(\d{4})(\d{2})(\d{2})/', $version, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $m[1] . '-' . $m[2] . '-' . $m[3] : '';
+}
+
+/** Le jour de la dernière mise en ligne du site : celui du numéro de version que portent ses pages ; '' s'il est inconnu. */
+function site_jour_publie(): string
+{
+    $racine = site_racine();
+    $page = $racine !== '' && is_file($racine . '/index.html') ? (string) file_get_contents($racine . '/index.html') : '';
+    return preg_match('/\?v=([0-9A-Za-z]+)/', $page, $m) ? version_jour($m[1]) : '';
+}
+
 /** Toutes les données du site, par variable : ['TEXTES' => …, 'AGENDA_DONNEES' => …]. */
 function site_exports(): array
 {
@@ -575,6 +591,8 @@ function site_exports(): array
     $e['@reglages'] = ['fond' => couleur_fond()];
     // les pages de texte (mentions légales, confidentialité, crédits) : écrites dans les pages elles-mêmes, par leurs zones
     $e['@pages'] = export_pages();
+    // le jour de la dernière mise en ligne, que ces pages citent par {{date}} : celui de la version publiée (?v=AAAAMMJJx des pages)
+    $e['@maj'] = site_jour_publie();
     return $e;
 }
 

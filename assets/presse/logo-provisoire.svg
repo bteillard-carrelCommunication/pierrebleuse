@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 46" width="220" height="46" role="img" aria-label="Logo à venir">
+  <!-- Logo de média provisoire (11/12/2026) : tient la place du logo d'un journal dans la revue de presse du site, le temps
+       de recevoir les vrais logos (blancs, monochromes). Mêmes proportions qu'un nom de média écrit dans le texte.
+       Blanc sur fond transparent, sans aplat : le site rend en blanc tout ce qui est opaque (css/site.css, .article__logo). -->
+  <rect x="1" y="1" width="218" height="44" rx="5" fill="none" stroke="#fff" stroke-width="2"/>
+  <text x="113" y="29.5" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="18" font-weight="500" letter-spacing="7" fill="#fff">LOGO</text>
+</svg>

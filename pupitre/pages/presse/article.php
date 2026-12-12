@@ -115,7 +115,15 @@ if (est_post() && recu('action') === 'enregistrer') {
                 objet_enregistrer('medias_usages', null, ['media_id' => $media, 'objet' => 'articles', 'objet_id' => (string) $id, 'role' => 'visuel', 'nature' => 'image', 'publie' => 1, 'ordre' => 0], 'visuel', 'Article « ' . $libelle . ' »');
             }
         }
-        message('ok', $nouveau ? 'Article créé dans la revue de presse.' : 'Article enregistré. Le site suivra à la prochaine publication.');
+        // un nouveau média vient d'entrer dans l'annuaire avec cet article (c'est son premier, et il n'a pas de logo) :
+        // Pupitre cherche son logo en tâche de fond ; il sera proposé sur sa fiche, à valider (inclus/logos.php)
+        $logo_cherche = false;
+        if ($nouveau && (int) bd_valeur('SELECT COUNT(*) FROM articles WHERE media_id = ?', [(int) $d['media_id']]) === 1 && logo_media_demander((int) $d['media_id'])) {
+            $logo_cherche = true;
+            taches_lancer_en_fond();
+        }
+        message('ok', ($nouveau ? 'Article créé dans la revue de presse.' : 'Article enregistré. Le site suivra à la prochaine publication.')
+            . ($logo_cherche ? ' « ' . ($medias_presse[$d['media_id']] ?? '') . ' » est un nouveau média : Pupitre cherche son logo, qui sera proposé sur sa fiche de l\'annuaire, à valider.' : ''));
         rediriger(url('article', ['id' => $id]));
     }
 }

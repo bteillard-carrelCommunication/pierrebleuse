@@ -335,6 +335,7 @@ function verifier(string $pupitre, string $site): array
         'fileinfo' => ['le type des fichiers envoyés', true], 'json' => ['les échanges', true], 'session' => ['la connexion', true], 'openssl' => ['le chiffrement des connexions (IMAP, API)', true],
         'dom' => ['la lecture de pages web par l\'IA', true], 'SimpleXML' => ['la veille (flux RSS) et l\'import de documents', true],
         'iconv' => ['le courrier reçu (jeux de caractères)', false], 'zip' => ['l\'import de documents Word et Excel', false], 'intl' => ['les noms de mois selon la langue', false],
+        'gd' => ['le contrôle pixel par pixel et le cadrage des logos de médias (sans elle : contrôle sur l\'en-tête du fichier, cadre déclaré par l\'IA)', false],
     ] as $ext => [$pour, $requise]) {
         if (extension_loaded($ext)) $s[] = ligne('ok', 'Extension ' . $ext, 'chargée');
         else $s[] = ligne($requise ? 'ko' : 'attention', 'Extension ' . $ext, 'absente : sert à ' . $pour . ($requise ? '. À activer dans l\'hébergement' : '. Facultative'));

@@ -4,7 +4,7 @@ window.PRESSE = [
     "id": "fanfare",
     "type": "critique_album",
     "media": "Fanfare",
-    "logo": "",
+    "logo": "assets/presse/logos_media/fanfare.png",
     "titre": {
       "en": "On *Ravel Abroad*",
       "fr": "À propos de *Ravel Abroad*"
@@ -12,6 +12,14 @@ window.PRESSE = [
     "auteur": "Colin Clarke",
     "date": "2026-08-29",
     "langue": "en",
+    "logoCadre": [
+      78,
+      55,
+      644,
+      340,
+      800,
+      450
+    ],
     "citations": [
       {
         "texte": "“A simply astonishing disc.”",
@@ -35,7 +43,7 @@ window.PRESSE = [
     "id": "le-monde",
     "type": "portrait",
     "media": "Le Monde",
-    "logo": "",
+    "logo": "assets/presse/logos_media/le-monde.png",
     "titre": {
       "en": "Profile",
       "fr": "Portrait"
@@ -43,6 +51,14 @@ window.PRESSE = [
     "auteur": "Pierre Gervasoni",
     "date": "2024-06-22",
     "langue": "fr",
+    "logoCadre": [
+      20,
+      139,
+      760,
+      172,
+      800,
+      450
+    ],
     "citations": [
       {
         "texte": "« manifesté le plus vite sa différence »",
@@ -62,7 +78,7 @@ window.PRESSE = [
     "id": "the-guardian",
     "type": "critique_album",
     "media": "The Guardian",
-    "logo": "",
+    "logo": "assets/presse/logos_media/the-guardian.png",
     "titre": {
       "en": "Review of the *Unsuk Chin* album",
       "fr": "Critique du disque *Unsuk Chin*"
@@ -70,6 +86,14 @@ window.PRESSE = [
     "auteur": "Fiona Maddocks",
     "date": "2026-02-13",
     "langue": "en",
+    "logoCadre": [
+      20,
+      102,
+      760,
+      246,
+      800,
+      450
+    ],
     "citations": [
       {
         "texte": "“rock-solid technique and a deal of panache”",
@@ -89,7 +113,7 @@ window.PRESSE = [
     "id": "gramophone",
     "type": "",
     "media": "Gramophone",
-    "logo": "",
+    "logo": "assets/presse/logos_media/gramophone.png",
     "titre": {
       "en": "Review of the *Ligeti* album",
       "fr": "Critique du disque *Ligeti*"
@@ -97,6 +121,14 @@ window.PRESSE = [
     "auteur": "Richard Whitehouse",
     "date": "2024-06",
     "langue": "en",
+    "logoCadre": [
+      19,
+      170,
+      762,
+      109,
+      800,
+      450
+    ],
     "citations": [],
     "chapeau": "",
     "resume": "",

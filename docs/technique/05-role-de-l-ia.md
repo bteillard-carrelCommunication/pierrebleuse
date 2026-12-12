@@ -28,7 +28,7 @@ réglable par `ANTHROPIC_MODELE`.
 **Modifier le comportement d'un service**, c'est le plus souvent modifier son fichier de consigne. **Modifier ce qu'il rend**, c'est
 modifier son schéma et le contrôle qui le suit.
 
-## 3. Les dix services
+## 3. Les douze services
 
 | # | Service | Tâche | Déclenché par | Recherche web |
 |---|---|---|---|---|
@@ -42,9 +42,12 @@ modifier son schéma et le contrôle qui le suit.
 | 8 | Informations sur un concert ou un album | `objet_infos` | une personne (case cochée par défaut à la création) | oui (6 recherches) |
 | 9 | Veille par recherche | `veille` | **la nuit, le lundi et le jeudi**, ou une personne | oui (8 recherches) |
 | 10 | Ton d'un article (positif, neutre, négatif) | `ton_analyse` | une personne, pour un élément ou une sélection | non |
+| 11 | Recherche du logo d'un média | `logo_media` | **l'entrée d'un nouveau média par un article**, ou une personne | oui (3 recherches), seulement si Pupitre n'a rien pu télécharger, ou si l'IA a refusé toutes les images |
+| 12 | **Production du logo** : l'IA choisit l'image et fabrique elle-même le fichier, par du code lancé dans son bac à sable | `logo_media` | idem | non (exécution de code, API des fichiers) |
 
-Deux services seulement tournent **sans geste humain immédiat** : la rédaction d'une annonce par une règle de préparation (si le
-pilote a activé la règle et son option), et la veille de nuit. Dans les deux cas, le résultat attend une personne.
+Trois services tournent **sans geste humain immédiat** : la rédaction d'une annonce par une règle de préparation (si le
+pilote a activé la règle et son option), la veille de nuit, et la recherche du logo d'un nouveau média (version 1.8). Dans les
+trois cas, le résultat attend une personne.
 
 ### 3.1 Lecture de l'extrait de l'agence
 
@@ -144,6 +147,35 @@ Contrôle : **seules les adresses réellement vues par l'outil de recherche sont
 | Contrôle | une analyse par clé demandée ; ton parmi les trois ; une clé non demandée est ignorée |
 | Statut du résultat | posé sur l'élément, **marqué « (IA) »**, avec sa raison ; c'est un classement interne, il ne sort pas sur le site |
 | Geste humain | corriger d'un geste. **Un ton posé à la main n'est jamais remplacé par l'IA** |
+
+### 3.11 Recherche du logo d'un média (version 1.8)
+
+| | |
+|---|---|
+| Code | `pupitre/inclus/logos.php:logo_ia_chercher()` ; consigne `logo-media.md` ; recherche web, 3 recherches, effort bas |
+| Quand | seulement si Pupitre n'a rien pu télécharger par ses propres moyens (Wikidata, site du média : chap. 03, § M), ou si l'IA a jugé qu'aucune des images confiées n'est le logo du média |
+| Envoyé | le nom du média, ses autres noms, son site, son pays, sa langue. **Rien sur l'artiste** |
+| Rendu | `logos[]` : `adresse` d'une image, `source` (la page où elle a été vue), `confiance` ; `remarques` |
+| Contrôle | adresses valides seulement ; confiance « haute » ou « moyenne » ; quatre au plus ; une adresse de Wikimedia est ramenée à son rendu PNG ; l'image est ensuite téléchargée par Pupitre et confiée à l'IA (§ 3.12) |
+
+### 3.12 Production du logo par l'IA (version 1.8, 12/12/2026)
+
+Le seul service où l'IA **fabrique un fichier**. Décision du 12/12/2026 : « la génération du logo doit être demandée à l'IA, pas
+produite par l'appli ».
+
+| | |
+|---|---|
+| Code | `logo_ia_generer()` ; `inclus/ia_fichiers.php` : `ia_fichier_deposer()`, `ia_executer()`, `ia_fichier_telecharger()`, `ia_fichier_supprimer()` ; consigne `logo-generation.md` ; effort moyen ; réponse non diffusée |
+| Briques de l'API | API des fichiers (`/v1/files`) et outil « exécution de code » (`code_execution_20260521`), toutes deux hors bêta. Le code tourne dans un bac à sable chez Anthropic : Python, Pillow, numpy ; **ni Internet, ni installation de paquets** |
+| Envoyé | le nom du média, son site, le nom du fichier à produire ; quatre images au plus (montrées, et déposées dans le bac à sable), avec leur provenance. **Rien sur l'artiste** |
+| Consigne | la commande de l'équipe, mot pour mot ; choisir l'image qui est le logo de CE média (le logotype, pas une icône ni le logo d'un autre) ; la traiter sans rien redessiner ni recomposer ; fond transparent, dessin blanc pur, bords lissés, creux gardés ; 800 × 450, dessin dans 760 × 340, centré ; ne rien rendre dans le doute |
+| Rendu | les fichiers `<nom-du-média>.png` et `apercu.png`, et un JSON `{fichier, source, cadre, agrandissement, raison}` ; `fichier: null` = refus motivé |
+| Contrôle | `logo_controler()` : format, transparence, blanc, cadrage (chap. 03, § M). Puis Pupitre montre le fichier à l'IA sur le fond sombre du site : elle le confirme ou le corrige. Trois échanges au plus ; un fichier non conforme n'est jamais rangé ; Pupitre ne retouche pas le fichier |
+| Ce qui reste chez Anthropic | rien : sources et fichiers produits sont supprimés de l'API à la fin de chaque recherche, y compris en cas d'échec (vérifié le 12/12 : liste vide après les essais) |
+| Statut du résultat | le logo est **proposé** : dans la médiathèque avec ses droits « à confirmer », rattaché à la fiche, **hors du site** ; la raison de l'IA est dans le message de la tâche |
+| Geste humain | carte « Logo » de la fiche : « Valider ce logo », « Refuser », « Chercher de nouveau ». Le tableau de bord liste les logos à valider |
+| Sans clé | pas de recherche automatique : le bouton est grisé, rien ne part à l'entrée d'un nouveau média ; les logos se déposent à la main |
+| Coût mesuré | un logo produit : 2 appels, environ 37 000 jetons en entrée et 2 100 en sortie, 73 s, soit environ 0,19 $ (`claude-opus-5-5`, 4 $ / 20 $ le million au 12/12/2026) ; le temps de bac à sable est compté à part par Anthropic (1 550 heures offertes par mois) |
 
 ## 4. Garde-fous transverses
 

@@ -284,6 +284,21 @@ html.js-timeout [data-revele] { opacity: 1 !important; transform: none !importan
    agrandie pour sa lisibilité. Rond bleuté quand la liste est ouverte, comme pendant la lecture. */
 .picto-playlist { display: grid; place-items: center; }
 .picto-playlist svg { width: .95rem; height: .95rem; margin: 0 0 1px 1px; fill: #fff; }
+/* « Play another track » (11/12/2026) : à droite du pictogramme de la liste, dans le bouton lui-même (un appui sur le
+   mot ouvre la liste), en petit : la typographie du libellé « Scroll ». Sous la citation de l'ouverture il est toujours
+   là ; dans la barre du haut il n'est écrit que là où elle a la place (fenêtres larges), le pictogramme seul ailleurs. */
+.ecoute__mot {
+  font-family: var(--sans); font-size: .56rem; font-weight: 300; letter-spacing: .32em; text-transform: uppercase; line-height: 1.5;
+  white-space: nowrap; color: rgba(241, 236, 228, .8); transition: color .3s;
+}
+[data-playlist]:hover .ecoute__mot, [data-playlist][aria-expanded="true"] .ecoute__mot { color: #fff; }
+[data-playlist]:focus-visible .ecoute__mot { color: #fff; }
+.lecteur .ecoute__bouton[data-playlist] { gap: .7rem; }
+.mini__playlist .ecoute__mot { display: none; }
+@media (min-width: 1440px) {
+  .mini__playlist { display: flex; align-items: center; gap: .55rem; width: auto; }
+  .mini__playlist .ecoute__mot { display: block; }
+}
 .titres { list-style: none; }
 .titre {
   position: relative; display: block; width: 100%;
@@ -341,8 +356,10 @@ html.js-timeout [data-revele] { opacity: 1 !important; transform: none !importan
   margin-top: .95rem; font-family: var(--sans); font-size: .56rem; font-weight: 300; letter-spacing: .32em; text-transform: uppercase;
   line-height: 1.9; color: rgba(241, 236, 228, .8);
 }
-.citation__media { font-size: .74rem; font-weight: 500; letter-spacing: .22em; color: #fff; white-space: nowrap; }
-.citation__source span + span::before { content: '·'; margin: 0 .7em; font-weight: 300; color: rgba(241, 236, 228, .8); }
+/* (11/12/2026) À toutes les largeurs, du grand écran au téléphone : la phrase, puis l'auteur, le média et l'année,
+   chacun sur sa ligne (plus de point médian entre eux). Un nom de média très long passe à la ligne plutôt que de déborder. */
+.citation__source span { display: block; }
+.citation__media { font-size: .74rem; font-weight: 500; letter-spacing: .22em; color: #fff; }
 @media (prefers-reduced-motion: reduce) { .citation, .citation.est-montree { transition: none; } }
 .reduit .citation, .reduit .citation.est-montree { transition: none; }
 /* Lecteur de l'ouverture : deux pictogrammes sous la citation, lecture / pause puis la note de
@@ -449,8 +466,10 @@ main a.hint[href], main a.hint[href]:hover { text-decoration: none; }
   padding: .9rem 0 .95rem; border-top: 1px solid rgba(197, 205, 214, .16);
   font-size: .94rem; font-weight: 400; line-height: 1.45; color: #fff;
 }
-/* ligne « à la une » d'une liste du parcours : mise en avant, sans changer le dessin de la liste */
-.liste li.liste__une { font-family: var(--serif); font-size: 1.12rem; line-height: 1.35; }
+/* ligne « à la une » d'une liste du parcours : mise en avant, sans changer le dessin de la liste.
+   (11/12/2026) Dans « Positions » (les fonctions), toutes les lignes ont ce dessin, à la une ou non. */
+.liste li.liste__une,
+.liste[data-parcours-liste="fonctions"] li { font-family: var(--serif); font-size: 1.12rem; line-height: 1.35; }
 main .liste li a[href] { text-decoration-color: rgba(197, 205, 214, .35); }
 h3.mention { margin: 0 0 1.4rem; }
 
@@ -811,7 +830,32 @@ main a.concert-fiche__article[href]:hover .concert-fiche__citation, main a.conce
 .article__nom--romain { font-style: normal; }
 .article__nom--capitales { font-family: var(--sans); font-style: normal; font-size: .72rem; letter-spacing: .24em; text-transform: uppercase; }
 .article__nom--gras { font-family: var(--sans); font-style: normal; font-weight: 700; letter-spacing: -.01em; }
-.article__logo { height: 1.6rem; width: auto; max-width: min(100%, 12rem); filter: brightness(0) invert(1); }   /* logo en blanc */
+/* Le logo d'un média (11/12/2026) tient la place de son nom : la hauteur d'une ligne de ce nom (son corps × 1,15), la
+   largeur qui en découle, bornée. Rendu en blanc quel que soit le fichier (les logos fournis seront blancs, monochromes).
+   Sans logo rattaché au média dans Pupitre (Annuaire › sa fiche › Logo), le nom reste écrit comme avant. */
+.article__logo {
+  display: block; width: auto; max-width: min(100%, 11rem);
+  height: calc(clamp(1.1rem, 1.3vw, 1.3rem) * 1.15); object-fit: contain; object-position: left center;
+  filter: brightness(0) invert(1);
+}
+/* Logo au format commun (12/12/2026) : un PNG de 800 × 450, le dessin en blanc centré sur un fond transparent. Montré tel
+   quel, il serait entouré de vide et jamais aligné sur le texte : Pupitre donne donc la boîte du dessin dans l'image
+   (--lx, --ly : son coin ; --ll, --lh : sa taille ; --lL : la largeur de l'image), et ce cadre n'en montre que cela, calé à
+   gauche. Sa taille donne à tous les logos un poids voisin, qu'ils soient longs ou ramassés : jamais plus de --logo-h de
+   haut ni de --logo-l de large, et une surface à peu près constante (--logo-k / √proportion ; sans sqrt(), les deux bornes seules). */
+.article__media { --logo-h: 2.2rem; --logo-l: 8.5rem; --logo-k: 3rem; }
+.article__logo--cadre {
+  --r: calc(var(--ll) / var(--lh));
+  position: relative; overflow: hidden; width: auto; max-width: 100%;
+  aspect-ratio: var(--ll) / var(--lh);
+  height: min(var(--logo-h), calc(var(--logo-l) / var(--r)));
+  height: min(var(--logo-h), calc(var(--logo-l) / var(--r)), calc(var(--logo-k) / sqrt(var(--r))));
+}
+.article__logo--cadre img {
+  position: absolute; display: block; max-width: none; height: auto;
+  width: calc(var(--lL) / var(--ll) * 100%);
+  left: calc(var(--lx) / var(--ll) * -100%); top: calc(var(--ly) / var(--lh) * -100%);
+}
 .article__titre { margin-top: .9rem; font-size: .86rem; font-weight: 400; line-height: 1.45; color: #fff; }
 .article__resume { margin-top: .8rem; font-size: .8rem; line-height: 1.5; color: rgba(241, 236, 228, .82); max-width: 44em; }
 .article__date { margin-top: .9rem; font-size: .66rem; letter-spacing: .16em; text-transform: uppercase; line-height: 1.6; color: var(--froid); }

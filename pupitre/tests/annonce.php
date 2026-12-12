@@ -44,6 +44,8 @@ try {
     $verifier(statut_changer($reps[$dates['connue']], 'publiee') !== null, '« publiée » ne se pose pas à la main');
     // « publiée » est posé par la publication : ici, on l'imite directement en base
     bd_modifier('representations', ['statut' => 'publiee', 'lien_source' => 'https://exemple.test/annonce'], ['id' => $reps[$dates['publiee']]]);
+    // depuis la version 1.7, un concert ne sort sur le site que si sa publication est décidée : le concert témoin est publié
+    if (bd_colonne_existe('concerts', 'publication')) bd_modifier('concerts', ['publication' => 'publie', 'publie' => 1], ['id' => $id]);
 
     echo "Ce qu'une publication écrirait\n";
     $exports = site_exports();

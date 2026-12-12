@@ -380,8 +380,18 @@ autonome ; `js/nuee.js` lit le mélange. **Un titre sans analyse se joue quand m
 Fichier : `js/main.js`.
 
 **Lecteur.** Un seul élément `<audio>`, dont on change la source. Le titre d'ouverture est celui marqué `ouverture`, sinon le premier.
-La lecture part d'elle-même si le navigateur l'autorise, sinon au premier geste du visiteur. Les titres s'enchaînent en boucle. La
-position est reprise d'une page à l'autre (`sessionStorage`, 2 heures).
+La lecture part d'elle-même si le navigateur l'autorise, sinon au premier geste du visiteur. Les titres s'enchaînent en boucle.
+Depuis le 11/12/2026, chaque chargement de page repart du titre d'ouverture, à son début (plus de reprise de position).
+
+**Un geste vaut pour tous les sons** (12/12/2026, `ouvrirSons()`). Chrome et Firefox accordent le son à la page entière au premier
+geste ; Safari (ordinateur, iPhone) l'accorde **élément par élément**, à un `<video>` lancé ou chargé pendant un geste. Au premier
+clic ou à la première touche qui compte (`navigator.userActivation.isActive`, sinon clic ou touche hors touches muettes), en phase
+de capture sur le document, chaque `<video>` de la page est donc « ouvert » une fois : `play()` s'il joue déjà, `play()` puis
+`pause()` s'il était en pause en cours de lecture, `load()` s'il n'a pas commencé (son affiche reste). En arrivant plus bas sur une
+vidéo sonore, elle part avec son son sans nouveau geste, et la musique se tait (relais ci-dessous). Le même geste rend aussitôt son
+son à la vidéo qu'on regarde (`sonAuxVideosVues()`). Demander la musique (bouton de lecture, autre titre) efface le choix « vidéo
+muette » de la session (`prefSonVideo`). Essai : `python3 outils/tests-son.py` ; la règle de Safari elle-même ne se vérifie qu'à la
+main, sur un vrai Safari et un vrai iPhone.
 
 **Relais musique / vidéo.** Une vidéo sonore visible à moitié au moins, ou un lecteur YouTube chargé, **couvre** la musique : fondu
 de 1,5 s puis pause. Quand plus rien ne couvre, la musique reprend où elle en était. Deux niveaux maîtres, réglés par le visiteur et
@@ -425,3 +435,91 @@ reste fixe. Aucune : la zone est vide.
 **Langue** (`js/contenu.js`). Trois couches, la dernière gagne : le dictionnaire de secours du script, `data/libelles.js`,
 `data/textes.js`. Un élément `data-t="clé"` reçoit son texte ; `data-t-attr="attribut:clé"` règle un attribut. Tant que la langue
 choisie diffère de celle du HTML statique, les textes sont masqués jusqu'au rendu (4 s au plus).
+
+---
+
+## M. Logos des médias de la revue de presse (version 1.8, 12/12/2026)
+
+Fichiers : `pupitre/inclus/logos.php` (son en-tête dit l'essentiel), `pupitre/inclus/ia_fichiers.php` (API des fichiers et
+exécution de code) ; tâche de fond `logo_media` ; contrôles `php pupitre/tests/logos.php` et `recette.py logos`.
+
+**Principe (décision du 12/12/2026).** Le fichier du logo est **produit par l'IA**, pas par Pupitre. La commande de l'équipe est
+reprise mot pour mot dans la consigne `logo-generation.md` : « retrouver le logo du média et le traiter pour le fournir au format
+800 × 450 px en monochrome blanc, PNG transparent ; le fichier porte le nom du média, en minuscules, sans accent ni espace ».
+Pupitre retrouve et télécharge les images (le bac à sable de l'IA n'a pas d'accès à Internet), contrôle le fichier rendu, le range.
+Il ne dessine rien : une première version (matin du 12/12) convertissait elle-même l'image avec GD ; elle a été retirée.
+
+**Format.** Tous les logos : PNG de 800 × 450 (`LOGO_TOILE`), dessin blanc sur fond transparent, centré dans 760 × 340 (`LOGO_UTILE`).
+
+**Déclenchement.** `logo_media_demander()` dépose la tâche quand un article fait entrer un nouveau média dans l'annuaire
+(`pages/presse/article.php` : premier article du média ; `presse_importer()` : médias créés par l'import), pour un média sans logo,
+si l'IA est configurée (`logo_media_cherchable()`), s'il n'y a pas déjà une recherche en attente pour lui. Le bouton « Chercher son
+logo » de la fiche dépose la même tâche (`remplacer` : un logo proposé et pas encore validé est remplacé).
+
+**1. Retrouver : les candidats** (`logo_media_chercher()`), triés par poids ; les quatre premiers qui se téléchargent sont gardés
+(`logo_sources_reunir()` : PNG, JPEG, WebP ou GIF de 3 Mo au plus, de 48 × 12 à 7 500 px ; doublons écartés par empreinte) :
+
+| Poids | Source | Fonction |
+|---|---|---|
+| 95 | logo de l'entrée Wikidata (P154), **seulement si** son site officiel (P856) a le même hôte que le site de la fiche ; l'image vient de Wikimedia Commons, rendue en PNG de 1600 px (`Special:FilePath`) | `logo_wikidata()` |
+| 90 | `logo` déclaré dans les données structurées (JSON-LD) du site ou du dernier article du média | `logo_candidats_page()` |
+| 75 / 60 | image « logo » de l'en-tête / de la page, **qui porte le nom du média ou de son site, ou qui mène à l'accueil** | idem |
+| 55 / 45 | adresse trouvée par l'IA sur le web (confiance haute / moyenne) : seulement si rien ne s'est téléchargé, ou si l'IA a refusé toutes les images | `logo_ia_chercher()` |
+| 40 | image « logo » sans lien certain avec le média | `logo_candidats_page()` |
+| 30 | icône du site (`apple-touch-icon`) | idem |
+
+Une image « logo » prise dans un lien vers un autre site est écartée (c'est le logo d'un autre). Le poids ne sert qu'à l'ordre :
+c'est l'IA, qui voit les images, qui dit laquelle est le logo du média.
+
+**SVG.** Le bac à sable de l'IA n'a pas de quoi dessiner du vectoriel. Un SVG est donc dessiné en PNG par Pupitre avant d'être
+confié à l'IA, si le serveur a Imagick ou `rsvg-convert` (`logo_svg_moyen()` ; `qlmanage` sur un poste de développement macOS) et
+s'il ne contient qu'un dessin (`logo_svg_sur()` : ni script, ni objet étranger, ni ressource externe). Sinon il part tel quel (400 Ko
+au plus), sans être montré, et la consigne dit à l'IA de l'écarter si elle ne sait pas le dessiner fidèlement.
+
+**2. Traiter : la production par l'IA** (`logo_ia_generer()`).
+
+1. Chaque image est déposée dans l'API des fichiers (`ia_fichier_deposer()`, une heure de vie au plus) sous le nom `source-N.ext`.
+2. Un message : le nom du média, son site, le nom exact du fichier à produire (`logo_nom_fichier()` : « Le Monde » → `le-monde.png`,
+   « Colin's Column » → `colins-column.png`), la provenance de chaque source ; puis, par source, un bloc `image` (l'IA la voit) et un
+   bloc `container_upload` (elle la trouve dans son bac à sable). Outil : `code_execution_20260521` (`ia_executer()`).
+3. L'IA choisit la source, écrit et lance son code (Python, Pillow, numpy), écrit `<nom>.png` et `apercu.png` à la racine de
+   `$OUTPUT_DIR`, et termine par un JSON `{fichier, source, cadre, agrandissement, raison}` ; `fichier: null` si aucune source ne
+   convient (refus motivé).
+4. Pupitre relève les fichiers produits dans les résultats d'outil de la réponse (`ia_fichiers_produits()`), les reconnaît à leur nom
+   (`GET /v1/files/{id}`), télécharge le logo (`GET /v1/files/{id}/content`).
+
+**3. Contrôler** (`logo_controler()`, sans retouche). Toujours : signature et en-tête du PNG (`logo_png_lire()`, sans GD), 800 × 450,
+présence d'une transparence, 1,5 Mo au plus. Avec GD, pixel par pixel : 25 % au moins de pixels transparents ; un dessin (0,3 % au
+moins de pixels visibles) ; 1 % au plus de pixels bien opaques qui ne sont pas blancs ; la boîte du dessin tient dans la zone utile
+(4 px de tolérance), en couvre 92 % de la largeur ou de la hauteur, est centrée à 8 px près ; moins de 93 % de la boîte est pleine
+(sinon c'est un aplat). Le cadre relevé est gardé (`medias.cadre`).
+
+**4. Le regard de l'IA.** Un PNG blanc et transparent ne se voit pas : Pupitre pose le fichier sur le fond du site (`logo_apercu()`,
+#070A16 ; sans GD, l'aperçu que l'IA a produit elle-même) et le renvoie à l'IA, dans la même conversation et le même bac à sable
+(`container` de la première réponse), avec ce que le contrôle a relevé. Elle confirme (aucun fichier nouveau), corrige (nouveaux
+fichiers, recontrôlés), ou renonce. **Trois échanges au plus.** Est rangé le dernier fichier qui a passé le contrôle ; s'il n'y en a
+pas, rien n'est rangé. Un tour mis en pause par l'API (`pause_turn`) est repris tel quel, cinq fois au plus. Dans tous les cas, les
+fichiers déposés et produits sont supprimés de l'API (`ia_fichier_supprimer()`, bloc `finally`).
+
+**Rangement.** Le fichier entre **tel quel** dans `stockage/medias/` sous le nom du média (suffixe `-2`… si le nom est pris ; le logo
+proposé qu'il remplace est retiré d'abord et lui laisse son nom) ; la ligne `medias` porte `droits_valides = 0`,
+`origine = 'logo_ia'`, `cadre` et, dans `droits`, l'image d'origine retenue ; `annuaire.logo_id` pointe dessus.
+`media_publiable()` le retient hors du site jusqu'à `logo_valider()` ; `logo_refuser()` le détache et le supprime. Le PNG rendu par
+l'API porte une signature de provenance (Content Credentials, C2PA) : elle est laissée.
+
+**Mesures du 12/12/2026** (`claude-opus-5-5`, effort moyen). « Le Figaro » : quatre sources, logo de Wikidata retenu, deux appels,
+36 923 jetons en entrée, 2 093 en sortie, 73 s. « Seen and Heard International » : seule source, l'icône « S&H » du site, refusée
+par l'IA (ce n'est pas le logotype ; la première version, sans ce regard, l'avait retenue), recherche sur le web sans résultat,
+40 314 et 2 024 jetons, 65 s : aucun logo, le site écrit le nom.
+
+**Sur le site.** `export_presse()` ajoute `logoCadre` `[x, y, l, h, L, H]` ; `js/sections.js` et `repli_presse()` écrivent
+`.article__logo--cadre` avec ces six nombres en variables CSS ; `css/site.css` rogne l'image à la boîte, aligne le logo à gauche et
+borne sa hauteur et sa largeur pour que les logos aient un poids voisin.
+
+**Logos fournis.** `logos_dossier_rattacher()` inscrit les fichiers de `assets/presse/logos_media/` (`medias.chemin_site`, rien
+n'est copié) et les rattache au média du même nom, comparé sur ses lettres et chiffres seuls ; tenus pour validés.
+
+**Sans GD.** `logo_gd()` faux : le contrôle du fichier rendu se limite à l'en-tête du PNG, l'IA regarde l'aperçu qu'elle a produit,
+le cadre est celui qu'elle déclare (vérifié : dans la toile). Le cadre d'un logo fourni se lit dans
+`assets/presse/logos_media/cadres.json` (`logo_cadre_releve()`), relevé d'avance par `php pupitre/outils/logos-cadres.php` ; le
+cadre d'un logo déposé à la main reste vide, et sera calculé le jour où GD sera là.

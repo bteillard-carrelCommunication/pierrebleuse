@@ -505,7 +505,7 @@
       s += rang('agenda.affiche', etat.affiche.map(fiche).join(''), 'fiches');
       if (etat.saison.length) s += rang('agenda.saison', tableauSaison(etat.saison));
     }
-    s += '<div class="grille"><p class="rang__suite bloc-droite" data-revele><a class="bouton" href="concerts.html">' + h(C.t('agenda.tous')) + '</a></p></div>';
+    s += '<div class="grille"><p class="rang__suite bloc-droite" data-revele><a class="bouton" href="concerts.html" target="_blank" rel="noopener">' + h(C.t('agenda.tous')) + '</a></p></div>';
     return s;
   }
 

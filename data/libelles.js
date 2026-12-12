@@ -613,5 +613,9 @@ window.LIBELLES = {
   "agenda.periode.periode": {
     "en": "Period",
     "fr": "Période"
+  },
+  "lecteur.autre": {
+    "en": "Play another track",
+    "fr": "Écouter un autre titre"
   }
 };

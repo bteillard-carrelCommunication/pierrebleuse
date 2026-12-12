@@ -162,6 +162,17 @@ function version_suivante(string $actuelle): string
     return $jour . 'a';
 }
 
+/**
+ * Remet à $jour (AAAA-MM-JJ) les dates de dernière mise en ligne qu'une page porte : <time data-maj="langue" …>, écrites par
+ * page_date_html() (inclus/pages_site.php). Entre deux publications, ces dates restent celles de la version en place :
+ * le site n'est pas « à publier » parce que le jour a changé.
+ */
+function publication_dater(string $page, string $jour): string
+{
+    if ($jour === '' || !str_contains($page, 'data-maj=')) return $page;
+    return preg_replace_callback('#<time data-maj="([A-Za-z-]{2,8})" datetime="[^"]*">[^<]*</time>#', fn(array $m): string => page_date_html($m[1], $jour), $page);
+}
+
 function version_actuelle(string $page): string
 {
     return preg_match('/\?v=([0-9A-Za-z]+)/', $page, $m) ? $m[1] : '';
@@ -245,7 +256,8 @@ function publier(bool $version_seule = false): array
     $nouvelle = version_suivante($version);
     foreach ($pages as $page) {
         $contenu = $etat['fichiers'][$page]['apres'];
-        $a_ecrire[$page] = preg_replace('/\?v=[0-9A-Za-z]+/', '?v=' . $nouvelle, $contenu);
+        // la date de la dernière mise en ligne, là où une page la cite ({{date}} des pages légales) : celle de cette publication
+        $a_ecrire[$page] = publication_dater(preg_replace('/\?v=[0-9A-Za-z]+/', '?v=' . $nouvelle, $contenu), version_jour($nouvelle));
     }
 
     $dossier = date('Ymd-His');

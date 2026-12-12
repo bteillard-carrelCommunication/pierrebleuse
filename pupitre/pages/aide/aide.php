@@ -285,7 +285,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
     <dl class="aide-ecrans">
       <div><dt><?= $ecran('Textes du site', 'blocs') ?></dt><dd>Les sections de la page d'accueil, dans leur ordre. Chaque bloc s'affiche ou se masque (« Masquer », « Afficher ») et se règle (« Régler ») : ses textes, ses intitulés et boutons, ce qu'il affiche. « Général » porte ce qui vaut pour tout le site.</dd></div>
       <div><dt><?= $ecran('Blocs visuels', 'visuels') ?></dt><dd>Les images et les vidéos des blocs visuels de l'accueil (une vidéo en tête, et les vidéos publiées du bloc forment une galerie), et la photographie de fond du bloc de contact.</dd></div>
-      <div><dt><?= $ecran('Pages légales', 'pages_site') ?></dt><dd>Les mentions légales, la politique de confidentialité et les crédits : chacune se rédige ici, une fois par langue, en texte simple. L'écran compte les passages « à compléter » de chaque page.</dd></div>
+      <div><dt><?= $ecran('Pages légales', 'pages_site') ?></dt><dd>Les mentions légales, la politique de confidentialité et les crédits : chacune se rédige ici, une fois par langue, en texte simple. L'écran compte les passages « à compléter » de chaque page. Le signe <code>{{date}}</code> y écrit la date de la dernière publication du site (« Dernière mise à jour : {{date}} »).</dd></div>
     </dl>
     <p class="aide-ecrans__rubrique">Données</p>
     <dl class="aide-ecrans aide-ecrans--suite">
@@ -643,6 +643,14 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <li>Carte « Publication et mise en avant » : « Publié : visible sur le site », « À la une », « Sélectionné pour la page d'accueil ». Puis « Créer l'article ».</li>
     </ol>
     <p>« Nouvel article » ouvre le même formulaire, vide, pour une saisie à la main.</p>
+    <h4>Le logo du média</h4>
+    <p>Sur le site, le nom d'un média est remplacé par son logo quand sa fiche de l'annuaire en a un. Quand un article fait entrer un <strong>nouveau média</strong> dans l'annuaire, Pupitre retrouve des images de son logo (sur le site du média, sur Wikidata, puis par une recherche sur le web), et <strong>l'IA produit elle-même le fichier</strong> au format du site : un PNG de 800 × 450, le dessin en blanc sur fond transparent, au nom du média (« le-monde.png »). Elle choisit l'image qui est bien le logo de ce média, la traite, regarde le résultat sur fond sombre et le corrige au besoin ; si aucune image ne convient, elle ne rend rien et dit pourquoi.</p>
+    <ol class="aide-etapes">
+      <li>Le logo produit est <strong>proposé</strong> : il paraît dans « à valider » sur le tableau de bord et sur la fiche du média (<?= $ecran('Annuaire', 'annuaire') ?>), carte « Logo », sur fond sombre comme sur le site.</li>
+      <li>Vérifiez que c'est bien le logo de ce média, entier et net. « Valider ce logo » : il remplacera le nom à la prochaine publication. « Refuser » : il est retiré. « Chercher de nouveau » : l'IA recommence, et le nouveau fichier remplace le premier.</li>
+      <li>Rien de convenable n'a été trouvé, ou la fiche n'a pas de logo ? « Chercher son logo » relance la recherche (renseignez d'abord le « Site » de la fiche : elle en dépend). Le message de la tâche dit ce que l'IA a vu et pourquoi elle n'a rien rendu. Vous pouvez aussi déposer vous-même un logo à ce format dans la <?= $ecran('Médiathèque', 'medias') ?>, puis le choisir dans le champ « Logo » de la fiche.</li>
+    </ol>
+    <p class="aide-note">Tant qu'un logo proposé n'est pas validé, le site écrit le nom du média, comme avant. La recherche demande une minute ou deux et se fait en tâche de fond ; sans clé d'IA sur le serveur, elle n'existe pas (le bouton est grisé) et les logos se déposent à la main. Un logo fait partie de l'identité du média : ne le modifiez pas, et retirez-le si le média le demande.</p>
     <h4>Composer l'accueil de la revue de presse</h4>
     <p>Sur <?= $ecran('Presse', 'presse', [], '#accueil') ?>, la carte « Composition de l'accueil » est la grille du site : quatre colonnes. Faites glisser un article pour changer sa place (ou employez ses flèches), choisissez sa largeur (une, deux ou quatre colonnes) : tout s'enregistre aussitôt. « Ajouter un article à l'accueil » en propose d'autres ; la croix d'un article le retire de l'accueil.</p>
     <p class="aide-note">Publier, mettre sur l'accueil et mettre « à la une » sont trois réglages indépendants : un article dépublié ne paraît nulle part, même sélectionné pour l'accueil.</p>

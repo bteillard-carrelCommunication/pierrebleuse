@@ -52,6 +52,21 @@ Le rôle fonctionnel de l'IA est décrit au chapitre 05. Ici, le contrat techniq
 **Données envoyées** : une consigne système (fichier `pupitre/inclus/consignes/<nom>.md`) et un message utilisateur fait de blocs :
 texte, PDF en base64 (bloc `document`), image en base64 (JPEG, PNG ou WebP, 4,5 Mo au plus).
 
+**Troisième forme d'appel, depuis la 1.8 : l'exécution de code et l'API des fichiers** (`pupitre/inclus/ia_fichiers.php`, pour la
+production du logo d'un média : chap. 05, § 3.12). Mêmes en-têtes, aucun en-tête de bêta propre.
+
+| | |
+|---|---|
+| Déposer un fichier | `POST https://api.anthropic.com/v1/files`, formulaire `multipart/form-data` : `file`, et `expires_in_seconds` = 3600. Réponse : `{id: "file_…", filename, mime_type, size_bytes, downloadable}`. Un fichier déposé ne se retélécharge pas |
+| Faire travailler le modèle | `POST /v1/messages`, réponse entière, `max_tokens` 16 000, `tools: [{type: "code_execution_20260521", name: "code_execution"}]`, `output_config.effort` (moyen), repli de modèle comme l'appel standard. Dans le message : blocs `text`, `image` (base64), et `{type: "container_upload", file_id}` par fichier déposé |
+| Suivre un travail | `stop_reason: "pause_turn"` : la réponse est renvoyée telle quelle avec `container` = `container.id` de la réponse (sinon nouveau bac à sable, fichiers perdus) ; cinq tours au plus. Le même `container` sert à poursuivre la conversation (une correction demandée) |
+| Relever les fichiers produits | tout `file_id` présent dans les blocs `…_tool_result` de la réponse (`ia_fichiers_produits()`) ; seuls les fichiers écrits à la racine de `$OUTPUT_DIR` sont rendus |
+| Reprendre un fichier produit | `GET /v1/files/{id}` (nom, type, taille) ; `GET /v1/files/{id}/content` (les octets, 8 Mo au plus) |
+| Effacer | `DELETE /v1/files/{id}`, pour chaque fichier déposé ou produit, en fin de traitement, réussite ou échec |
+| Délais et reprises | connexion 20 s ; 600 s par tour ; 3 essais sur HTTP 429, 500, 502, 503, 504, 529 (pas sur un délai dépassé : le travail a pu être fait et compté) |
+| Journal | une ligne `appels_ia` par appel à `ia_executer()` (jetons cumulés des tours) ; les requêtes à `/v1/files` ne consomment pas de jetons et ne sont pas journalisées |
+| Fausse API des essais | `tests/faux-services.py` sert `/anthropic/v1/files…` et simule l'exécution de code ; `ANTHROPIC_URL` (127.0.0.1 seulement) déplace les deux adresses ensemble |
+
 **Données reçues exploitées** : le texte, `stop_reason`, `usage.input_tokens`, `usage.output_tokens`, le modèle réel ; pour la
 recherche, les citations (`url`, `title`) et les résultats de recherche, qui servent à vérifier qu'une adresse a réellement été vue.
 
@@ -336,7 +351,7 @@ la langue de référence, puis `fr`.
   description?, position?, positionMobile?, alt, credit?`) ou `youtube` (`id`, …). Un bloc masqué ou vide n'a pas de clé.
 - **`DISQUES`** : tableau de `{id, titre, annee, maison, descriptif, sousTitre?, sortie?, compositeurs?, oeuvres?, ensemble?,
   interpretes?, presentation?, mot?, distinctions?[], ecouter[], commander[], lien?, visuels?[], articles?[]}`.
-- **`PRESSE`** : tableau de `{id, type, media, logo, titre M, auteur, date, langue, typo?, citations[] {texte, langue, traduction?,
+- **`PRESSE`** : tableau de `{id, type, media, logo, logoCadre?: [x, y, l, h, L, H] (la boîte du dessin dans l'image du logo), titre M, auteur, date, langue, typo?, citations[] {texte, langue, traduction?,
   principale?}, chapeau, resume, infos, lien, visuels?, concerts?, albums?, accueil?: true (avec rang et largeur 1 / 2 / 4),
   une?: true, exemple?: true}`.
 - **`ORCHESTRES`** : `{nom, ville M, lat, lon, zone?}` (carte du monde ; une ligne sans coordonnées ne sort pas).

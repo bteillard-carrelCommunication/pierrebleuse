@@ -114,6 +114,7 @@
     'lecteur.play': ['Play', 'Play'],
     'lecteur.pause': ['Pause', 'Pause'],
     'lecteur.titres': ['Choisir la musique', 'Choose the music'],
+    'lecteur.autre': ['Écouter un autre titre', 'Play another track'],
     'lecteur.volume': ['Volume de la musique', 'Music volume'],
     'ouverture.demarrer': ['Cliquez pour commencer', 'Click to start'],
     'lecteur.invite': ['Le site est en musique : un clic pour l\'entendre', 'This site has music: click anywhere to hear it'],
@@ -448,16 +449,26 @@
   }
 
   /* Tous les liens sortants s'ouvrent dans un nouvel onglet. À appeler une
-     fois le contenu en place (les rendus qui écrivent des liens le font déjà). */
+     fois le contenu en place (les rendus qui écrivent des liens le font déjà).
+     Depuis l'accueil (11/12/2026), les pages « Tous les concerts » et « Tous les articles » s'ouvrent
+     elles aussi dans un nouvel onglet, comme tout lien qui y mène (fiche d'un concert, article) :
+     l'accueil reste ouvert derrière, sa musique continue. Les titres des fiches « À l'affiche »
+     ([data-concert]) n'en sont pas : ils déplient la fiche sur place. Entre ces deux pages, et pour
+     revenir à l'accueil, on reste dans le même onglet. */
+  function nouvelOnglet(a) {
+    a.setAttribute('target', '_blank');
+    var rel = (a.getAttribute('rel') || '').split(/\s+/).filter(Boolean);
+    if (rel.indexOf('noopener') < 0) rel.push('noopener');
+    a.setAttribute('rel', rel.join(' '));
+  }
   function liensSortants(racine) {
+    var accueil = !!document.querySelector('[data-ouverture]');
     (racine || document).querySelectorAll('a[href]').forEach(function (a) {
       var href = a.getAttribute('href');
+      if (accueil && /^(concerts|presse)\.html([?#]|$)/i.test(href) && !a.hasAttribute('data-concert')) { nouvelOnglet(a); return; }
       if (!/^https?:\/\//i.test(href)) return;
       try { if (new URL(href, window.location.href).host === window.location.host) return; } catch (e) { return; }
-      a.setAttribute('target', '_blank');
-      var rel = (a.getAttribute('rel') || '').split(/\s+/).filter(Boolean);
-      if (rel.indexOf('noopener') < 0) rel.push('noopener');
-      a.setAttribute('rel', rel.join(' '));
+      nouvelOnglet(a);
     });
   }
 

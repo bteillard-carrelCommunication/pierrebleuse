@@ -20,9 +20,9 @@
  * s'arrête, la nuée glisse en FONDU secondes vers le programme autonome du moteur (déterministe,
  * sans hasard à l'exécution) ; quand on change de titre, l'ancien se fond dans le nouveau en
  * FONDU_TITRE. Un seul lecteur : les boutons Play / Pause et les listes de titres de l'ouverture et
- * de la barre du haut le pilotent tous, et montrent le même état. Quand on quitte la page en
- * musique (changement de langue, page des concerts), le titre et sa position sont notés : au
- * retour, dans la même session, la musique reprend où elle en était.
+ * de la barre du haut le pilotent tous, et montrent le même état. À chaque chargement de la page
+ * (rechargement, changement de langue, retour d'une autre page), la musique repart du morceau
+ * d'ouverture, à son début : le dernier titre écouté n'est pas retenu (11/12/2026).
  *
  * Vidéos des blocs visuels (data/visuels.js) : la vidéo d'un bloc part quand la section occupe la
  * moitié de la fenêtre, et s'arrête quand on la quitte. Depuis le 02/12/2026, DEUX COMMANDES DISTINCTES,
@@ -33,7 +33,13 @@
  * avec son son si le navigateur l'accepte, si la musique jouait et si le visiteur n'a pas coupé le son
  * d'une vidéo ; sinon elle part muette, et son pictogramme de son le montre : un appui le rend. Demander
  * la musique pendant une vidéo (bouton de la barre) la ramène et coupe le son de la vidéo : la dernière
- * demande l'emporte. Un bloc de plusieurs vidéos est une galerie : deux flèches sur les côtés, des points
+ * demande l'emporte. UN GESTE VAUT POUR TOUS LES SONS (12/12/2026) : Safari et les navigateurs des téléphones
+ * n'accordent le son que lecteur par lecteur, à un lecteur lancé ou chargé pendant un geste du visiteur. Le
+ * clic sur « Click to start », sur Play ou n'importe où ouvre donc aussi le son de chaque vidéo de la page
+ * (ouvrirSons) : qui a lancé la musique en haut entend les vidéos en y arrivant, sans nouveau geste ; et la
+ * vidéo qu'on regarde au moment du geste prend son son tout de suite (sonAuxVideosVues). Demander la musique
+ * (Play, choix d'un titre) remet aussi le son des vidéos à sa règle de départ : il suit la musique.
+ * Un bloc de plusieurs vidéos est une galerie : deux flèches sur les côtés, des points
  * en bas au centre, un cartel (titre, lien, crédit) en bas à droite ; une seule vidéo est chargée à la
  * fois. Une vidéo YouTube ne se charge qu'à la demande du visiteur ; la musique se tait alors.
  *
@@ -92,7 +98,7 @@
   const IMAGE = { l: 1920, h: 1080 };       // repère de la nuée (les figures sont dessinées en 16:9)
   const CLE_REGLAGES = 'pb-nuee-reglages-v1';
   const CLE_MUSIQUE = 'pb-musique';         // sessionStorage : '0' si le visiteur a mis la musique en pause
-  const CLE_REPRISE = 'pb-musique-reprise'; // sessionStorage : titre et position quand on a quitté la page en musique
+  const CLE_REPRISE = 'pb-musique-reprise'; // ancienne clé (titre et position à la sortie de la page) : plus lue, effacée au chargement
   const CLE_VOLUME_MUSIQUE = 'pb-volume-musique';   // localStorage : niveau de la musique choisi par le visiteur (0 à 1)
   const CLE_VOLUME_VIDEO = 'pb-volume-video';       // localStorage : niveau du son des vidéos (un seul pour tous les blocs)
   const FONDU = 2.5;                        // s : musique ↔ programme autonome
@@ -356,12 +362,15 @@
       S.musiqueVoulue = true;
       if (S.youtube) { retirerYouTube(S); S.relaisYt = false; } else sonVideo(S, false);
       enRelais = false;
+      prefSonVideo = null;
       lire(false);
       memoire.ecrire(CLE_MUSIQUE, null);
       return;
     }
     if (ecoute) { arreter(); memoire.ecrire(CLE_MUSIQUE, '0'); }
-    else { lire(false); memoire.ecrire(CLE_MUSIQUE, null); }
+    // lancer la musique, c'est demander tous les sons de la page : celui des vidéos suit de nouveau la musique,
+    // même si le visiteur avait coupé le son d'une vidéo plus tôt
+    else { prefSonVideo = null; lire(false); memoire.ecrire(CLE_MUSIQUE, null); }
   }
   // Changer de titre : l'ancien continue de conduire la nuée le temps du fondu (son horloge est
   // prolongée image par image), le nouveau part du début.
@@ -369,6 +378,7 @@
     o = o || {};
     if (!titres[i]) return;
     desarmerGeste();
+    if (!o.auto && o.jouer !== false) prefSonVideo = null;     // un titre choisi par le visiteur : comme Play, tous les sons
     if (i === courant) { if (!ecoute) { lire(false); memoire.ecrire(CLE_MUSIQUE, null); } return; }
     const A = titres[courant];
     if (A && A.piste && m > 0.01) sortant = { piste: A.piste, t: horloge.t, x: 1 };
@@ -627,6 +637,50 @@
     if (!S.v || S.youtube) return;
     if (veutSon(S)) sonVideo(S, true);
     else { S.v.muted = true; S.son = false; jouerVideo(S).then(() => {}, () => {}); }
+  }
+  // Un geste vaut pour tous les sons de la page (12/12/2026). Chrome et Firefox accordent le son à toute la
+  // page dès le premier geste ; Safari, et les navigateurs des téléphones, ne l'accordent que lecteur par
+  // lecteur : un <video> doit avoir été lancé ou chargé PENDANT un geste pour pouvoir, plus tard, partir avec
+  // son son sans nouveau geste. À chaque clic et à chaque touche qui comptent pour le navigateur, les vidéos
+  // de la page qui ne l'ont pas encore été sont donc « ouvertes », sans que rien ne change à l'écran :
+  //   - celle qui joue (muette) est relancée, ce qui ne fait rien d'autre que la marquer ;
+  //   - celle qu'on a arrêtée en cours de route est relancée puis remise en pause aussitôt : elle garde sa place ;
+  //   - celle qui n'a pas encore joué est chargée : elle garde son affiche.
+  // Mouvement réduit : rien à ouvrir, le visiteur lance chaque vidéo lui-même, par les commandes du navigateur.
+  const sonsOuverts = typeof WeakSet === 'function' ? new WeakSet() : null;
+  function gesteCompte(e) {
+    if (!e || e.isTrusted === false) return false;
+    const ua = navigator.userActivation;
+    if (ua && typeof ua.isActive === 'boolean') return ua.isActive;      // le navigateur dit lui-même si ce geste compte
+    return e.type === 'click' || (e.type === 'keydown' && TOUCHES_MUETTES.indexOf(e.key) < 0);
+  }
+  function ouvrirSons(e) {
+    if (REDUIT || !sonsOuverts || !gesteCompte(e)) return;
+    for (const S of scenes) {
+      const v = S.v;
+      if (!v || sonsOuverts.has(v)) continue;
+      sonsOuverts.add(v);
+      sur('ouverture du son (vidéo)', () => {
+        const lancer = () => { let p; try { p = v.play(); } catch (err) { p = null; } if (p && p.catch) p.catch(() => {}); };
+        if (!v.paused) lancer();
+        else if (v.currentTime > 0) { lancer(); v.pause(); }
+        else v.load();
+      });
+    }
+  }
+  // … et la vidéo qu'on regarde au moment du geste prend son son tout de suite, si elle devait l'avoir (veutSon) :
+  // elle jouait muette parce que le navigateur l'avait refusé, ou parce que la musique n'était pas encore lancée
+  // (« Click to start » devant une vidéo). Qui a coupé le son d'une vidéo, ou redemandé la musique devant elle,
+  // n'est pas concerné : veutSon dit non.
+  function sonAuxVideosVues(e) {
+    if (REDUIT || !gesteCompte(e)) return;
+    for (const S of scenes) if (S.actif && S.v && !S.youtube && S.v.muted && veutSon(S)) sonVideo(S, true);
+  }
+  if (scenes.length && !REDUIT) {
+    for (const ev of ['click', 'keydown']) {
+      document.addEventListener(ev, ouvrirSons, true);              // d'abord (capture) : ouvrir, sans rien changer
+      window.addEventListener(ev, sonAuxVideosVues, false);         // ensuite (après les commandes elles-mêmes) : rendre le son dû
+    }
   }
   // Arrêt net d'une scène (une autre prend la main, ou la vidéo change) : plus de son, plus d'image qui tourne.
   function couperScene(S) {
@@ -1211,6 +1265,7 @@
       videos: scenes.map(etatScene),
       volumeMusique: audio ? audio.volume : null, musiqueMuette: audio ? audio.muted : null, musiqueEnPause: audio ? audio.paused : null,
       audible: ecoute && !couvrante(), enRelais, duck, volumeFixe, prefSonVideo, niveauMusique, niveauVideo,
+      sonsOuverts: scenes.map((S) => !!(S.v && sonsOuverts && sonsOuverts.has(S.v))),
       sections: zones.map((z) => ({ id: z.el.id, haut: Math.round(z.haut), h: Math.round(z.h) })),
       lumieres: lumieres.map((s) => ({ id: s.section.id, preset: s.nom, pret: s.pret, p: s.p, cible: s.cible, visible: s.visible, composition: s.cle })),
     };
@@ -1263,25 +1318,12 @@
   appliquerAnimation();
   construireTitres();
   // Le morceau d'ouverture : celui que Pupitre marque, quel que soit son rang ; à défaut le premier.
-  // Si l'on a quitté la page en musique dans cette session (changement de langue, autre page du
-  // site), on reprend le même titre où il en était.
+  // À chaque chargement de la page on repart de lui, à son début : ni le dernier titre écouté ni sa
+  // position ne sont retenus (11/12/2026). Ce qu'une version précédente avait noté est effacé.
   const OUVERTURE = Math.max(0, titres.findIndex((T) => T.d && T.d.ouverture));
-  let reprise = null;
-  sur('reprise de la musique', () => {
-    const r = JSON.parse(memoire.lire(CLE_REPRISE) || 'null');
-    memoire.ecrire(CLE_REPRISE, null);
-    if (!r || !(Date.now() - r.quand < 2 * 3600 * 1000)) return;
-    const i = titres.findIndex((T) => T.d && T.d.id === r.id);
-    if (i >= 0 && isFinite(r.t) && r.t > 0) reprise = { i, t: r.t };
-  });
-  if (titres.length && audio) {
-    installerTitre(reprise ? reprise.i : OUVERTURE);
-    if (reprise && lecteur) sur('lecteur.aller (reprise)', () => lecteur.aller(reprise.t));
-  } else majLecteur();
-  addEventListener('pagehide', () => {
-    const T = titres[courant];
-    if (ecoute && T && !gel) memoire.ecrire(CLE_REPRISE, JSON.stringify({ id: T.d.id, t: horloge.t, quand: Date.now() }));
-  });
+  memoire.ecrire(CLE_REPRISE, null);
+  if (titres.length && audio) installerTitre(OUVERTURE);
+  else majLecteur();
   if (!panneau && (P || RG)) avertir('panneau de réglages indisponible : valeurs par défaut');
   if (!nuee) avertir('nuée indisponible');
   else if (!nueeOk()) avertir('nuée inactive (WebGL2 refusé)');

@@ -410,9 +410,24 @@
     return s;
   }
   /* Le média d'un article : son logo s'il en a un (le nom n'est alors pas répété à l'écran, il
-     reste lu : texte alternatif), sinon son nom, dans le caractère choisi dans Pupitre. */
+     reste lu : texte alternatif), sinon son nom, dans le caractère choisi dans Pupitre.
+     (11/12/2026) En attendant les vrais logos (blancs, monochromes), un logo provisoire existe :
+     assets/presse/logo-provisoire.svg, aux proportions d'un nom de média. Il est dans la médiathèque de
+     Pupitre (à rattacher à un média : Annuaire › sa fiche › Logo), et l'adresse chargée avec ?logos=1 le
+     montre à la place de TOUS les noms sans logo, pour juger de la mise en page sans rien changer aux
+     contenus. Hors de ces deux cas, un média sans logo garde son nom écrit. */
+  var LOGO_PROVISOIRE = 'assets/presse/logo-provisoire.svg';
+  var logosProvisoires = /(^|[?&])logos=1(&|$)/.test(window.location.search);
   function media(a) {
-    if (a.logo) return '<p class="article__media"><img class="article__logo" src="' + C.echapper(a.logo) + '" alt="' + C.echapper(a.media || '') + '" decoding="async"></p>';
+    var logo = a.logo || (logosProvisoires && a.media ? LOGO_PROVISOIRE : '');
+    if (logo) {
+      /* Un logo au format commun (PNG 800 × 450, dessin blanc centré) vient avec la boîte de son dessin, calculée par Pupitre
+         (logoCadre : x, y, largeur, hauteur du dessin, largeur de l'image) : le cadre la découpe (css/site.css, .article__logo--cadre). */
+      var c = a.logo && Array.isArray(a.logoCadre) && a.logoCadre.length === 6 && a.logoCadre[2] > 0 && a.logoCadre[3] > 0 ? a.logoCadre : null;
+      var image = 'src="' + C.echapper(logo) + '" alt="' + C.echapper(a.media || '') + '" decoding="async">';
+      if (c) return '<p class="article__media"><span class="article__logo article__logo--cadre" style="--lx:' + (c[0] | 0) + ';--ly:' + (c[1] | 0) + ';--ll:' + (c[2] | 0) + ';--lh:' + (c[3] | 0) + ';--lL:' + (c[4] | 0) + '"><img ' + image + '</span></p>';
+      return '<p class="article__media"><img class="article__logo" ' + image + '</p>';
+    }
     return '<p class="article__media"><span class="article__nom' + (a.typo ? ' article__nom--' + C.echapper(a.typo) : '') + '">' + h(a.media || '') + '</span></p>';
   }
 
@@ -815,6 +830,13 @@
   /* Téléchargements : le fichier (ou son adresse, s'il est hébergé ailleurs) quand il est fourni,
      sinon « à venir ». Description, crédits et conditions d'utilisation : une ligne discrète,
      seulement s'il y a quelque chose à dire. */
+  /* Chemin d'un fichier du site, prêt pour une adresse : chaque nom de dossier ou de fichier est encodé (une espace,
+     une parenthèse, un accent dans le nom du fichier). Même écriture que le repli de Pupitre (rawurlencode). */
+  function cheminFichier(chemin) {
+    return String(chemin).split('/').map(function (x) {
+      return encodeURIComponent(x).replace(/[!'()*]/g, function (c) { return '%' + c.charCodeAt(0).toString(16).toUpperCase(); });
+    }).join('/');
+  }
   function rendreTelechargements() {
     var ul = document.querySelector('[data-telechargements]');
     var D = window.TELECHARGEMENTS;
@@ -827,7 +849,7 @@
       var li = info ? '<li class="tel--detail">' : '<li>';
       if (!d.fichier) return li + '<span>' + libelle + '</span> <span class="avenir">' + h(C.t('commun.aVenir')) + '</span>' + suite + '</li>';
       if (/^https?:\/\//i.test(d.fichier)) return li + '<a href="' + C.echapper(d.fichier) + '"' + hreflang + ' target="_blank" rel="noopener">' + libelle + '</a>' + suite + '</li>';
-      return li + '<a href="' + C.echapper(d.fichier) + '"' + hreflang + ' download>' + libelle + '</a>' + suite + '</li>';
+      return li + '<a href="' + C.echapper(cheminFichier(d.fichier)) + '"' + hreflang + ' download>' + libelle + '</a>' + suite + '</li>';
     }).join('');
     controler('téléchargements', ul.innerHTML, s);
     ul.innerHTML = s;

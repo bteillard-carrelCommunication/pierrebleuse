@@ -43,6 +43,18 @@ $verifier($html("SARL ==au capital de … €==") === '<p>SARL <mark class="a-co
 $verifier(page_texte_a_completer("a ==b== c ==d==") === 2 && page_texte_a_completer("a = b == c") === 0, 'les passages à compléter se comptent');
 $verifier($html("Contact : n° 6") === '<p>Contact&nbsp;: n°&nbsp;6</p>', 'les espaces insécables sont posées', $html("Contact : n° 6"));
 $verifier($html("Dernière mise à jour : 2 décembre 2026") === '<p class="legal__maj">Dernière mise à jour&nbsp;: 2 décembre 2026</p>' && str_contains($html("Last updated: 2 December 2026"), 'class="legal__maj"'), 'la mention de mise à jour est composée en petit');
+// {{date}} : la date de la dernière mise en ligne, dans la langue du texte ; la publication la remet à son propre jour
+$maj = fn(string $t, string $langue, string $jour): string => implode("\n", page_texte_html($t, $langue, $jour));
+$verifier($maj("Last updated: {{date}}", 'en', '2026-12-07') === '<p class="legal__maj">Last updated: <time data-maj="en" datetime="2026-12-07">7 December 2026</time></p>', '{{date}} en anglais', $maj("Last updated: {{date}}", 'en', '2026-12-07'));
+$verifier($maj("Dernière mise à jour : {{date}}", 'fr', '2027-01-01') === '<p class="legal__maj">Dernière mise à jour&nbsp;: <time data-maj="fr" datetime="2027-01-01">1er janvier 2027</time></p>', '{{date}} en français, le premier du mois', $maj("Dernière mise à jour : {{date}}", 'fr', '2027-01-01'));
+$verifier(str_contains($maj("Mis à jour le {{date}}", 'fr', ''), 'datetime="' . date('Y-m-d') . '"'), '{{date}} sans jour connu : aujourd\'hui');
+$verifier($html("Un texte sans date {date}") === '<p>Un texte sans date {date}</p>', 'des accolades simples restent du texte');
+require_once RACINE . '/inclus/publication.php';
+$page = "<p>a</p>\n" . $maj("Last updated: {{date}}", 'en', '2026-12-07') . "\n" . $maj("Dernière mise à jour : {{date}}", 'fr', '2026-12-07');
+$datee = publication_dater($page, '2026-12-11');
+$verifier(str_contains($datee, '<time data-maj="en" datetime="2026-12-11">11 December 2026</time>') && str_contains($datee, '<time data-maj="fr" datetime="2026-12-11">11 décembre 2026</time>') && !str_contains($datee, '2026-12-07'), 'la publication remet ces dates à son jour, dans chaque langue', $datee);
+$verifier(publication_dater($datee, '2026-12-11') === $datee && publication_dater($page, '') === $page, '… et ne change rien quand le jour est le même, ou inconnu');
+$verifier(version_jour('20261211b') === '2026-12-11' && version_jour('20261211153000') === '2026-12-11' && version_jour('') === '' && version_jour('abc') === '', 'le jour d\'un numéro de version');
 echo "Ce qui ne passe pas\n";
 $verifier($html('<script>alert(1)</script> & <b>gras</b>') === '<p>&lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;b&gt;gras&lt;/b&gt;</p>', 'une balise saisie est affichée telle quelle, jamais exécutée', $html('<script>alert(1)</script> & <b>gras</b>'));
 $verifier(!str_contains($html('[clic](javascript:alert(1))'), '<a') && !str_contains($html('[clic](data:text/html,x)'), '<a'), 'une adresse javascript: ou data: ne devient pas un lien', $html('[clic](javascript:alert(1))'));

@@ -16,7 +16,7 @@ window.TELECHARGEMENTS = [
       "en": "Biography, in English",
       "fr": "Biographie, en anglais"
     },
-    "fichier": "",
+    "fichier": "assets/downloads/2026-27 Pierre Bleuse Biography.docx",
     "type": "biographie",
     "langue": "en"
   },
@@ -26,7 +26,7 @@ window.TELECHARGEMENTS = [
       "en": "Photographs",
       "fr": "Photographies"
     },
-    "fichier": "",
+    "fichier": "assets/downloads/2026-12-10-Photos_Pierre_bleuse.zip",
     "type": "photographie"
   },
   {

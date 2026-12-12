@@ -68,6 +68,25 @@ if (est_post()) {
             rediriger(url('fiche', ['id' => $id, 'tache' => $tache]) . '#comptes');
         }
         rediriger(url('fiche', ['id' => $id]));
+    } elseif ($f && $action === 'logo_chercher') {
+        // le logo d'un média : cherché en tâche de fond (inclus/logos.php), proposé ici, à valider
+        $propose = $f['logo_id'] ? bd_ligne('SELECT origine, droits_valides FROM medias WHERE id = ?', [(int) $f['logo_id']]) : null;
+        $remplacer = $propose && ($propose['origine'] ?? '') === LOGO_ORIGINE && (int) $propose['droits_valides'] !== 1;
+        if ($f['categorie'] !== 'media') message('erreur', 'La recherche du logo ne vaut que pour un média.');
+        elseif (!ia_configuree()) message('erreur', 'Le logo d\'un média est produit par l\'IA, qui n\'est pas configurée sur ce serveur : déposez le logo à la main dans la médiathèque.');
+        elseif ($f['logo_id'] && !$remplacer) message('erreur', 'Cette fiche a déjà un logo : retirez-le d\'abord (champ « Logo », « aucun ») pour en chercher un autre.');
+        else {
+            $tache = tache_creer('logo_media', ['fiches' => [$id], 'remplacer' => $remplacer]);
+            if (!taches_lancer_en_fond()) message('alerte', 'La recherche attend le prochain passage des tâches de fond (cron).');
+            rediriger(url('fiche', ['id' => $id, 'tache_logo' => $tache]) . '#logo');
+        }
+        rediriger(url('fiche', ['id' => $id]) . '#logo');
+    } elseif ($f && $action === 'logo_valider') {
+        if (logo_valider($id)) message('ok', 'Logo validé : il remplacera le nom du média sur le site à la prochaine publication.');
+        rediriger(url('fiche', ['id' => $id]) . '#logo');
+    } elseif ($f && $action === 'logo_refuser') {
+        if (logo_refuser($id)) message('ok', 'Logo retiré : le site écrit le nom du média.');
+        rediriger(url('fiche', ['id' => $id]) . '#logo');
     } elseif ($f && in_array($action, ['comptes', 'contacts'], true)) {
         $liste = $action === 'comptes' ? $liste_comptes : $liste_contacts;
         $erreurs = liste_enregistrer($f['nom'] . ($action === 'comptes' ? ', comptes sociaux' : ', contacts'), $liste, is_array($_POST['lignes'] ?? null) ? $_POST['lignes'] : []);
@@ -144,7 +163,7 @@ $liens = ['ensemble' => 'ensemble', 'salle' => 'salle', 'participant' => 'partic
     </div>
     <div class="colonnes">
       <?= champ('credit', 'Crédit', $v('credit'), ['aide' => 'Mention à porter quand on cite ou qu\'on montre ce nom.']) ?>
-      <?= champ_choix('logo_id', 'Logo', medias_choix(['image']), $v('logo_id'), ['vide' => '— aucun —', 'aide' => 'Choisi dans la médiathèque. Pour un média : le logo de la presse, affiché en blanc.']) ?>
+      <?= champ_choix('logo_id', 'Logo', medias_choix(['image']), $v('logo_id'), ['vide' => '— aucun —', 'aide' => 'Choisi dans la médiathèque. Pour un média : son logo, un PNG de 800 × 450, blanc sur fond transparent, qui remplace son nom dans la revue de presse du site.']) ?>
     </div>
     <?php if (($v('categorie') ?: 'orchestre') === 'media'): ?>
     <div class="colonnes">
@@ -187,7 +206,38 @@ $liens = ['ensemble' => 'ensemble', 'salle' => 'salle', 'participant' => 'partic
 
 <?php if ($f): ?>
 <div>
-  <?php if ($f['logo_id']): ?><div class="carte"><h2>Logo</h2><p><img src="<?= e(media_adresse((int) $f['logo_id'])) ?>" alt="Logo de <?= e($f['nom']) ?>" style="max-height:5rem;background:#222;padding:.6rem;border-radius:4px"></p></div><?php endif; ?>
+  <?php
+  // le logo : celui de la médiathèque ; pour un média, Pupitre peut le chercher lui-même et le proposer, à valider (inclus/logos.php)
+  $logo = $f['logo_id'] ? bd_ligne('SELECT * FROM medias WHERE id = ?', [(int) $f['logo_id']]) : null;
+  $logo_propose = $logo && ($logo['origine'] ?? '') === LOGO_ORIGINE && (int) $logo['droits_valides'] !== 1;
+  $tache_logo = recu_entier('tache_logo') ? tache_lire(recu_entier('tache_logo')) : null;
+  ?>
+  <?php if ($logo || $f['categorie'] === 'media'): ?>
+  <div class="carte" id="logo">
+    <h2>Logo</h2>
+    <?php if ($tache_logo): ?><?= suivi_tache($tache_logo) ?><?php endif; ?>
+    <?php if ($logo): ?>
+      <p><img src="<?= e(media_adresse((int) $logo['id'])) ?>" alt="Logo de <?= e($f['nom']) ?>" style="max-width:100%;max-height:9rem;background:#070a16;padding:.6rem;border-radius:4px"></p>
+      <?php if ($logo_propose): ?>
+        <div class="encart" style="margin-bottom:1rem"><?= icone('ia') ?><span style="min-width:0;overflow-wrap:anywhere"><strong>Produit par l'IA, à valider.</strong> Tant qu'il ne l'est pas, le site écrit le nom du média. Vérifiez que c'est bien son logo, et qu'il est net.
+          <?php if (trim((string) $logo['droits']) !== ''): ?><br><?= e($logo['droits']) ?><?php endif; ?></span></div>
+        <div class="actions">
+          <form method="post"><?= champ_csrf() ?><input type="hidden" name="action" value="logo_valider"><button type="submit" class="bouton bouton--plein bouton--petit">Valider ce logo</button></form>
+          <form method="post"><?= champ_csrf() ?><input type="hidden" name="action" value="logo_refuser"><button type="submit" class="bouton bouton--petit">Refuser</button></form>
+          <form method="post"><?= champ_csrf() ?><input type="hidden" name="action" value="logo_chercher"><button type="submit" class="bouton bouton--petit"><?= icone('ia') ?>Chercher de nouveau</button></form>
+        </div>
+      <?php elseif ((int) $logo['droits_valides'] !== 1): ?>
+        <p><span class="puce puce--alerte">droits à confirmer : ne sort pas sur le site</span> <a href="<?= e(url('media', ['id' => $logo['id']])) ?>">fiche du média</a></p>
+      <?php else: ?>
+        <p class="aide"><?= $f['categorie'] === 'media' ? 'Sur le site, ce logo remplace le nom du média dans la revue de presse. ' : '' ?><a href="<?= e(url('media', ['id' => $logo['id']])) ?>">Le voir dans la médiathèque</a></p>
+      <?php endif; ?>
+    <?php else: ?>
+      <p class="rien">Pas de logo : le site écrit le nom du média.</p>
+      <form method="post" class="actions"><?= champ_csrf() ?><input type="hidden" name="action" value="logo_chercher"><button type="submit" class="bouton bouton--petit"<?= ia_configuree() ? '' : ' disabled title="L\'IA n\'est pas configurée sur ce serveur"' ?>><?= icone('ia') ?>Chercher son logo</button></form>
+      <p class="aide">Pupitre retrouve des images du logo (site du média, Wikidata, recherche sur le web), puis l'IA choisit la bonne et produit elle-même le fichier : le logo en blanc sur fond transparent, PNG de 800 × 450, au nom du média. Il est proposé ici, à valider. La recherche se lance d'elle-même quand un article fait entrer un nouveau média dans l'annuaire. Vous pouvez aussi déposer un logo à ce format dans la médiathèque, puis le choisir dans le champ « Logo ».</p>
+    <?php endif; ?>
+  </div>
+  <?php endif; ?>
   <?php if ($doublons): ?>
   <div class="carte">
     <h2>Doublons probables</h2>

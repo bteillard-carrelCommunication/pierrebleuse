@@ -100,6 +100,9 @@ sont dans `localStorage` et `sessionStorage`.
 |---|---|---|
 | PHP | **8.4** (8.3 accepté par la page de contrôle). Poste : 8.4.1 ; préproduction : 8.4.27 mesuré le 01/12/2026 | Tout Pupitre, sans framework ni dépendance |
 | Extensions PHP | PDO MySQL, cURL, mbstring, fileinfo, DOM / libxml, JSON, OpenSSL | Base, appels HTTP, lecture de pages, types de fichiers |
+| Extension PHP GD (depuis la 1.8, facultative) | avec le PNG ; à vérifier sur chaque serveur | Logos des médias : contrôle pixel par pixel du fichier rendu par l'IA, vue sur fond sombre, cadre. Sans elle : contrôle sur l'en-tête du PNG seulement, cadre déclaré par l'IA ; les logos fournis restent cadrés par `assets/presse/logos_media/cadres.json` |
+| Imagick ou `rsvg-convert` (facultatif) | | Dessiner en PNG un logo vectoriel (SVG) trouvé sur le site d'un média, avant de le confier à l'IA |
+| Compte Anthropic : outil « exécution de code » et API des fichiers (depuis la 1.8) | hors bêta ; à autoriser dans la console si l'organisation les a fermés | Production du logo d'un média par l'IA (`inclus/ia_fichiers.php`) |
 | MySQL | **8** (poste : 8.0.40 ; préproduction : 8.4). MariaDB est refusé par la page de contrôle | 64 tables InnoDB, `utf8mb4_unicode_ci`, aucune clé étrangère déclarée : les liens sont tenus par le code |
 | Accès à la base | PDO, requêtes préparées non émulées | `pupitre/inclus/base.php` (`bd_ligne`, `bd_lignes`, `bd_valeur`, `bd_inserer`, `bd_modifier`, `bd_transaction`) |
 | JavaScript de l'interface | ES courant, sans framework | `pupitre/ressources/js/pupitre.js` : comportements déclarés par attributs `data-*` |
@@ -203,6 +206,8 @@ Les versions sont celles de Pupitre (`VERSION_PUPITRE`, `pupitre/inclus/config.p
 | 021 | Recherches de l'IA par appel, journal nettoyé, envoi à Metricool et mesures des comptes, ton des articles, libellé « Click to start » |
 | 022 | Envoi d'une lettre par Mailjet depuis Pupitre |
 | 023 | Rôle « agent » (`comptes.role` élargi) ; `concerts.publication` et `publier_le` (`publie` tenu en miroir, reprise : publié → `publie`, dépublié → `non_publie`) ; tables `periodes`, `periodes_concerts` ; neuf libellés `agenda.periode.*` |
+| 024 | Libellé `lecteur.autre` ; logo provisoire et fichiers de `assets/downloads/` inscrits dans la médiathèque (`medias.chemin_site`) ; mentions légales (directeur de la publication, `{{date}}`) |
+| 025 | Logos des médias : `medias.cadre`, `medias.origine` ; logos de `assets/presse/logos_media/` inscrits et rattachés ; capital et siège retirés des mentions légales |
 
 Les deux évolutions du 03/12/2026 (actions en masse, case de la phrase) n'ont pas demandé de migration : la case est un réglage
 (`citation_phrase`), créé à la première écriture.

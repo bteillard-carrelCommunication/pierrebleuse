@@ -15,7 +15,10 @@
  *   [texte](adresse)            un lien : https://…, mailto:…, tel:…, ou une page du site (credits.html, ./#contact) ;
  *   une adresse https://… ou une adresse e-mail écrite seule devient un lien d'elle-même ;
  *   *italique*, **gras** ;
- *   ==passage==                 un passage « à compléter », affiché en couleur d'alerte sur le site.
+ *   ==passage==                 un passage « à compléter », affiché en couleur d'alerte sur le site ;
+ *   {{date}}                    la date de la dernière mise en ligne du site, écrite dans la langue du texte (11/12/2026) :
+ *                               celle de la dernière publication, que « Publier » pose d'elle-même à chaque fois
+ *                               (inclus/publication.php). Rien à tenir à la main.
  * Un paragraphe qui commence par « Dernière mise à jour » (ou « Last updated ») est composé en petit, comme une mention.
  *
  * Rien d'autre ne passe : le texte est échappé, une balise saisie s'affiche telle quelle, une adresse d'une autre
@@ -105,6 +108,25 @@ function page_texte_a_completer(string $texte): int
 
 // ---------- Du texte simple au HTML ----------
 
+/** Le signe qui, dans un texte, appelle la date de la dernière mise en ligne du site. */
+const PAGE_DATE = '{{date}}';
+
+/**
+ * La date de la dernière mise en ligne, telle qu'elle s'écrit dans la page : « 11 December 2026 », « 11 décembre 2026 ».
+ * $jour : AAAA-MM-JJ (à défaut : aujourd'hui). La balise porte la langue et le jour : la publication la retrouve et la
+ * remet à sa propre date (publication_dater()).
+ */
+function page_date_html(string $langue, string $jour = ''): string
+{
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $jour, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+        $jour = date('Y-m-d');
+        $m = [$jour, date('Y'), date('m'), date('d')];
+    }
+    $langue = $langue !== '' ? $langue : 'en';
+    return '<time data-maj="' . site_attribut($langue) . '" datetime="' . $jour . '">'
+        . site_jour((int) $m[3], $langue) . ' ' . site_mois((int) $m[2], $langue) . ' ' . $m[1] . '</time>';
+}
+
 /** Une adresse de lien acceptée : https, mailto, tel, ou une page du site (avec ou sans ancre). */
 function page_texte_adresse(string $u): bool
 {
@@ -146,9 +168,17 @@ function page_texte_ligne(string $s): string
     return str_replace(INSECABLE, '&nbsp;', $s);
 }
 
-/** Le HTML d'un texte : une liste de lignes (titres, paragraphes, listes, lignes « intitulé / texte »). */
-function page_texte_html(string $texte): array
+/**
+ * Le HTML d'un texte : une liste de lignes (titres, paragraphes, listes, lignes « intitulé / texte »).
+ * $langue, $jour : pour {{date}}, la langue du texte et le jour de la dernière mise en ligne (AAAA-MM-JJ).
+ */
+function page_texte_html(string $texte, string $langue = '', string $jour = ''): array
 {
+    if (str_contains($texte, PAGE_DATE)) {
+        // le signe est mis de côté le temps de la conversion (un caractère que rien ne touche), puis la date prend sa place
+        $date = page_date_html($langue, $jour);
+        return array_map(fn(string $l): string => str_replace("\x04", $date, $l), page_texte_html(str_replace(["\x04", PAGE_DATE], ['', "\x04"], $texte)));
+    }
     $html = [];
     $segments = [];
     $vider = function () use (&$segments, &$html) {
@@ -202,9 +232,9 @@ function page_texte_html(string $texte): array
 /**
  * Les zones des pages de texte : repère => lignes de HTML, un bloc par langue rédigée, dans l'ordre des langues du
  * site ; seul celui de $langue est affiché (à défaut : le premier). Une page sans aucun texte n'a pas de zone :
- * elle reste telle qu'elle est dans le site.
+ * elle reste telle qu'elle est dans le site. $jour : le jour de la dernière mise en ligne (AAAA-MM-JJ), pour {{date}}.
  */
-function repli_pages(array $pages, array $site, string $langue): array
+function repli_pages(array $pages, array $site, string $langue, string $jour = ''): array
 {
     $codes = array_map(fn($l) => (string) $l['code'], (array) ($site['langues']['liste'] ?? []));
     $z = [];
@@ -219,7 +249,7 @@ function repli_pages(array $pages, array $site, string $langue): array
         foreach ($textes as $code => $texte) {
             $code = site_attribut($code);
             $lignes[] = '<div class="legal" data-langue-bloc="' . $code . '" lang="' . $code . '"' . ($code === $affichee ? '' : ' hidden') . '>';
-            foreach (page_texte_html($texte) as $l) $lignes[] = '  ' . $l;
+            foreach (page_texte_html($texte, (string) $code, $jour) as $l) $lignes[] = '  ' . $l;
             $lignes[] = '</div>';
         }
         $z[$p['zone']] = $lignes;
