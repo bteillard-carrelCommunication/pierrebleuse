@@ -68,6 +68,7 @@ SITE_DOSSIERS = ['css', 'js', 'data', 'assets']
 EXCLUS_SITE = {
     'data/presse-exemples.js': 'faux articles de la maquette (ne sont plus chargés par le site)',
     'assets/presse/exemples': 'faux logos de la maquette (ne sont plus chargés par le site)',
+    'assets/img/_logo-pierre-bleuse-blanc.png': 'copie de l\'ancien logo gardée sur le poste (hors git), que le site n\'appelle pas',
 }
 EXCLUS_PUPITRE = {
     'pupitre/.env': 'secrets : se crée ou se complète sur le serveur, à partir de .env.exemple',
