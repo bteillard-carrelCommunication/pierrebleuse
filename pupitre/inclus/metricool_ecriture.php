@@ -148,6 +148,14 @@ function publication_envoi_manques(array $a): array
     return $m;
 }
 
+/** Le texte d'une publication tel qu'il part : en mode test (comptes de test), il finit par « #test » ; vers les vrais comptes, jamais. */
+function publication_texte_envoye(string $texte, ?string $mode = null): string
+{
+    if (($mode ?? metricool_mode()) !== 'test') return $texte;
+    if (preg_match('/(^|\s)' . preg_quote(PUBLICATION_MARQUE_TEST, '/') . '(\s|$)/iu', $texte)) return $texte;
+    return rtrim($texte) . (trim($texte) === '' ? '' : "\n\n") . PUBLICATION_MARQUE_TEST;
+}
+
 /** Le corps de la demande à Metricool pour une action. */
 function metricool_corps(array $a, bool $brouillon = false): array
 {
@@ -155,7 +163,7 @@ function metricool_corps(array $a, bool $brouillon = false): array
     $video = (bool) array_filter($medias, fn($m) => ($m['type'] ?? '') === 'video');
     $corps = [
         'publicationDate' => ['dateTime' => date('Y-m-d\TH:i:s', strtotime((string) $a['prevue_le'])), 'timezone' => metricool_fuseau()],
-        'text' => (string) $a['texte'],
+        'text' => publication_texte_envoye((string) $a['texte']),
         'providers' => [['network' => $a['canal']]],
         'autoPublish' => true,
         'draft' => $brouillon,

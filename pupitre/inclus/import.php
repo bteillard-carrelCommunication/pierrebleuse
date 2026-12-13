@@ -12,7 +12,7 @@
  * 5. Validation ligne par ligne ou en bloc, avec correction possible. Rien n'est écrit avant.
  *
  * L'extrait est un document interne : son contenu ne sort ni dans un journal, ni dans un fichier
- * du site. Une date validée entre dans l'agenda au statut « connue », qui ne se publie pas.
+ * du site. Un concert nouveau entre « à valider » ; une date ajoutée à un concert déjà publié entre masquée (13/12/2026).
  */
 
 defined('PUPITRE') or exit;
@@ -552,8 +552,12 @@ function import_ligne_valider(int $id, string $choix = ''): ?string
                     foreach (['salle', 'ville', 'pays'] as $k) {
                         if ($p[$k] !== '' && !noms_proches($p[$k], $c[$k . '_en'])) $r[$k . '_en'] = $p[$k];
                     }
+                    // une date que l'extrait ajoute à un concert déjà publié entre MASQUÉE : l'agence connaît des dates que
+                    // l'organisateur n'a pas encore annoncées ; une personne l'affiche depuis la fiche (13/12/2026)
+                    $masquee = ($c['publication'] ?? '') === 'publie' && bd_colonne_existe('representations', 'masquee');
+                    if ($masquee) $r['masquee'] = 1;
                     $plus['representation_id'] = bd_inserer('representations', $r);
-                    journaliser('creation', 'concert', (int) $concert_id, $c['titre_en'] . ', ' . date_fr($p['date']) . ' (' . $extrait . ')', null, ['date' => $p['date'], 'heure' => $p['heure'], 'statut' => 'connue']);
+                    journaliser('creation', 'concert', (int) $concert_id, $c['titre_en'] . ', ' . date_fr($p['date']) . ' (' . $extrait . ')', null, ['date' => $p['date'], 'heure' => $p['heure']] + ($masquee ? ['affichage' => 'masquée'] : []));
                 } else {
                     [$concert_id, $erreurs] = concert_enregistrer(null, [
                         'type' => $p['type'],

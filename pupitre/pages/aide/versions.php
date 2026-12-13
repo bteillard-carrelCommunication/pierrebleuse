@@ -13,6 +13,31 @@
 defined('PUPITRE') or exit;
 
 const NOTES_DE_VERSION = [
+    '1.9' => [
+        'date' => '2026-12-13',
+        'titre' => 'Concerts : un seul statut ; mails à la charte du site, mode test des mails ; statistiques du site',
+        'evolutions' => [
+            'Concerts : il n\'y a plus qu\'un statut, celui du concert : à valider, publié, sous embargo, non publié. Il vaut pour toutes ses dates. Le statut de chaque date (connue, annoncée, sous embargo…) a disparu.',
+            'Fiche d\'un concert, carte « Dates » : chaque date s\'affiche ou se masque. Une date masquée ne sort pas sur le site ; elle reste dans l\'agenda de l\'équipe et de l\'artiste.',
+            'Concerts, liste : une colonne « Statut » et un seul filtre. Les statuts écrits sous le titre sont des liens : un clic filtre la liste. Une date masquée porte « date masquée ».',
+            'Extrait de l\'agence : une date ajoutée à un concert déjà publié entre masquée. À vous de l\'afficher, depuis la fiche du concert.',
+            'Reprise de l\'existant : rien ne change sur le site. Un concert dit « publié » dont aucune date ne sortait redevient « à valider » ; une date sous embargo devient une date masquée.',
+            'Mails : tous les mails de Pupitre ont la même mise en page, à la charte du site : en-tête à sa couleur avec son logo, ses polices, et le pied « Mail powered by Pupitre for… / Pupitre is a solution developed by Carrel Communication ».',
+            'Mails : nouvel écran Administration › Mails. Les textes de chaque mail s\'y saisissent et restent en mémoire ; Pupitre n\'y pose que ses informations ({{nom}}, {{lien}}, {{date}}…). Un aperçu montre le résultat.',
+            'Point de l\'équipe : l\'objet, le titre, l\'introduction, le texte de fin et le bouton se saisissent sur l\'écran du point et servent à chaque envoi. Seules les rubriques viennent de Pupitre. L\'aperçu montre le vrai mail.',
+            'Extrait de l\'agence : les lignes qui attendent une décision sont rassemblées en tête, chacune avec sa case ; ce qui est décidé est replié dessous. « Tout cocher », et un compte des lignes cochées.',
+            'Menu : il reste à la hauteur où vous l\'avez laissé. Après un clic sur une entrée du bas, la page suivante ne le remonte plus en haut.',
+            'Statistiques du site : nouvel écran Site internet › Statistiques du site. Il montre la fréquentation lue dans Google Analytics : visiteurs, visites, pages vues, durée, pages les plus vues, pays, origine des visites.',
+            'Statistiques du site : la liaison se règle sur le serveur (GA_PROPRIETE, GA_CLE). Tant qu\'elle manque, l\'écran donne la marche à suivre. Pupitre lit Google Analytics sans rien y écrire, et ne mesure rien lui-même.',
+            'Mode test des mails : il se règle comme celui des comptes sociaux (Réglages, carte « Mails et lettre : Mailjet »). La lettre ne part alors qu\'à la liste de test, et les inscriptions du site entrent dans cette liste.',
+            'Marques de test : « [test] » en tête de l\'objet des mails de test, « #test » à la fin des publications envoyées aux comptes de test. Rien de tel sur un envoi aux abonnés ou aux vrais comptes.',
+        ],
+        'corrections' => [
+            'Concerts, liste : « Valider et publier » sur des concerts aux dates « connues » répondait « rien à changer » et ne changeait rien. Le geste les publie, avec leurs dates.',
+            'Concerts : pour un même concert, la fiche disait « publié » et la liste « connue ». Une même ligne pouvait porter « connue » et « sous embargo ». Il n\'y a plus qu\'un mot, partout le même.',
+            'Extrait de l\'agence : « Valider les lignes cochées » s\'affichait sans case visible, la seule ligne à décider étant perdue parmi les lignes déjà validées. Les boutons n\'apparaissent plus qu\'avec des cases.',
+        ],
+    ],
     '1.8' => [
         'date' => '2026-12-12',
         'titre' => 'Logos des médias, son du site, lecteur, citations, téléchargements, mentions légales',

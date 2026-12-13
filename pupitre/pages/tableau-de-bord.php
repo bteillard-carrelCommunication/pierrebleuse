@@ -231,7 +231,7 @@ $outils = fn(string $nom) => '<span class="bord__outils">'
                 <?php else: ?><span class="puce puce--alerte">heure à renseigner</span><?php endif; ?>
               </span>
             </div>
-            <div class="liste-dates__fin"><?= etiquette_statut($r['statut']) ?></div>
+            <div class="liste-dates__fin"><?= etiquette_publication((string) $r['publication'], $r['publier_le']) ?> <?= etiquette_date($r) ?></div>
           </li>
         <?php endforeach; ?>
       </ul>

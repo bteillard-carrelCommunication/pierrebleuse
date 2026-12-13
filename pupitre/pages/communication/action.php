@@ -348,6 +348,7 @@ foreach (STATUTS_COMMUNICATION as $k => $s) $statuts[$k] = $s[$lettre ? 1 : 0];
           <span class="aide">Pour la corriger : la retirer, modifier l'action, l'enregistrer, puis la renvoyer.</span></p><?php endif; ?>
       <?php elseif ($mc_manques): ?><p class="aide">Pour l'envoyer à Metricool : <?= e(implode(' ', $mc_manques)) ?> Enregistrez l'action avant de l'envoyer.</p>
       <?php else: ?>
+        <?php if ($mc['mode'] === 'test'): ?><p class="aide">Comptes de test : « <?= e(PUBLICATION_MARQUE_TEST) ?> » est ajouté à la fin du texte envoyé à Metricool. Le texte de l'action, lui, ne change pas.</p><?php endif; ?>
         <p class="actions"><button type="submit" form="f-metricool" name="action" value="metricool_programmer" class="bouton bouton--petit bouton--doux" data-confirmer="Programmer cette publication dans Metricool, sur <?= e(CANAUX[$a['canal']][0]) ?>, marque « <?= e($mc['nom'] ?: $mc['id']) ?> »<?= $mc['mode'] === 'test' ? ' (comptes de test)' : ' (VRAIS COMPTES)' ?> ?"><?= icone('programmee') ?>Programmer dans Metricool</button>
           <button type="submit" form="f-metricool" name="action" value="metricool_brouillon" class="bouton bouton--petit">Envoyer en brouillon</button>
           <span class="aide">Marque « <?= e($mc['nom'] ?: $mc['id']) ?> »<?= $mc['mode'] === 'test' ? ', comptes de test' : ', vrais comptes' ?>. Ce qui part est l'action telle qu'elle est <strong>enregistrée</strong> : texte, date prévue, visuels joints.</span></p>
@@ -405,7 +406,7 @@ foreach (STATUTS_COMMUNICATION as $k => $s) $statuts[$k] = $s[$lettre ? 1 : 0];
   <div class="carte">
     <h2>Avant de communiquer</h2>
     <ul class="items">
-      <li><span class="item__titre">Un concert annoncé seulement</span><span class="discret">On ne communique pas sur une date « connue » ou « sous embargo » : l'annonce revient à l'organisateur.</span></li>
+      <li><span class="item__titre">Un concert publié seulement</span><span class="discret">On ne communique pas sur un concert « à valider » ou « sous embargo ».</span></li>
       <li><span class="item__titre">Les noms officiels</span><span class="discret">Orchestres, salles et solistes : leurs comptes et leurs mots-dièse sont sur leur fiche, dans l'annuaire.</span></li>
       <li><span class="item__titre">Ce qui se prépare tout seul</span><span class="discret">La lettre du mois, l'annonce de chaque concert : voir les <a href="<?= e(url('regles')) ?>">règles de préparation</a>. Une action préparée se corrige comme une autre.</span></li>
       <li><span class="item__titre">Rien ne part d'ici</span><span class="discret">Pupitre garde la trace : la publication elle-même se fait sur le réseau, ou dans l'outil d'envoi de la lettre.</span></li>
@@ -517,7 +518,7 @@ foreach (STATUTS_COMMUNICATION as $k => $s) $statuts[$k] = $s[$lettre ? 1 : 0];
           <button type="submit" name="action" value="mailjet_programmer" class="bouton bouton--petit bouton--doux"<?= empty($a['prevue_le']) ? ' disabled title="La date prévue manque"' : '' ?> data-confirmer="Programmer l'envoi de cette lettre à la liste choisie<?= !empty($a['prevue_le']) ? ', le ' . e(date_fr(substr((string) $a['prevue_le'], 0, 10))) . ' à ' . e(substr((string) $a['prevue_le'], 11, 5)) : '' ?> ?">Programmer l'envoi<?= !empty($a['prevue_le']) ? ' (' . e(date_fr(substr((string) $a['prevue_le'], 0, 10), false, false)) . ', ' . e(substr((string) $a['prevue_le'], 11, 5)) . ')' : '' ?></button>
           <button type="submit" name="action" value="mailjet_envoyer" class="bouton bouton--petit" data-confirmer="Envoyer cette lettre MAINTENANT à la liste choisie ? Un envoi ne se rattrape pas.">Envoyer maintenant</button>
         </div>
-        <p class="aide">Ce qui part est la lettre telle qu'elle est <strong>enregistrée</strong> (l'aperçu ci-dessous), avec pour objet son intitulé. <?= isset($mj_permises['reel']) ? '' : 'L\'envoi aux abonnés n\'est pas ouvert : seule la liste de test est proposée.' ?></p>
+        <p class="aide">Ce qui part est la lettre telle qu'elle est <strong>enregistrée</strong> (l'aperçu ci-dessous), avec pour objet son intitulé. Un essai, ou un envoi à la liste de test, porte « <?= e(MAIL_MARQUE_TEST) ?> » en tête de son objet ; un envoi aux abonnés, jamais. <?= isset($mj_permises['reel']) ? '' : (mails_mode() === 'test' ? 'Les mails sont en mode test : seule la liste de test est proposée.' : 'L\'envoi aux abonnés n\'est pas ouvert : seule la liste de test est proposée.') ?></p>
       </form>
       <?php endif; ?>
     <?php endif; ?>

@@ -220,7 +220,7 @@ $liste_liens = function (string $nature, string $ajout) use ($ligne_lien, $liens
   <?php $sortie = disque_sortie($d); if ($sortie): ?>
   <div class="carte" id="sortie">
     <h2>Sortie</h2>
-    <p><strong><?= $sortie['date'] ? e(date_fr($sortie['date'])) : 'date à confirmer' ?></strong> <?= $sortie['statut'] ? etiquette_statut($sortie['statut']) : '' ?></p>
+    <p><strong><?= $sortie['date'] ? e(date_fr($sortie['date'])) : 'date à confirmer' ?></strong> <?= etiquette_publication((string) ($sortie['publication'] ?? 'a_valider')) ?></p>
     <p class="aide">La sortie d'un album est une date de l'agenda de l'agence : elle s'ouvre et se règle comme un concert, mais ne figure pas dans la liste des concerts.</p>
     <p class="actions"><a class="bouton bouton--petit" href="<?= e(url('concert', ['id' => $sortie['id']])) ?>">Ouvrir la sortie</a></p>
   </div>

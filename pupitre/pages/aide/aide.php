@@ -70,6 +70,7 @@ $relie = [
     'metricool' => function_exists('metricool_configure') && metricool_configure(),
     'boite' => function_exists('imap_configure') && imap_configure(),
     'liste' => function_exists('inscription_mailjet_configure') && inscription_mailjet_configure(),
+    'analytics' => function_exists('ga_configure') && ga_configure(),
 ];
 
 // ---------- ce que chaque rôle peut faire : lu dans la table des droits ----------
@@ -187,7 +188,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
 
   <h3 class="aide-sous-titre">Ce qui ne sort jamais sur le site</h3>
   <ul class="aide-liste">
-    <li>une date de concert « connue », « sous embargo » ou annulée : seule une date « annoncée » par son organisateur paraît, à la publication suivante ;</li>
+    <li>un concert qui n'est pas « publié » (à valider, sous embargo, non publié), une date masquée ou annulée : seul un concert publié paraît, avec ses dates affichées, à la publication suivante ;</li>
     <li>un concert, un album ou un article « dépublié » ;</li>
     <li>un média dont les droits d'utilisation ne sont pas validés sur sa fiche ;</li>
     <li>une traduction proposée par l'IA et pas encore validée.</li>
@@ -230,7 +231,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <div><dt><?= $ecran('Modèles de publication', 'modeles') ?></dt><dd>« Annonce de concert », « Les concerts du mois », « Retour sur un concert » : pour chacun, la consigne donnée à l'IA, un texte-type et l'image de fond du visuel. Voir <a href="#modeles-publication">Les modèles de publication</a>.</dd></div>
       <div><dt><?= $ecran('Modèles de lettre', 'modeles_lettre') ?></dt><dd>Les mises en page HTML des lettres, avec leurs zones actives. Voir <a href="#modeles-lettre">Charger la mise en page d'une lettre</a>.</dd></div>
       <div><dt><?= $ecran('Comptes sociaux', 'comptes_sociaux') ?></dt><dd>Les abonnés, les impressions, les interactions et les mentions J'aime de chaque compte, sur 30 jours à 12 mois. Les chiffres sont lus dans Metricool, chaque nuit ou à la demande.</dd></div>
-      <div><dt><?= $ecran('Point de l\'équipe', 'point') ?></dt><dd>Le mail interne qui part chaque semaine vers l'équipe : les dates des prochains mois, les publications prévues, les points de vigilance. On y règle le jour, l'heure et les destinataires.</dd></div>
+      <div><dt><?= $ecran('Point de l\'équipe', 'point') ?></dt><dd>Le mail interne qui part chaque semaine vers l'équipe : les dates des prochains mois, les publications prévues, les points de vigilance. On y règle le jour, l'heure, les destinataires, et les textes du message.</dd></div>
       <div><dt><?= $ecran('Résultats des publications', 'resultats') ?></dt><dd>Ce qui a été publié sur les réseaux, par Pupitre ou autrement, et ce que chaque publication a donné. Les chiffres sont lus dans Metricool.</dd></div>
       <div><dt><?= $ecran('Veille', 'veille') ?></dt><dd>Ce qui se publie sur <?= e($artiste) ?> : chaque signalement se lit, puis se retient, se partage ou s'écarte, un par un ou plusieurs d'un coup (cases à cocher). Les « Sources suivies » : des flux RSS ou Atom, des pages à surveiller, des adresses annoncées, relevés à la fréquence choisie.</dd></div>
       <div><dt><?= $ecran('Courrier', 'courrier') ?></dt><dd>Les mails envoyés par Pupitre, et ce qui en est revenu : réponses, messages d'absence, avis de non-remise.</dd></div>
@@ -240,10 +241,10 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
 
   <div class="carte aide-carte">
     <div class="aide-partie__tete"><span class="aide-picto"><?= icone('concerts') ?></span><h3>Concerts</h3></div>
-    <p>Les concerts, leurs dates et le statut de chaque date. Deux choses décident de ce qui paraît sur le site : le statut de publication du concert (il doit être « publié ») et le statut de chaque date (annoncée ou publiée).</p>
+    <p>Les concerts et leurs dates. Le statut se règle sur le concert, et vaut pour toutes ses dates : à valider, publié, sous embargo, non publié. Seul un concert publié paraît sur le site. Une date peut seulement être masquée : elle reste dans l'agenda de l'équipe, sans sortir sur le site.</p>
     <dl class="aide-ecrans">
-      <div><dt><?= $ecran('Concerts', 'agenda') ?></dt><dd>Toutes les représentations, avec leurs filtres (période, statut, publication, maison, recherche). « Nouveau concert » ouvre une fiche vierge. En cochant des lignes : « Valider et publier », « Mettre sous embargo » (avec une date de publication), « Ne pas publier », « Remettre à valider ». Les sorties d'albums n'y figurent pas : elles se lisent sous « Albums ».</dd></div>
-      <div><dt>Fiche d'un concert</dt><dd>Titre, orchestre, lieu, représentations, programme, participants, présentation et liens, contact communication. À droite : la carte « Publication » (le statut du concert et ses gestes), les périodes d'activité qui le contiennent, sa communication (« Prévoir une action »), ses images, ce qui manque pour l'annoncer, les statuts de ses dates, son espace de dépôt médias, les notes de l'artiste. La carte « Infos trouvées par l'IA » propose ce qui manque à la fiche.</dd></div>
+      <div><dt><?= $ecran('Concerts', 'agenda') ?></dt><dd>Toutes les représentations, avec leurs filtres (période, statut, maison, recherche) ; les statuts du titre sont des liens, qui filtrent. « Nouveau concert » ouvre une fiche vierge. En cochant des lignes : « Valider et publier », « Mettre sous embargo » (avec une date de publication), « Ne pas publier », « Remettre à valider ». Les sorties d'albums n'y figurent pas : elles se lisent sous « Albums ».</dd></div>
+      <div><dt>Fiche d'un concert</dt><dd>Titre, orchestre, lieu, représentations, programme, participants, présentation et liens, contact communication. À droite : la carte « Publication » (le statut du concert et ses gestes), les périodes d'activité qui le contiennent, sa communication (« Prévoir une action »), ses images, ce qui manque à la fiche, ses dates (chacune s'affiche ou se masque), son espace de dépôt médias, les notes de l'artiste. La carte « Infos trouvées par l'IA » propose ce qui manque à la fiche.</dd></div>
       <div><dt><?= $ecran('Périodes d\'activité', 'periodes') ?></dt><dd>Une production lyrique, une résidence, des répétitions, un enregistrement, une tournée : un titre, un type, des dates de début et de fin, l'institution, le lieu, une description, un visuel, et les concerts qui en font partie (rattachés, jamais dupliqués). Même statut de publication qu'un concert. Publiée, la période s'inscrit dans l'agenda du site, dessinée comme une plage.</dd></div>
       <div><dt><?= $ecran('Espaces médias', 'espaces') ?></dt><dd>Tous les concerts et leur espace de dépôt médias : dates, orchestre, salle, état de l'espace, lien externe, fichiers reçus. « Générer » pour ceux qui n'en ont pas (un par un ou en masse), « Copier le lien », « Ouvrir », « Préparer le mail » : le mail de transmission s'ouvre dans votre messagerie, dans la langue du contact.</dd></div>
       <div><dt><?= $ecran('Extrait de l\'agence', 'imports') ?></dt><dd>Bouton « Importer l'agenda de l'agence » : on dépose le document de l'agence artistique, l'IA le lit, vous validez ligne par ligne.</dd></div>
@@ -300,6 +301,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <div><dt><?= $ecran('Apparence', 'apparence') ?></dt><dd>La couleur de fond du site (pilote).</dd></div>
       <div><dt><?= $ecran('Aperçus et validations', 'apercus') ?></dt><dd>Montrer le site tel qu'il serait publié, sans le publier, et le faire valider par procès-verbal.</dd></div>
       <div><dt><?= $ecran('Publication', 'site') ?></dt><dd>L'écran « Le site » : les écarts entre Pupitre et le site, « Publier », « Revenir à la publication précédente », l'historique.</dd></div>
+      <div><dt><?= $ecran('Statistiques du site', 'statistiques') ?></dt><dd>La fréquentation du site, lue dans Google Analytics : visiteurs, visites, pages vues, durée, pages les plus vues, pays, origine des visites.</dd></div>
     </dl>
   </div>
 
@@ -315,6 +317,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
     <dl class="aide-ecrans">
       <div><dt><?= $ecran('Comptes', 'comptes') ?></dt><dd>Créer un compte, changer un rôle, envoyer un lien de connexion, désactiver (pilote).</dd></div>
       <div><dt><?= $ecran('Réglages', 'reglages') ?></dt><dd>L'artiste et son site (dont la durée des citations de l'ouverture), les maisons, Metricool, et l'état des connexions de ce poste (pilote).</dd></div>
+      <div><dt><?= $ecran('Mails', 'mails') ?></dt><dd>Tous les mails que Pupitre envoie : leur mise en page commune, à la charte du site, et leurs textes, qui se saisissent là et restent en mémoire (pilote).</dd></div>
       <div><dt><?= $ecran('Base de données', 'base') ?></dt><dd>Les sauvegardes et les mises à niveau de la base (pilote).</dd></div>
       <div><dt><?= $ecran('Consommation de l\'IA', 'ia') ?></dt><dd>Ce que Pupitre a demandé à l'IA : appels, jetons et recherches par service et par modèle, coût estimé d'après les tarifs saisis, budget du mois (pilote).</dd></div>
       <div><dt><?= $ecran('Journal', 'journal') ?></dt><dd>Tout ce qui a été créé, modifié, supprimé, validé : par qui, quand.</dd></div>
@@ -327,10 +330,10 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
     <thead><tr><th scope="col">Je veux…</th><th scope="col">J'ouvre…</th></tr></thead>
     <tbody>
       <tr><th scope="row">Ajouter un concert</th><td><?= $ecran('Concerts', 'agenda') ?>, puis « Nouveau concert ». Il naît « à valider »</td></tr>
-      <tr><th scope="row">Valider un concert et le faire paraître</th><td>La fiche du concert, carte « Publication », « Valider et publier » (ses dates « connues » sont annoncées) ; puis <?= $ecran('Publication', 'site') ?>, « Publier »</td></tr>
-      <tr><th scope="row">Valider plusieurs concerts d'un coup</th><td><?= $ecran('Concerts', 'agenda', ['publication' => 'a_valider', 'periode' => 'tout']) ?> : cocher, puis « Valider et publier »</td></tr>
+      <tr><th scope="row">Valider un concert et le faire paraître</th><td>La fiche du concert, carte « Publication », « Valider et publier » ; puis <?= $ecran('Publication', 'site') ?>, « Publier »</td></tr>
+      <tr><th scope="row">Valider plusieurs concerts d'un coup</th><td><?= $ecran('Concerts', 'agenda', ['etat' => 'a_valider', 'periode' => 'tout']) ?> : cocher, puis « Valider et publier »</td></tr>
       <tr><th scope="row">Programmer la publication d'un concert</th><td>La fiche du concert, carte « Publication », « Mettre sous embargo » avec la date et l'heure ; « Modifier la date » ou « Annuler la programmation » ensuite. À l'échéance, Pupitre publie le concert de lui-même</td></tr>
-      <tr><th scope="row">Faire paraître une date sur le site</th><td>Le concert « publié » ; la fiche, « Représentations et statuts », « Annoncer » ; puis <?= $ecran('Publication', 'site') ?>, « Publier »</td></tr>
+      <tr><th scope="row">Ne pas montrer une des dates d'un concert</th><td>La fiche du concert, carte « Dates », « Masquer cette date ». « Afficher cette date » la remet</td></tr>
       <tr><th scope="row">Générer l'espace de dépôt médias d'un concert, envoyer son lien</th><td><?= $ecran('Espaces médias', 'espaces') ?>, « Générer », puis « Copier le lien » ou « Préparer le mail » ; ou la fiche du concert, carte « Espace de dépôt médias »</td></tr>
       <tr><th scope="row">Inscrire une production lyrique, une résidence, une tournée</th><td><?= $ecran('Périodes d\'activité', 'periodes') ?>, « Nouvelle période », puis cocher les concerts qui en font partie</td></tr>
       <tr><th scope="row">Reprendre l'agenda envoyé par l'agence</th><td><?= $ecran('Concerts', 'agenda') ?>, « Importer l'agenda de l'agence »</td></tr>
@@ -351,6 +354,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <tr><th scope="row">Voir qui s'est inscrit à la lettre, exporter les adresses</th><td><?= $ecran('Inscriptions à la lettre', 'inscrits') ?></td></tr>
       <tr><th scope="row">Récupérer les photos d'un concert</th><td><?= $ecran('Images des concerts', 'depots') ?></td></tr>
       <tr><th scope="row">Savoir si un mail est arrivé, lire une réponse</th><td><?= $ecran('Courrier', 'courrier') ?></td></tr>
+      <tr><th scope="row">Changer le texte d'un mail envoyé par Pupitre</th><td><?= $ecran('Mails', 'mails') ?> ; pour le point de l'équipe, aussi <?= $ecran('Point de l\'équipe', 'point', [], '#textes') ?>. Voir <a href="#faire-mails">Écrire les textes des mails</a>.</td></tr>
       <tr><th scope="row">Changer un texte de la page d'accueil</th><td><?= $ecran('Textes du site', 'blocs') ?>, « Régler » sur le bloc</td></tr>
       <tr><th scope="row">Masquer une section du site</th><td><?= $ecran('Textes du site', 'blocs') ?>, « Masquer »</td></tr>
       <tr><th scope="row">Changer une photo ou une vidéo de l'accueil</th><td><?= $ecran('Blocs visuels', 'visuels') ?></td></tr>
@@ -364,6 +368,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <tr><th scope="row">Changer la couleur de fond du site</th><td><?= $ecran('Apparence', 'apparence') ?></td></tr>
       <tr><th scope="row">Montrer le site avant de le publier, le faire valider</th><td><?= $ecran('Aperçus et validations', 'apercus') ?></td></tr>
       <tr><th scope="row">Mettre le site à jour</th><td><?= $ecran('Publication', 'site') ?></td></tr>
+      <tr><th scope="row">Voir la fréquentation du site</th><td><?= $ecran('Statistiques du site', 'statistiques') ?>. Voir <a href="#faire-statistiques">Lire les statistiques du site</a></td></tr>
       <tr><th scope="row">Retrouver ou déposer une image</th><td><?= $ecran('Médiathèque', 'medias') ?></td></tr>
       <tr><th scope="row">Retrouver le compte d'un orchestre sur un réseau</th><td><?= $ecran('Annuaire', 'annuaire') ?>, sa fiche, « Comptes sociaux »</td></tr>
       <tr><th scope="row">Ajouter un orchestre à la carte du monde</th><td><?= $ecran('Orchestres du monde', 'orchestres') ?>, puis <?= $ecran('Carte interactive', 'carte') ?></td></tr>
@@ -387,23 +392,24 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
     <ol class="aide-etapes">
       <li>Ouvrez <?= $ecran('Concerts', 'agenda') ?> et cliquez <?= $ecran('Nouveau concert', 'concert', ['id' => 'nouveau']) ?>.</li>
       <li>Remplissez la fiche : « Titre », « Orchestre ou ensemble », le lieu (« Salle », « Ville », « Pays »), au moins une représentation (« Date », « Heure »), le programme, les participants. Cliquez « Créer le concert » (la case « Chercher avec l'IA les infos qui manquent, après la création » est cochée d'office quand l'IA est configurée).</li>
-      <li>Le concert existe, <strong>« à valider »</strong>, ses dates sont <strong>« connues »</strong> : rien ne sort sur le site. La carte « Pour annoncer » dit ce qui manque encore à la fiche ; la carte « Infos trouvées par l'IA » montre ce que l'IA a trouvé sur le web (salle, billetterie, heures, programme, participants), avec la page où elle l'a lu. Cochez ce que vous reprenez, « Reprendre ce qui est coché » ; ce que vous avez déjà saisi n'est jamais touché.</li>
-      <li>Quand la fiche est relue : carte « Publication », « Valider et publier ». Le concert devient « publié » et ses dates « connues » sont annoncées d'un coup (avec le lien source déjà saisi). Pas encore le moment ? « Mettre sous embargo », avec la date et l'heure où Pupitre le publiera de lui-même ; ou « Ne pas publier ». Plusieurs concerts à valider : cochez-les dans la liste, « Valider et publier ».</li>
-      <li>Pour une date qui s'ajoute ensuite : carte « Représentations et statuts », « Changer le statut », collez le lien source (la page de l'organisateur) et cliquez « Annoncer ». Pour toutes les dates d'un coup : « Tout le concert ».</li>
-      <li>Le pilote publie le site (<?= $ecran('Publication', 'site') ?>, « Publier ») : la date passe d'elle-même à « publiée » et paraît sur le site.</li>
+      <li>Le concert existe, <strong>« à valider »</strong> : rien ne sort sur le site. La carte « Pour annoncer » dit ce qui manque encore à la fiche ; la carte « Infos trouvées par l'IA » montre ce que l'IA a trouvé sur le web (salle, billetterie, heures, programme, participants), avec la page où elle l'a lu. Cochez ce que vous reprenez, « Reprendre ce qui est coché » ; ce que vous avez déjà saisi n'est jamais touché.</li>
+      <li>Quand la fiche est relue : carte « Publication », « Valider et publier ». Le concert est « publié », avec toutes ses dates. Pas encore le moment ? « Mettre sous embargo », avec la date et l'heure où Pupitre le publiera de lui-même ; ou « Ne pas publier ». Plusieurs concerts à valider : cochez-les dans la liste, « Valider et publier ».</li>
+      <li>Une date que le site ne doit pas montrer (une séance scolaire, une date pas encore annoncée par l'organisateur) : carte « Dates », « Masquer cette date ». Une date ajoutée ensuite à la fiche d'un concert publié paraît avec lui ; une date ajoutée par l'extrait de l'agence entre masquée, à vous de l'afficher.</li>
+      <li>Le pilote publie le site (<?= $ecran('Publication', 'site') ?>, « Publier ») : le concert paraît sur le site, avec ses dates affichées.</li>
     </ol>
     <div class="defile aide-defile"><table class="tableau aide-tableau">
-      <thead><tr><th scope="col">Statut d'une date</th><th scope="col">Ce qu'il veut dire</th><th scope="col">Sur le site</th><th scope="col">Comment on le pose</th></tr></thead>
+      <thead><tr><th scope="col">Statut du concert</th><th scope="col">Ce qu'il veut dire</th><th scope="col">Sur le site</th><th scope="col">Comment on le pose</th></tr></thead>
       <tbody>
-        <tr><th scope="row">Connue</th><td>Dans l'agenda, pas encore annoncée par l'organisateur.</td><td>Non</td><td>D'office à la création ; « Remettre à « connue » ».</td></tr>
-        <tr><th scope="row">Sous embargo</th><td>L'annonce est prévue à une date fixe.</td><td>Non. Une alerte prévient à l'échéance.</td><td>« Mettre sous embargo » : la date d'annonce est demandée.</td></tr>
-        <tr><th scope="row">Annoncée</th><td>Annoncée par l'organisateur.</td><td>À la prochaine publication.</td><td>« Annoncer » : le lien source est demandé.</td></tr>
-        <tr><th scope="row">Publiée</th><td>Présente dans la dernière publication du site.</td><td>Oui</td><td>Jamais à la main : c'est « Publier » qui le pose.</td></tr>
-        <tr><th scope="row">Annulée ou reportée</th><td>La date ne tient plus.</td><td>Retirée à la prochaine publication.</td><td>« Annuler ou reporter » : la raison est demandée.</td></tr>
+        <tr><th scope="row">À valider</th><td>Le concert est enregistré, pas encore relu.</td><td>Non</td><td>D'office à la création ; « Remettre à valider ».</td></tr>
+        <tr><th scope="row">Publié</th><td>Le concert est validé.</td><td>Oui, avec ses dates affichées, à la prochaine publication du site.</td><td>« Valider et publier ».</td></tr>
+        <tr><th scope="row">Sous embargo</th><td>Retenu jusqu'à une date programmée, ou jusqu'à un geste.</td><td>Non. À l'échéance, Pupitre le publie seul.</td><td>« Mettre sous embargo », avec ou sans date.</td></tr>
+        <tr><th scope="row">Non publié</th><td>Volontairement masqué.</td><td>Non</td><td>« Ne pas publier ». Rien n'est supprimé.</td></tr>
       </tbody>
     </table></div>
     <ul class="aide-liste">
-      <li><strong>« Dépublier ce concert »</strong>, en haut de la fiche, retire tout le concert du site sans rien supprimer, quel que soit le statut de ses dates. « Publier ce concert » le remet.</li>
+      <li><strong>« Ne pas publier »</strong> (carte « Publication », ou la liste en cochant) retire tout le concert du site sans rien supprimer. « Valider et publier » le remet.</li>
+      <li><strong>Une date masquée</strong> ne sort pas sur le site, quel que soit le statut du concert : fiche, carte « Dates », « Masquer cette date » ou « Afficher cette date ». La liste la signale par « date masquée ».</li>
+      <li><strong>Une date annulée</strong> ne vient que de l'extrait de l'agence (date absente ou annulation, que vous avez validée). La fiche la montre barrée ; « Rétablir cette date » la remet.</li>
       <li><strong>« À la une »</strong> met le concert en avant sur le site. C'est aussi ce qui en fait une « grande date » de la lettre trimestrielle.</li>
       <li>Les dates et les heures sont celles de la salle. Le « Fuseau de la salle » ne sert qu'à montrer l'heure de l'artiste.</li>
     </ul>
@@ -417,15 +423,15 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <li>Carte « Déposer un extrait » : choisissez le fichier (PDF, tableur .xlsx ou .csv, texte) ou collez le texte, puis « Déposer et lire ».</li>
       <li>La lecture prend d'une à quelques minutes ; la page se met à jour seule. Si rien n'avance, « Lancer maintenant ».</li>
       <li>Le résultat est rangé par nature : « Nouvelles dates », « Dates modifiées », « Programmes changés », « Annulations annoncées par le document », « Dates de l'agenda absentes de l'extrait », « Cas douteux ». La rubrique « Contrôle » signale ce qui manque ou étonne.</li>
-      <li>Validez ligne par ligne (« Valider », « Refuser », « Corriger ») ou en bloc (« Valider les lignes cochées »).</li>
+      <li>Ce qui attend votre décision est rassemblé en tête, sous « À trancher » ; ce qui est déjà décidé est replié dessous. Décidez ligne par ligne (« Valider », « Refuser », « Corriger »), ou cochez plusieurs lignes (« Tout cocher ») puis « Valider les lignes cochées » ou « Refuser les lignes cochées ».</li>
       <li>« Proposer les traductions des concerts » demande à l'IA les traductions manquantes ; elles attendent ensuite sur l'écran « Traductions ».</li>
     </ol>
-    <p class="aide-note">Une date validée entre dans l'agenda « connue » : elle ne sort pas sur le site. Une date de l'agenda absente du document n'est ni annulée ni dépubliée d'office : la refuser la garde, la valider l'annule. Le document est confidentiel ; il est envoyé à l'IA pour être lu, et son contenu n'est écrit dans aucun journal.</p>
+    <p class="aide-note">Un concert nouveau entre « à valider » : il ne sort pas sur le site. Une date que l'extrait ajoute à un concert déjà publié entre masquée : elle ne sort pas tant que vous ne l'affichez pas (fiche du concert, carte « Dates »). Une date de l'agenda absente du document n'est ni annulée ni dépubliée d'office : la refuser la garde, la valider l'annule. Le document est confidentiel ; il est envoyé à l'IA pour être lu, et son contenu n'est écrit dans aucun journal.</p>
   </section>
 
   <section class="carte aide-carte" id="faire-communication">
     <h3>Préparer la communication d'un concert</h3>
-    <p>On ne communique que sur un concert annoncé par son organisateur : une date « connue » ou « sous embargo » ne peut pas encore avoir de communication. Un concert passé peut avoir son « retour ».</p>
+    <p>On ne communique que sur un concert publié : un concert « à valider » ou « sous embargo » ne peut pas encore avoir de communication. Un concert passé peut avoir son « retour ».</p>
     <ol class="aide-etapes">
       <li>Depuis la fiche du concert, carte « Communication », cliquez « Prévoir une action » ; ou, depuis le <?= $ecran('Tableau de bord éditorial', 'editorial') ?>, « Prévoir » sur la ligne du concert. <strong>Un clic suffit</strong> : Pupitre crée aussitôt une publication par réseau, rattachée au concert, avec le modèle qui convient à sa date : « Annonce de concert » pour un concert à venir, « Retour sur un concert » pour un concert passé (voir <a href="#modeles-publication">Les modèles de publication</a>). La date prévue est calculée (l'annonce, quelques jours avant le concert ; le retour, deux jours après), jamais avant demain.</li>
       <li><strong>Le texte arrive pré-rédigé.</strong> L'IA écrit un texte par réseau, en anglais, d'après la consigne du modèle, la fiche du concert (dates, lieu, programme, solistes, billetterie) et les extraits de presse vérifiés. Il apparaît en proposition au-dessus du champ « Texte de la publication » quelques instants plus tard (la page se met à jour seule) : relisez-le, « Reprendre ce texte » ou corrigez-le. Sans IA, le champ reçoit le texte-type du modèle, à compléter. « Rédiger avec l'IA » le redemande plus tard.</li>
@@ -554,13 +560,14 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
 
   <section class="carte aide-carte" id="faire-envoi-lettre">
     <h3>Envoyer la lettre par Mailjet depuis Pupitre</h3>
-    <p>Par défaut, la lettre se télécharge et s'envoie depuis Mailjet. Un pilote peut ouvrir l'envoi depuis Pupitre (<?= $ecran('Réglages', 'reglages') ?>, carte « Lettre : envoi par Mailjet ») : d'abord vers une <strong>liste de test</strong>, puis vers la liste des abonnés.</p>
+    <p>Par défaut, la lettre se télécharge et s'envoie depuis Mailjet. Un pilote peut ouvrir l'envoi depuis Pupitre (<?= $ecran('Réglages', 'reglages') ?>, carte « Mails et lettre : Mailjet ») : d'abord vers une <strong>liste de test</strong>, puis vers la liste des abonnés. Un essai, ou un envoi à la liste de test, porte « [test] » en tête de son objet ; un envoi aux abonnés, jamais.</p>
     <ol class="aide-etapes">
       <li>Composez la lettre, enregistrez-la : ce qui part est ce que montre l'aperçu, avec pour objet l'intitulé de la lettre.</li>
       <li>Carte « Envoi par Mailjet » : <strong>envoyez un essai</strong> à votre adresse (cinq au plus). L'essai ne va pas à la liste.</li>
       <li>Choisissez la liste (son nom et son nombre de contacts sont affichés), puis « Programmer l'envoi » (à la date prévue) ou « Envoyer maintenant ».</li>
       <li>Un envoi programmé s'annule tant qu'il n'est pas parti. Une lettre partie ne repart pas.</li>
     </ol>
+    <p>Quand les mails sont en <strong>mode test</strong> (voir <a href="#faire-mode-test">Passer en mode test</a>), seule la liste de test est proposée, même si l'envoi aux abonnés est ouvert.</p>
     <p class="aide-note">Un envoi ne se rattrape pas : Pupitre demande confirmation, et refuse une lettre sans lien de désinscription, sans objet, ou dont des marques ne sont pas remplies. Aucune règle, aucune tâche de fond n'envoie de lettre : c'est toujours un bouton.</p>
   </section>
 
@@ -582,10 +589,11 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
     <ol class="aide-etapes">
       <li><?= $ecran('Point de l\'équipe', 'point') ?> : donnez les destinataires, une adresse par ligne.</li>
       <li>Choisissez le jour et l'heure, la période des dates (trois mois par défaut) et les rubriques.</li>
-      <li>Cochez « Envoyer le point chaque semaine », enregistrez. L'aperçu montre ce qui partirait aujourd'hui.</li>
+      <li>Cochez « Envoyer le point chaque semaine », enregistrez. L'aperçu montre le mail tel qu'il partirait aujourd'hui.</li>
+      <li>Carte « Textes du mail » : l'objet, le titre, le texte d'introduction, le texte de fin et le libellé du bouton. Ce que vous écrivez reste en mémoire et part à chaque envoi, jusqu'à ce que vous le changiez. Un champ vide n'écrit rien.</li>
       <li>« M'envoyer un essai » ne part que vers vous. « Envoyer à toute la liste » part tout de suite, sans changer l'envoi programmé.</li>
     </ol>
-    <p class="aide-note">C'est un mail interne : il nomme aussi les dates « connues » et « sous embargo », marquées comme telles. L'envoi programmé dépend des tâches de fond ; l'écran prévient si elles ne tournent pas.</p>
+    <p class="aide-note">C'est un mail interne : il nomme aussi les concerts « à valider » et « sous embargo », et les dates masquées, marqués comme tels. L'envoi programmé dépend des tâches de fond ; l'écran prévient si elles ne tournent pas.</p>
   </section>
 
   <section class="carte aide-carte" id="faire-lettre">
@@ -783,7 +791,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
     <ol class="aide-etapes">
       <li>Ouvrez <?= $ecran('Publication', 'site') ?> (l'écran « Le site »). L'état du site, dans la barre du haut, y mène aussi.</li>
       <li>Carte « Écarts entre Pupitre et le site » : ouvrez un fichier pour voir ce qui change, en rouge ce qui part, en vert ce qui arrive. La carte « Agenda » liste les dates qui passeront à « publiée ».</li>
-      <li>Le pilote clique « Publier ». Les fichiers remplacés sont sauvegardés, et les dates « annoncées » deviennent « publiées ».</li>
+      <li>Le pilote clique « Publier ». Les fichiers remplacés sont sauvegardés.</li>
       <li>Une erreur ? « Revenir à la publication précédente » remet le site comme avant. Ce que vous avez saisi dans Pupitre ne change pas : les écarts réapparaissent, à corriger puis à publier de nouveau.</li>
     </ol>
     <p class="aide-note">Publier écrit les fichiers du site ; leur mise en ligne sur le serveur du site reste une étape manuelle. « Renouveler la version des fichiers » ne sert qu'après une modification technique du site, quand aucun contenu n'a changé.</p>
@@ -888,6 +896,47 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
   <?= $retour ?>
 </section>
 
+  <section class="carte aide-carte" id="faire-mails">
+    <h3>Écrire les textes des mails de Pupitre</h3>
+    <p>Pupitre envoie une dizaine de mails : lien de connexion, choix du mot de passe, aperçu à valider et sa réponse, invitation à déposer des images, article attendu paru, point de l'équipe, mails de l'inscription à la lettre. Tous ont la même mise en page, à la charte du site : l'en-tête à sa couleur de fond avec son logo, ses polices (Inria Serif, Inter), et le même pied de page.</p>
+    <ol class="aide-etapes">
+      <li><?= $ecran('Mails', 'mails') ?> : ouvrez le mail à écrire. Ceux qui partent en deux langues ont un formulaire par langue.</li>
+      <li>Écrivez l'objet, le titre, le texte et le libellé du bouton. Une ligne vide sépare deux paragraphes.</li>
+      <li>Les informations que Pupitre pose lui-même s'écrivent entre accolades : <code>{{nom}}</code>, <code>{{lien}}</code>, <code>{{date}}</code>… Chaque mail liste les siennes sous ses champs.</li>
+      <li>« Enregistrer » : l'aperçu, à droite, montre le mail avec des informations d'exemple. Le texte sert dès le prochain envoi.</li>
+      <li>« Reprendre le texte d'origine » revient au texte de départ.</li>
+    </ol>
+    <p class="aide-note">Un mail ne part pas sans objet. Un mail qui porte un lien garde son bouton, ou <code>{{lien}}</code> dans son texte. Une messagerie qui ne charge pas les polices du site (Gmail, Outlook) affiche Georgia et Helvetica. La lettre d'information n'est pas concernée : sa mise en page est la vôtre (« Modèles de lettre »).</p>
+  </section>
+
+  <section class="carte aide-carte" id="faire-statistiques">
+    <h3>Lire les statistiques du site</h3>
+    <p>Pupitre lit la fréquentation du site dans Google Analytics et la montre sur un écran. Il ne mesure rien lui-même et ne dépose aucun traceur : il faut donc que le site soit mesuré par Google Analytics, et que Pupitre y soit relié.</p>
+    <ol class="aide-etapes">
+      <li>Ouvrez <?= $ecran('Statistiques du site', 'statistiques') ?>. Tant que Google Analytics n'est pas relié, l'écran donne la marche à suivre.</li>
+      <li>Choisissez la période : 7 jours, 28 jours, 90 jours ou 12 mois. Elle s'arrête hier, la journée en cours n'étant pas finie.</li>
+      <li>Les quatre chiffres du haut (visiteurs, visites, pages vues, durée moyenne d'une visite) sont comparés à la période d'avant, de même longueur.</li>
+      <li>Le graphique montre les visites : par jour sur 7 et 28 jours, par semaine sur 90 jours, par mois sur 12 mois. Le survol d'une colonne donne son chiffre ; « Voir les chiffres » les donne tous en tableau.</li>
+      <li>Dessous : les pages les plus vues, les pays des visiteurs, et la façon dont ils arrivent (moteur de recherche, accès direct, réseaux sociaux, lien d'un autre site, lettre).</li>
+    </ol>
+    <p class="aide-note">Pupitre garde les chiffres une heure, pour ne pas interroger Google à chaque ouverture : « Relire maintenant » les redemande. Google met jusqu'à un jour ou deux à arrêter ses chiffres : ceux des derniers jours peuvent encore bouger. Un visiteur qui refuse la mesure n'est pas compté.</p>
+  </section>
+
+  <section class="carte aide-carte" id="faire-mode-test">
+    <h3>Passer en mode test : mails et réseaux sociaux</h3>
+    <p>Deux modes test, chacun avec son réglage (<?= $ecran('Réglages', 'reglages') ?>, pilote). Ils servent à essayer Pupitre sans rien adresser au public : ni aux abonnés de la lettre, ni aux comptes de l'artiste.</p>
+    <div class="defile aide-defile"><table class="tableau aide-tableau">
+      <thead><tr><th scope="col"></th><th scope="col">Mails</th><th scope="col">Réseaux sociaux</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Où le régler</th><td>Carte « Mails et lettre : Mailjet », « Mode actif »</td><td>Carte « Réseaux sociaux : Metricool », « Mode actif »</td></tr>
+        <tr><th scope="row">Ce qu'il faut d'abord</th><td>Une liste de test dans Mailjet, avec vos propres adresses</td><td>Une marque de test dans Metricool, avec des comptes de test</td></tr>
+        <tr><th scope="row">Ce qui change</th><td>La lettre ne part qu'à la liste de test. Une adresse donnée sur le site entre dans la liste de test.</td><td>Tout passe par la marque de test : lecture, programmation, résultats.</td></tr>
+        <tr><th scope="row">La marque</th><td>« [test] » en tête de l'objet de chaque mail</td><td>« #test » à la fin de chaque publication envoyée</td></tr>
+      </tbody>
+    </table></div>
+    <p class="aide-note">Les marques ne sont posées que sur les envois de test : jamais sur une lettre envoyée aux abonnés, jamais sur une publication envoyée aux vrais comptes. En mode test, les mails de Pupitre (lien de connexion, aperçu à valider, point de l'équipe…) arrivent toujours à leurs destinataires : seul leur objet change. Revenu au mode réel, une adresse inscrite pendant l'essai reste dans la liste de test ; l'écran « Inscriptions à la lettre » la signale et propose « Envoyer aux abonnés ».</p>
+  </section>
+
 <?php /* ================================================================== 5. Les autres réglages */ ?>
 <section class="aide-section" id="reglages">
   <h2><?= $chapitre('reglages') ?>Les autres réglages</h2>
@@ -898,8 +947,9 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
     <dl class="aide-ecrans">
       <div><dt>« L'artiste et son site »</dt><dd>Le « Nom de l'artiste », le « Sous-titre de Pupitre », le « Fuseau de l'artiste » (l'heure de l'artiste au tableau de bord), la « Saison en cours » (une date hors saison est signalée à l'import), la « Racine du site à alimenter », l'« Adresse du site », et la durée d'affichage des citations de l'ouverture du site (de 3 à 30 secondes).</dd></div>
       <div><dt>« Maisons »</dt><dd>Les maisons de l'artiste (ensembles, festivals, « chef invité ») : elles classent les concerts de l'agenda.</dd></div>
-      <div><dt>« Réseaux sociaux : Metricool »</dt><dd>La « Marque des vrais comptes de l'artiste », la « Marque des comptes de test », et le « Mode actif ». En mode test, tout passe par la marque de test ; basculer ne supprime rien, et un bandeau rappelle le mode test tant qu'il est actif.</dd></div>
-      <div><dt>« Ce poste »</dt><dd>L'état des connexions : IA, boîte aux lettres, Metricool, mails, analyse des bandes-son, tâches de fond. Les clés elles-mêmes ne se saisissent pas dans Pupitre : elles sont dans le fichier <code>pupitre/.env</code> du serveur, dont l'écran cite les noms. Sur un serveur sans cron, les tâches de fond s'appellent par l'adresse <code>pupitre/cron.php?cle=…</code> (clé <code>CRON_CLE</code> du même fichier) : par un service externe toutes les cinq minutes, ou à la main dans le navigateur.</dd></div>
+      <div><dt>« Réseaux sociaux : Metricool »</dt><dd>La « Marque des vrais comptes de l'artiste », la « Marque des comptes de test », et le « Mode actif ». En mode test, tout passe par la marque de test, et « #test » est ajouté à la fin de chaque publication envoyée ; basculer ne supprime rien, et un bandeau rappelle le mode test tant qu'il est actif.</dd></div>
+      <div><dt>« Mails et lettre : Mailjet »</dt><dd>La « Liste de test », le « Mode actif » des mails (réel ou test) et l'« Envoi de la lettre depuis Pupitre ». En mode test, l'objet de chaque mail porte « [test] », la lettre ne part qu'à la liste de test, et les inscriptions du site y entrent. Voir <a href="#faire-mode-test">Passer en mode test</a>.</dd></div>
+      <div><dt>« Ce poste »</dt><dd>L'état des connexions : IA, boîte aux lettres, Metricool, Google Analytics, mails, analyse des bandes-son, tâches de fond. Les clés elles-mêmes ne se saisissent pas dans Pupitre : elles sont dans le fichier <code>pupitre/.env</code> du serveur, dont l'écran cite les noms. Sur un serveur sans cron, les tâches de fond s'appellent par l'adresse <code>pupitre/cron.php?cle=…</code> (clé <code>CRON_CLE</code> du même fichier) : par un service externe toutes les cinq minutes, ou à la main dans le navigateur.</dd></div>
     </dl>
   </div>
 
@@ -957,7 +1007,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <div><dt>« Actions à réaliser »</dt><dd>« À valider » : un extrait de l'agence lu, un compte proposé par l'IA (« Valider », « Corriger », « Refuser »), une note de l'artiste. Puis « À traiter » : les alertes qui demandent une intervention. Chaque ligne a sa case : cochez-en plusieurs (ou « Tout cocher »), puis « Valider », « Refuser », « Reporter d'une semaine » ou « Ignorer » pour toutes. Les compteurs du bloc et de la synthèse suivent chaque action, sans recharger la page.</dd></div>
       <div><dt>« Dernières actualisations du site »</dt><dd>Les dernières publications et les contenus modifiés depuis.</dd></div>
       <div><dt>« Points de vigilance »</dt><dd>Les alertes prioritaires, à traiter sans attendre.</dd></div>
-      <div><dt>« Prochaines échéances »</dt><dd>Les fins d'embargo et les actions de communication datées.</dd></div>
+      <div><dt>« Prochaines échéances »</dt><dd>Les actions de communication datées.</dd></div>
       <div><dt>« Dernières publications »</dt><dd>Ce qui a été publié sur les réseaux.</dd></div>
     </dl>
     <p>En bas de page, « Recalculer les alertes » force le calcul. Quand des tâches de fond attendent, « Lancer les tâches de fond » les démarre.</p>
@@ -982,16 +1032,15 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <thead><tr><th scope="col">Alerte</th><th scope="col">Ce qui la déclenche</th><th scope="col">Niveau</th></tr></thead>
       <tbody>
         <tr><th scope="row">Anomalie technique</th><td>Une tâche de fond s'est arrêtée, ou le site est introuvable (sa racine est à vérifier dans les réglages).</td><td>Prioritaire</td></tr>
-        <tr><th scope="row">Embargo arrivé à échéance</th><td>La date d'annonce prévue est atteinte : annoncez la date, ou repoussez l'échéance.</td><td>Prioritaire</td></tr>
         <tr><th scope="row">Concert proche, fiche incomplète</th><td>Un concert à moins de <?= (int) $delai_fiche ?> jours auquel il manque le titre, l'ensemble, la salle, la ville, le pays, l'heure, le programme ou le lien source.</td><td>Prioritaire</td></tr>
         <tr><th scope="row">Publication à préparer</th><td>Une action « à préparer » dont la date tombe dans les <?= (int) $delai_preparation ?> jours ; ou une action dont la date prévue est passée sans qu'elle soit publiée.</td><td>Action ; prioritaire si la date est passée</td></tr>
         <tr><th scope="row">Publication KO</th><td>Le contrôle automatique n'a pas retrouvé sur le réseau, dans Metricool, la publication programmée : erreur signalée par Metricool, bloquée, restée en brouillon, jamais confirmée sur le téléphone, ou différente de celle prévue. La raison est dans l'alerte et sur la fiche.</td><td>Prioritaire</td></tr>
         <tr><th scope="row">Parution non contrôlée</th><td>Une publication programmée n'a aucun verdict un jour après son heure prévue : confirmez sa parution à la main (statut « Publiée », date). Ou : le contrôle n'a pas pu se faire (Metricool injoignable ou accès refusé).</td><td>Action ; information pour le contrôle impossible</td></tr>
         <tr><th scope="row">Lettre à préparer</th><td>Une lettre préparée par la règle attend son sujet éditorial, sa validation, son envoi.</td><td>Action ; prioritaire si la date d'envoi est passée</td></tr>
         <tr><th scope="row">Concert sans communication</th><td>Des concerts annoncés dans les <?= (int) $delai_communication ?> jours n'ont aucune action de communication.</td><td>Action</td></tr>
-        <tr><th scope="row">Annoncée sans lien source</th><td>Une date à venir est « annoncée » sans la page de l'organisateur.</td><td>Action</td></tr>
+        <tr><th scope="row">Publiée sans lien source</th><td>Une date à venir d'un concert publié n'a pas la page de l'organisateur.</td><td>Action</td></tr>
         <tr><th scope="row">Salle, ville ou heure manquante</th><td>Une représentation à venir n'a pas tout son lieu, ou pas d'heure.</td><td>Action</td></tr>
-        <tr><th scope="row">Date passée restée « connue »</th><td>Un concert a eu lieu sans que sa date ait jamais été annoncée.</td><td>Action</td></tr>
+        <tr><th scope="row">Date passée jamais publiée</th><td>Un concert a eu lieu sans avoir été publié.</td><td>Action</td></tr>
         <tr><th scope="row">Doublon probable</th><td>Deux concerts le même jour qui se ressemblent, ou deux fiches de l'annuaire.</td><td>Action</td></tr>
         <tr><th scope="row">Orchestre non référencé</th><td>L'orchestre d'un concert n'est pas dans la collection des orchestres.</td><td>Action</td></tr>
         <tr><th scope="row">Aperçu du site</th><td>Un aperçu a été validé (le site peut être publié) ; des corrections sont demandées ; ou un aperçu va expirer sans décision.</td><td>Action ; information pour l'expiration</td></tr>
@@ -1011,22 +1060,18 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
 
 <?php /* ================================================================== Les statuts et ce qu'ils veulent dire */
 /* (05/12/2026) Chaque objet de Pupitre porte un ou plusieurs états. Ce chapitre les réunit : le mot affiché, ce qu'il veut dire, et ce
-   qui le fait changer. Les libellés des dates de concert viennent des constantes du code (STATUTS, STATUTS_SENS) : ils ne divergent pas. */
+   qui le fait changer. Les libellés des concerts viennent des constantes du code (PUBLICATIONS, PUBLICATIONS_SENS : un seul statut, celui du concert,
+   depuis le 13/12/2026) : ils ne divergent pas. */
 $st = fn(string $mot, string $classe = '') => '<span class="puce ' . $classe . '">' . e($mot) . '</span>';
 $stc = fn(array $x, bool $minuscules = false) => $st($minuscules ? mb_strtolower($x[0]) : $x[0], $x[1]);      // un couple [libellé, classe] d'une constante
 $statuts_objets = [
-    ['Une date de concert', 'Le statut est porté par chaque date (représentation), pas par le concert. Il se change sur la fiche du concert, date par date ou pour tout le concert.', [
-        [$st(STATUTS['connue']), STATUTS_SENS['connue'], 'D\'office à la création, ou quand la date vient de l\'extrait de l\'agence. « Remettre à « connue » » y ramène.'],
-        [$st(STATUTS['embargo'], 'puce--alerte'), STATUTS_SENS['embargo'], '« Mettre sous embargo », avec la date prévue de l\'annonce.'],
-        [$st(STATUTS['annoncee'], 'puce--accent'), STATUTS_SENS['annoncee'], '« Annoncer », avec le lien source : la page de l\'organisateur (obligatoire).'],
-        [$st(STATUTS['publiee'], 'puce--ok'), STATUTS_SENS['publiee'], 'Jamais à la main : c\'est « Publier » (Site internet › Publication) qui y passe les dates annoncées.'],
-        [$st(STATUTS['annulee'], 'puce--erreur'), STATUTS_SENS['annulee'], '« Annuler ou reporter », avec la raison.'],
-    ]],
-    ['Un concert', 'En plus du statut de ses dates, le concert lui-même porte un statut de publication (depuis le 7 décembre 2026), qui décide s\'il peut sortir sur le site, et des marques. Tout se lit dans la liste des concerts et sur la carte « Publication » de la fiche ; chaque changement est au journal, avec qui l\'a fait et quand.', [
+    ['Un concert et ses dates', 'Un seul statut, celui du concert (depuis le 13 décembre 2026) : il vaut pour toutes ses dates et se règle sur la carte « Publication » de la fiche, ou dans la liste en cochant. Chaque changement est au journal, avec qui l\'a fait et quand. Une date ne porte plus de statut : elle est affichée ou masquée.', [
         [etiquette_publication('a_valider'), PUBLICATIONS_SENS['a_valider'] . ' Un concert nouveau, importé de l\'extrait de l\'agence ou dupliqué naît ainsi.', 'D\'office à la création. « Remettre à valider » y ramène.'],
-        [etiquette_publication('publie'), PUBLICATIONS_SENS['publie'] . ' Valider annonce ses dates encore « connues ». À l\'échéance d\'une publication programmée, Pupitre le fait seul et signe « publication programmée » au journal.', '« Valider et publier » (fiche, liste, tableau de bord de l\'agent) ; ou seul, à l\'échéance programmée.'],
+        [etiquette_publication('publie'), PUBLICATIONS_SENS['publie'] . ' À l\'échéance d\'une publication programmée, Pupitre le fait seul et signe « publication programmée » au journal.', '« Valider et publier » (fiche, liste, tableau de bord de l\'agent) ; ou seul, à l\'échéance programmée.'],
         [etiquette_publication('embargo'), PUBLICATIONS_SENS['embargo'] . ' La date de publication se pose, se change ou s\'annule sur la carte « Publication ».', '« Mettre sous embargo », avec ou sans date ; « Modifier la date », « Annuler la programmation ».'],
-        [etiquette_publication('non_publie'), PUBLICATIONS_SENS['non_publie'], '« Ne pas publier ». Rien n\'est supprimé : les dates gardent leur statut.'],
+        [etiquette_publication('non_publie'), PUBLICATIONS_SENS['non_publie'], '« Ne pas publier ». Rien n\'est supprimé.'],
+        [$st('date masquée'), 'Cette date ne sort pas sur le site, quel que soit le statut du concert. Elle reste dans l\'agenda de l\'équipe et de l\'artiste.', 'Fiche du concert, carte « Dates » : « Masquer cette date », « Afficher cette date ».'],
+        [$st('date annulée', 'puce--erreur'), 'Annulée d\'après l\'extrait de l\'agence (date absente ou annulation annoncée, validée par une personne). Elle ne sort pas sur le site.', 'L\'import de l\'extrait. « Rétablir cette date » sur la fiche.'],
         [$st('à la une', 'puce--accent'), 'Marque éditoriale : le concert compte parmi les grandes dates (lettres, point de l\'équipe). Elle ne change rien à sa présence sur le site.', 'La case « À la une » de la fiche.'],
         [$st(TYPES_CONCERT['tournee']) . ' ' . $st(TYPES_CONCERT['opera']), 'La nature du concert. Une tournée n\'est pas saisie : Pupitre la reconnaît quand les dates sont dans des villes différentes.', 'À l\'enregistrement de la fiche.'],
         [$st('infos de l\'IA à relire', 'puce--accent'), 'L\'IA a trouvé des informations pour cette fiche (salle, programme, billetterie, heures…). Elles attendent, sur la fiche, d\'être reprises ou écartées : la fiche n\'est pas modifiée.', '« Chercher les infos avec l\'IA » sur la fiche, ou « Enrichir avec l\'IA » sur la liste des concerts.'],
@@ -1207,6 +1252,7 @@ $statuts_objets = [
       <tr><th scope="row">Liste de contacts Mailjet</th><td>Les inscriptions venues du site y sont ajoutées aussitôt (et retirées à la désinscription). C'est à cette liste que la lettre s'envoie, depuis Mailjet.</td><td><?= $etat($relie['liste'], 'réglée', 'non réglée (MAILJET_LISTE_ID)') ?></td></tr>
       <tr><th scope="row">Boîte aux lettres de l'expéditeur</th><td>Lue, sans rien y changer, pour rattacher les réponses et les avis de non-remise aux envois de Pupitre.</td><td><?= $etat($relie['boite'], 'reliée', 'non reliée') ?></td></tr>
       <tr><th scope="row">Metricool</th><td>Lu, sans rien y écrire : les publications des comptes de l'artiste et leurs mesures, et la vérification que les publications programmées ont bien paru.</td><td><?= $etat($relie['metricool'], 'relié', 'non relié') ?></td></tr>
+      <tr><th scope="row">Google Analytics</th><td>Lu, sans rien y écrire : la fréquentation du site, montrée sur l'écran « Statistiques du site ». La liaison passe par un compte de service de Google, ajouté comme lecteur de la propriété ; sa clé est un fichier posé sur le serveur, hors du site.</td><td><?= $etat($relie['analytics'], 'relié', 'non relié') ?></td></tr>
     </tbody>
   </table></div>
   <h3 class="aide-sous-titre">Ce qui n'est pas fait</h3>
@@ -1250,13 +1296,13 @@ $statuts_objets = [
     <div><dt>Aperçu</dt><dd>Une copie figée du site tel qu'il serait publié, à une adresse temporaire, pour le montrer ou le faire valider.</dd></div>
     <div><dt>À préparer, programmée, publiée</dt><dd>Les trois statuts d'une action. Pour une lettre, le dernier se dit « envoyée ».</dd></div>
     <div><dt>Bloc</dt><dd>Une section de la page d'accueil du site. Il s'affiche ou se masque.</dd></div>
-    <div><dt>Connue</dt><dd>Statut d'une date inscrite à l'agenda mais pas encore annoncée par l'organisateur. Elle ne sort pas sur le site.</dd></div>
+    <div><dt>Date masquée</dt><dd>Une date d'un concert que le site ne montre pas, quel que soit le statut du concert. Elle se masque et s'affiche sur la fiche du concert.</dd></div>
     <div><dt>Contact communication</dt><dd>La personne qui, chez l'organisateur d'un concert, partagera photos et vidéos. Elle reçoit l'adresse de la zone de dépôt.</dd></div>
     <div><dt>Contrôle de la parution</dt><dd>La vérification automatique, dans Metricool, qu'une publication programmée a bien paru sur son réseau. Verdict : en attente, retrouvée ou KO.</dd></div>
     <div><dt>Dépublier</dt><dd>Retirer du site sans supprimer. Le contraire de « publier » un concert, un album ou un article.</dd></div>
     <div><dt>Écart</dt><dd>Une différence entre ce que dit Pupitre et ce que montre le site. Publier efface les écarts.</dd></div>
-    <div><dt>Embargo</dt><dd>Une date dont l'annonce est prévue à un jour fixe. « Sous embargo », elle ne sort pas ; une alerte prévient à l'échéance.</dd></div>
-    <div><dt>Lien source</dt><dd>La page de l'organisateur qui annonce la date. Il est demandé pour passer une date à « annoncée ».</dd></div>
+    <div><dt>Embargo</dt><dd>Un concert retenu jusqu'à une date programmée, ou jusqu'à un geste. « Sous embargo », il ne sort pas sur le site ; à l'échéance, Pupitre le publie de lui-même.</dd></div>
+    <div><dt>Lien source</dt><dd>La page de l'organisateur qui annonce la date. Sans lui, Pupitre reprend la page de l'organisateur du concert.</dd></div>
     <div><dt>Maison</dt><dd>Un cadre d'activité de l'artiste (un ensemble, un festival, « chef invité »). Elle classe les concerts de l'agenda.</dd></div>
     <div><dt>Modèle de lettre</dt><dd>La mise en page HTML d'une lettre, que vous chargez, avec ses zones actives où Pupitre range le contenu qui change.</dd></div>
     <div><dt>Modèle de publication</dt><dd>Ce qui dit à Pupitre comment préparer un type de publication : la consigne donnée à l'IA, un texte-type, et le visuel à générer sur votre image de fond. Annonce de concert, Les concerts du mois, Retour sur un concert.</dd></div>

@@ -376,8 +376,9 @@ function veille_source_prevenir(array $s, string $titre, string $url): void
     if (empty($s['prevenir'])) return;
     $c = bd_ligne('SELECT * FROM comptes WHERE id = ?', [(int) $s['prevenir']]);
     if (!$c || empty($c['email']) || empty($c['actif'])) return;
-    $texte = "L'adresse annoncée que vous suiviez dans la veille vient de paraître.\n\n" . ($titre !== '' ? $titre . "\n" : '') . $url . "\n\nLe signalement est dans la veille de Pupitre, à lire.";
-    envoyer_mail((string) $c['email'], (string) ($c['nom'] ?? ''), 'Veille : l\'article attendu est paru', $texte, ['titre' => 'Un article attendu est paru', 'bouton' => ['Ouvrir la veille', adresse_pupitre() . '/index.php?page=veille#sources']]);
+    $lien = adresse_pupitre() . '/index.php?page=veille#sources';
+    $t = mail_textes('veille', ['nom' => (string) ($c['nom'] ?? ''), 'article' => $titre, 'adresse' => $url, 'lien' => $lien]);
+    envoyer_mail((string) $c['email'], (string) ($c['nom'] ?? ''), $t['sujet'], $t['texte'], ['titre' => $t['titre'], 'bouton' => [$t['bouton'], $lien]]);
 }
 
 /** Les sources dont le relevé est dû, les plus anciennes d'abord. */

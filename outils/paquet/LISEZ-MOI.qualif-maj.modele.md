@@ -38,12 +38,16 @@ contrôles (9) → tâches de fond (10) → effacer l'outillage (11).
   **ils sont réécrits par la publication en ligne à l'étape 6**. Entre les étapes 1 et 6, le site montre les contenus du poste.
 - **La migration se passe dans Pupitre**, pas par la page de contrôle : Pupitre sauvegarde la base dans `stockage/sauvegardes/`
   puis joue {{MIGRATIONS_A_JOUER}}. Tant qu'elle attend, Pupitre n'ouvre que l'écran « Base de données ».
-- **L'outillage du dépôt précédent** : le 12/12/2026, `pupitre/deploiement.php` du paquet précédent répondait encore (son étape 11
+- **L'outillage du dépôt précédent** : le 13/12/2026, `pupitre/deploiement.php` du paquet précédent répondait encore (son étape 11
   n'a pas été faite). Ce paquet apporte le sien (`pupitre/deploiement.php`, `pupitre/deploy/`), qui le remplace ; **l'étape 11
   l'efface**. Ne pas sauter l'étape 11.
-- **Les logos des médias et les fichiers à télécharger partent avec l'étape 1** (`assets/presse/logos_media/`, `assets/downloads/`,
-  `assets/presse/logo-provisoire.svg`) : les migrations de l'étape 5 inscrivent dans la médiathèque les fichiers qu'elles trouvent.
-  **Ne pas passer les migrations avant la fin du dépôt.**
+- **État mesuré le 13/12/2026** par la page de contrôle restée en ligne (lecture seule) : Pupitre 1.8 en place, **25 migrations
+  passées sur 25** (024 et 025 comprises), 67 tables, extension GD **chargée**, `MAILJET_LISTE_ID` renseignée, droits d'écriture
+  bons, dernier tour des tâches de fond le jour même.
+- **Les mails restent en mode réel après la mise à jour.** Le mode test est un réglage de la base (Administration › Réglages,
+  carte « Mails et lettre : Mailjet »), pas une variable de `.env` : c'est à l'étape 7 qu'on y passe. **Le numéro de la liste de
+  test n'est pas attendu dans `.env`** : la migration 027 l'écrit dans les réglages (n° 10644768) si aucune liste de test n'y est
+  déjà choisie.
 - **Des fichiers ne se laisseront pas écraser par FTP** : ceux que le Pupitre en ligne a réécrits en publiant (ils appartiennent à
   PHP). Depuis la version 1.3, Pupitre laisse ces fichiers remplaçables : le dépôt FTP devrait cette fois les écraser. S'il en reste,
   c'est sans gravité : la page de contrôle les met en place d'un bouton (étapes 1 et 3), comme au dépôt du 02/12/2026.
@@ -126,8 +130,9 @@ Deux rappels, que la page de contrôle affiche à l'étape 3 :
 
 | Variable | Valeur |
 |---|---|
-| `MAILJET_LISTE_ID` | l'identifiant numérique de la liste de contacts Mailjet qui reçoit les inscrits du site (Mailjet › Contacts › la liste › son identifiant). **Vide : les inscrits restent dans Pupitre** (écran « Inscriptions à la lettre »), rien ne part vers Mailjet ; le rattrapage se fait d'un bouton une fois la liste réglée. **Depuis cette version l'inscription est directe** : avec une liste réglée, chaque adresse donnée sur le site y entre aussitôt. En préproduction : la laisser vide, ou viser une liste d'essai |
-| `ANTHROPIC_API_KEY` | inchangée. **Nouveau dans cette version** : le logo d'un média est produit par l'IA, qui a besoin de l'outil « exécution de code » et de l'API des fichiers d'Anthropic. Avec la clé du poste, ils répondent (essai du 12/12/2026) ; si le compte de la clé en ligne les refusait, la recherche d'un logo le dirait dans son message et rien d'autre ne serait touché : les ouvrir alors dans la console d'Anthropic. Sans clé : pas de recherche de logo, le bouton est grisé |
+| `GA_PROPRIETE`, `GA_CLE` | **nouvelles, facultatives** : la lecture de Google Analytics 4 (écran « Statistiques du site »). `GA_PROPRIETE` = le numéro de la propriété GA4 (des chiffres, pas l'identifiant « G-… ») ; `GA_CLE` = le chemin du fichier de clé JSON d'un compte de service ajouté comme lecteur de la propriété, par exemple `stockage/secrets/ga.json` (dossier fermé au web). **Les laisser vides tant que la propriété et le compte de service n'existent pas** : l'écran donne alors la marche à suivre, rien d'autre n'en dépend. Le fichier de clé se dépose à la main sur le serveur : il n'est ni dans git ni dans ce paquet |
+| `MAILJET_LISTE_ID` | **la liste des abonnés : `10642577`** (« pierrebleuse_newsletter »). Mesurée « renseignée » le 13/12/2026 ; vérifier sa valeur. C'est la liste du **mode réel** : chaque adresse donnée sur le site y entre aussitôt. **La liste de test (n° 10644768, « PierreBleuse-test ») ne se met pas ici** : elle vit dans les réglages de Pupitre (étape 7) |
+| `ANTHROPIC_API_KEY` | inchangée |
 | `ESSAIS_RESEAU_LOCAL` | **ne pas la renseigner** (réservée au poste de développement) |
 
 Ne jamais envoyer ce fichier par mail ni le ranger dans ce paquet.
@@ -139,8 +144,8 @@ Ne jamais envoyer ce fichier par mail ni le ranger dans ce paquet.
 
 | Section | Attendu |
 |---|---|
-| PHP et hébergement | 8.4.x, toutes les extensions chargées, `exec` permis (information). **Nouveau : « Extension gd »** : « chargée », ou « absente… Facultative » (À voir, pas KO : les logos produits par l'IA sont alors contrôlés sur leur en-tête seulement, et un logo déposé à la main s'affiche sans cadrage). **Noter ce que dit cette ligne** : GD n'a jamais été mesurée sur ce serveur |
-| `.env` | tout « renseignée » ; `MAILJET_LISTE_ID` renseignée ou « vide » (information) |
+| PHP et hébergement | 8.4.x, toutes les extensions chargées (GD et intl comprises, mesurées le 13/12/2026), `exec` permis (information) |
+| `.env` | tout « renseignée » ; `MAILJET_LISTE_ID` renseignée. La page ne parle pas de `GA_PROPRIETE` ni de `GA_CLE` : elles sont facultatives |
 | Base de données | connexion établie, MySQL 8.4 ; **« Migrations : {{NB_MIGRATIONS_A_JOUER}} en attente ({{MIGRATIONS_A_JOUER}}) : Pupitre affichera l'écran Base »** et **« Migration du paquet : … n'est pas passée »** — À voir : c'est l'étape 5 |
 | Droits d'écriture | tout OK |
 | Fichiers déposés | d'abord « … identiques sur {{NB_MANIFESTE}}, N différent(s) » : ce sont les fichiers que FTP n'a pas pu écraser (étape 1). Cliquer « **Mettre en place ces N fichier(s)** » (section « Fichiers que le dépôt FTP n'a pas remplacés »), puis « Relancer les contrôles » : « les {{NB_MANIFESTE}} fichiers sont présents et identiques ». **Si le bouton ne paraît pas alors que des fichiers diffèrent** : le dossier `pupitre/deploy/reprise/` n'est pas arrivé en entier, le renvoyer par FTP. **Si la page dit « écriture refusée »** : supprimer par FTP les fichiers nommés, puis les renvoyer depuis `A_DEPOSER/` |
@@ -163,53 +168,63 @@ sauvegarde à l'étape 5 (`pupitre/stockage/sauvegardes/`, hors web) : celle-ci 
 l'écran **« Base de données »** : y lire la liste ({{MIGRATIONS_A_JOUER}}), puis « **Passer les migrations** ». Attendu : « {{MIGRATIONS}}
 migrations passées, aucune en attente ». Retour sur `deploiement.php` › « Relancer les contrôles » : Base de données tout OK.
 
-Ce que font les deux migrations de la version 1.8 :
+Ce que font les deux migrations de la version 1.9 :
 
-- `024-corrections-du-11-decembre` : ajoute le libellé du site `lecteur.autre` (« Play another track », français validé) ; inscrit
-  dans la médiathèque le logo provisoire (`assets/presse/logo-provisoire.svg`) et les fichiers de `assets/downloads/` (biographies,
-  photographies à télécharger), **là où ils sont** (`medias.chemin_site` : rien n'est copié), et les rattache aux téléchargements ;
-  complète les mentions légales (directeur de la publication, date de mise à jour `{{date}}`).
-- `025-logos-des-medias` : ajoute à la médiathèque les colonnes `cadre` (la boîte du dessin d'un logo) et `origine` (« logo_ia » :
-  produit par la recherche automatique) ; inscrit les 19 logos de `assets/presse/logos_media/` et rattache chacun au média de
-  l'annuaire qui porte son nom (« le-monde.png » → « Le Monde ») ; un média qui a déjà un logo le garde, un fichier sans média
-  reste où il est. Le compte rendu de la migration dit combien de logos ont été rattachés : **les médias de l'annuaire en ligne
-  ne sont pas forcément ceux du poste.**
+- `026-un-statut-par-concert` : **un seul statut, celui du concert** (à valider, publié, sous embargo, non publié), qui vaut pour
+  toutes ses dates ; une date peut seulement être **masquée** (colonne `representations.masquee`). La reprise ne change **rien à ce
+  que le site montre** : une date qui ne sortait pas (« connue » ou « sous embargo » dans un concert publié) devient une date
+  masquée ; un concert dit « publié » dont aucune date ne sortait redevient « **à valider** » (c'est le cas des concerts entrés
+  par l'extrait de l'agence avant le 7 décembre et jamais validés) ; dans un concert qui n'est pas publié, plus aucune date n'est
+  en instance de paraître. L'état d'avant est gardé (réglage `migration_026`) : la migration se défait.
+- `027-mode-test-des-mails` : ajoute à chaque inscription la liste Mailjet où elle est entrée (`lettre_inscrits.mailjet_liste`) et
+  **écrit la liste de test n° 10644768 dans les réglages si aucune liste de test n'y est choisie** (une liste déjà choisie est
+  gardée). Elle ne change pas le mode : les mails restent en mode réel.
 
-Rien n'est supprimé dans les contenus. **Si l'étape 1 n'était pas finie** (dossiers `assets/` incomplets), ces deux migrations
-passeraient sans rien inscrire : dans ce cas, Administration › Base de données permet de les défaire puis de les repasser.
+Rien n'est supprimé dans les contenus. Sur le poste, la 026 a laissé 18 concerts publiés et 30 dates affichées, sans écart de
+publication ; **en ligne, les nombres seront ceux de la base en ligne** : après la migration, ouvrir Concerts et lire l'encart
+« … concert(s) attendent une validation ».
 
 ### Étape 6 — Publier depuis Pupitre *(indispensable)*
 
 Site internet › **Publication** : l'écran liste des écarts (ce sont les fichiers du poste déposés à l'étape 1, qui ne reflètent pas la
 base en ligne) → « **Publier** ». Pupitre réécrit `data/*.js`, les zones statiques des pages, `css/reglages.css`, copie les médias
 manquants dans `assets/pupitre/` et donne aux pages une nouvelle version (`?v=…`). Relancer l'écran : « aucun écart ». Le site montre
-de nouveau les contenus en ligne, avec le nouveau libellé du lecteur, **les logos des médias à la place de leurs noms** dans la revue
-de presse de l'accueil, et les mentions légales sans capital ni siège ; les trois pages légales sont réécrites depuis la base. **Sans cette publication**, le site garderait les contenus du poste, et le formulaire de la lettre viserait l'adresse du poste
+de nouveau les contenus en ligne ; **l'agenda doit être le même qu'avant la mise à jour** (la migration 026 ne retire ni n'ajoute
+aucune date au site). **Sans cette publication**, le site garderait les contenus du poste, et le formulaire de la lettre viserait l'adresse du poste
 (aucune inscription n'aboutirait).
 
 ### Étape 7 — Réglages et contenus de cette version
 
 - Administration › **Réglages** : « Adresse du site » = `{{DESTINATION}}/` (avec la barre finale ; la lettre d'information en a besoin).
 - Administration › **Base de données** : {{MIGRATIONS}} migrations, aucune en attente.
-- **Nouveautés de la version 1.8** :
-  - **Annuaire**, fiche d'un média : une carte « **Logo** ». Les médias rattachés par la migration 025 montrent leur logo, validé.
-    Pour un média sans logo, « **Chercher son logo** » : Pupitre retrouve des images (site du média, Wikidata, recherche sur le
-    web) et **l'IA produit elle-même le fichier** (blanc sur fond transparent, PNG de 800 × 450, au nom du média). Le logo est
-    **proposé** : « Valider ce logo » le fait paraître à la publication suivante ; tant qu'il ne l'est pas, le site écrit le nom.
-    La même recherche part d'elle-même quand un article fait entrer un **nouveau** média dans l'annuaire (saisie ou import).
-    **Elle demande une minute ou deux, dépend des tâches de fond (étape 10) et coûte environ 0,20 $ par média** (deux appels à
-    l'IA ; mesuré le 12/12/2026).
-  - **Tableau de bord** : les logos proposés figurent dans « à valider ».
-  - Site internet › **Pages légales** › Mentions légales : relire le texte (plus de capital ni de siège ; directeur de la
-    publication ; « Dernière mise à jour » suit la date de publication), puis publier.
-  - **Presse** : les logos ne paraissent que pour les articles « Sélectionné pour la page d'accueil » ; `presse.html` garde les noms.
-    Pour juger la revue de presse avec des logos partout sans rien changer : `{{DESTINATION}}/?logos=1`.
-  - Administration › **Langues** : le libellé `lecteur.autre` (« Play another track ») est là, en anglais, français validé.
-  - Trois logos fournis sont à refaire un jour (dessin petit ou peu net) : Fanfare, Gramophone, Klassik Heute.
+- **Nouveautés de la version 1.9** :
+  - **Concerts** : la fiche n'a plus qu'**un statut**, dans sa carte « Publication » ; chaque date porte seulement « affichée » ou
+    « masquée ». Relire les concerts redevenus « à valider » (étape 5) : « Valider et publier » fait paraître toutes leurs dates,
+    sauf les masquées.
+  - **Import**, extrait de l'agence : les lignes à décider sont en tête, chacune avec sa case ; une date ajoutée à un concert
+    déjà publié entre masquée : à vous de l'afficher depuis la fiche.
+  - **Menu** : il garde sa position quand on change de page.
+  - Administration › **Mails** : tous les mails de Pupitre sont à la charte du site (fond, logo, polices, pied « Mail powered by
+    Pupitre for Pierre Bleuse ») ; **leurs textes se saisissent là et sont gardés**. Le texte d'avant sert de texte de départ :
+    les relire, les réécrire. Le point de l'équipe a ses textes sur son propre écran.
+  - Administration › Réglages › **« Mails et lettre : Mailjet »** (la carte a changé de nom) : « **Mode actif** » réel ou test.
+    Vérifier que la liste de test est bien « PierreBleuse-test » (n° 10644768), puis, **pour la recette, passer en mode test** :
+    l'objet de chaque mail commence par « [test] », la lettre ne part qu'à la liste de test, une adresse donnée sur le site
+    entre dans la liste de test. Les mails de Pupitre gardent leurs vrais destinataires. Revenir en mode réel avant l'ouverture :
+    une adresse inscrite pendant l'essai reste dans la liste de test, l'écran « Inscriptions à la lettre » la signale et propose
+    « Envoyer aux abonnés ».
+  - **Comptes sociaux de test** : « #test » est ajouté à la fin du texte envoyé à Metricool, jamais vers les vrais comptes.
+  - Site internet › **Statistiques du site** : tant que `GA_PROPRIETE` et `GA_CLE` sont vides, l'écran donne la marche à suivre
+    (créer le compte de service, l'ajouter comme lecteur de la propriété GA4, déposer sa clé). **Le site lui-même ne porte pas
+    encore la balise Google Analytics** : sans elle, la propriété ne reçoit rien (décision en attente : balise, consentement,
+    page de confidentialité).
+- **Si ce n'est pas encore fait depuis la version 1.8** : Annuaire, fiche d'un média sans logo, « **Chercher son logo** » (l'IA
+  produit le fichier, environ 0,20 $ et une à deux minutes par média ; le logo est proposé, « Valider ce logo » le fait paraître) ;
+  relire les mentions légales ; trois logos fournis sont à refaire un jour (Fanfare, Gramophone, Klassik Heute).
 - **Si ce n'est pas encore fait depuis la version 1.7** : créer le ou les comptes « **agent** » (Administration › Comptes) ; les
   concerts créés depuis naissent « à valider » et ne sortent qu'après « Valider et publier ».
 - **Si ce n'est pas encore fait depuis la version 1.5** — ce qui est ARRÊTÉ tant qu'un pilote ne l'ouvre pas (Administration › Réglages) : l'écriture vers Metricool (carte « Réseaux
-  sociaux : Metricool ») et l'envoi d'une lettre par Mailjet (carte « Lettre : envoi par Mailjet »). **Ni l'un ni l'autre n'a encore
+  sociaux : Metricool ») et l'envoi d'une lettre par Mailjet (carte « Mails et lettre : Mailjet »). **Ni l'un ni l'autre n'a encore
   été essayé contre le vrai service** : ouvrir d'abord « comptes de test seulement » et « liste de test seulement », et faire un essai.
 - Pilotage › **Point de l'équipe** : saisir les destinataires, le jour et l'heure, cocher l'envoi hebdomadaire. Il dépend des tâches
   de fond (étape 10).
@@ -227,8 +242,8 @@ de presse de l'accueil, et les mentions légales sans capital ni siège ; les tr
 
 ### Étape 9 — Contrôles en ligne
 
-Voir le § 4. Pour la lettre d'information, **n'essayer qu'avec une adresse de l'équipe** : si `MAILJET_LISTE_ID` vise la vraie liste,
-l'adresse y entre aussitôt. **Si une inscription ne laisse aucune trace** : lire, par FTP, `pupitre/stockage/journaux/lettre.log` (chaque
+Voir le § 4. Pour la lettre d'information, **passer d'abord en mode test** (étape 7) et n'essayer qu'avec une adresse de l'équipe :
+en mode réel, l'adresse entre aussitôt dans la liste des abonnés (`MAILJET_LISTE_ID`). **Si une inscription ne laisse aucune trace** : lire, par FTP, `pupitre/stockage/journaux/lettre.log` (chaque
 demande écartée y est notée avec sa raison, sans l'adresse) et `mails.log` (ce que Mailjet a répondu).
 
 ### Étape 10 — Les tâches de fond
@@ -252,15 +267,28 @@ Retourner sur `pupitre/deploiement.php`, relancer les contrôles une dernière f
 
 | Adresse ou geste | Attendu |
 |---|---|
-| **Nouveau en 1.8.** `{{DESTINATION}}/`, section Presse (articles sélectionnés pour l'accueil) | le **logo** du média remplace son nom quand sa fiche a un logo validé : blanc, aligné à gauche sur le texte, de poids voisin d'un média à l'autre ; un média sans logo garde son nom écrit ; JavaScript coupé, la liste de repli montre les mêmes logos |
-| **Nouveau en 1.8.** Le site, « Click to start » ou le bouton de lecture, puis descendre jusqu'aux vidéos | **un seul geste ouvre tous les sons** : à l'arrivée sur une vidéo, elle s'ouvre avec son son et la musique se tait ; en la quittant, la musique ne reprend pas d'elle-même (le bouton « Play another track » la relance). **À éprouver sur un vrai Safari et un vrai iPhone** : Safari accorde le son vidéo par vidéo, et seul Chrome a pu être essayé automatiquement |
-| **Nouveau en 1.8.** `{{DESTINATION}}/mentions-legales.html` | en français et en anglais : ni capital, ni siège ; le directeur de la publication ; « Dernière mise à jour » à la date de la dernière publication |
-| **Nouveau en 1.8.** Les liens vers un concert ou un article de presse | s'ouvrent dans un nouvel onglet |
-| **Nouveau en 1.8.** Pupitre › Annuaire › un média rattaché par la migration (Le Monde, The Guardian…) | carte « Logo » : l'image sur fond sombre, « Sur le site, ce logo remplace le nom du média », aucun bouton de validation |
-| **Nouveau en 1.8.** Pupitre › Annuaire › un média **sans logo**, dont le « Site » est renseigné, « **Chercher son logo** » (appel réel à l'IA : environ 0,20 $) | « recherche demandée », puis, la page rechargée après une à deux minutes : soit le logo, « **Produit par l'IA, à valider** », avec sa provenance et les boutons « Valider ce logo », « Refuser », « Chercher de nouveau » ; soit « Aucun logo n'a été produit », avec la raison donnée par l'IA. Dans la médiathèque, le fichier porte le nom du média (`le-figaro.png`). **Si le message dit que l'API a refusé la requête ou que l'exécution de code n'est pas autorisée** : voir l'étape 2 |
-| **Nouveau en 1.8.** Le même logo, « Valider ce logo », puis « Publier » | le logo paraît sur le site si un article de ce média est sélectionné pour l'accueil ; « Refuser » le retire et le site écrit le nom |
-| **Nouveau en 1.8.** Pupitre › Administration › Consommation de l'IA | les appels « logo d'un média (production) », « (vérification) », « (recherche) » y figurent |
-| **Nouveau en 1.8.** Pupitre › Médiathèque | le « Logo de média provisoire », les fichiers à télécharger et les 19 logos y sont, sans avoir été copiés (ils restent dans `assets/`) |
+| **Nouveau en 1.9.** Pupitre › Concerts, **juste après la migration 026** puis « Publier » | l'agenda du site est le même qu'avant ; chaque concert porte une seule puce de statut ; un encart dit combien de concerts attendent une validation |
+| **Nouveau en 1.9.** Fiche d'un concert à plusieurs dates, publié | carte « Publication » : un seul statut ; carte « Dates » : chaque date s'affiche ou se masque ; une date masquée ne sort pas sur le site après « Publier » (elle reste dans l'agenda de l'équipe), les autres oui ; plus aucun statut à régler date par date. Dans la liste, une colonne « Statut », un seul filtre, « date masquée » sur la ligne concernée |
+| **Nouveau en 1.9.** Pupitre › Import, un extrait de l'agence | les lignes qui attendent une décision sont en tête, chacune avec sa case ; ce qui est décidé est replié dessous ; « Tout cocher » et le compte des lignes cochées ; les boutons ne paraissent qu'avec des cases. Une date ajoutée à un concert déjà publié entre **masquée** |
+| **Nouveau en 1.9.** Pupitre, menu de gauche, descendre puis cliquer un lien du bas | la page suivante s'affiche avec le menu **à la hauteur du lien cliqué**, pas revenu en haut |
+| **Nouveau en 1.9.** Pupitre › Administration › **Mails** | la liste des mails de Pupitre, chacun avec son objet et ses textes saisis, l'aperçu à la charte du site (fond sombre, logo blanc, pied « Mail powered by Pupitre for Pierre Bleuse / Pupitre is a solution developed by Carrel Communication » avec le lien) ; un texte modifié puis enregistré se retrouve dans le mail suivant |
+| **Nouveau en 1.9.** Un mail réel de Pupitre (« M'envoyer un essai » du point de l'équipe, ou un lien de connexion) | reçu à la charte du site ; **dans la messagerie, les polices du site ne paraissent que si l'en-tête CORS est servi sur `assets/polices/`** (voir le § 6) : sinon une police de repli, rien d'autre ne change |
+| **Nouveau en 1.9.** Administration › Réglages › « Mails et lettre : Mailjet », « Mode actif » = test, sans liste de test choisie | refusé : « Pour passer en mode test, choisissez d'abord la liste de test. » ; avec la liste « PierreBleuse-test » : la carte porte la puce « mode test » |
+| **Nouveau en 1.9.** En mode test, « M'envoyer un essai » (point de l'équipe) | l'objet du mail reçu commence par « **[test]** » ; revenu en mode réel, le même essai arrive sans « [test] » |
+| **Nouveau en 1.9.** En mode test, une lettre, carte « Envoi par Mailjet » (envoi ouvert « liste de test seulement ») | seule la liste de test est proposée ; l'essai et l'envoi à la liste de test portent « [test] » dans l'objet. **Premier envoi réel par Mailjet : il n'a été éprouvé que sur un faux Mailjet** |
+| **Nouveau en 1.9.** En mode test, formulaire de la lettre du site, avec une adresse de l'équipe | Pupitre › Inscriptions à la lettre : un bandeau « Mode test », la ligne porte « **dans la liste de test** » ; dans Mailjet, l'adresse est dans « PierreBleuse-test », pas dans « pierrebleuse_newsletter ». Revenu en mode réel : la ligne propose « **Envoyer aux abonnés** » |
+| **Nouveau en 1.9.** Comptes sociaux de test actifs, une action « Programmer dans Metricool » ou « Envoyer en brouillon » | dans Metricool (marque de test), le texte se termine par « **#test** » ; le texte de la fiche dans Pupitre n'a pas changé. **Premier envoi réel vers Metricool : éprouvé sur un faux Metricool seulement** |
+| **Nouveau en 1.9.** Pupitre › Site internet › **Statistiques du site** | sans `GA_PROPRIETE` / `GA_CLE` : la marche à suivre, aucun chiffre, aucune erreur ; une fois réglées : visiteurs, pages vues, pages les plus vues, provenances, pays (en français), sur 7 jours, 28 jours, 90 jours ou 12 mois |
+| **Nouveau en 1.9.** Pupitre › Nouveautés et Mode d'emploi | « 1.9 » en tête des notes de version ; au mode d'emploi, « Passer en mode test : mails et réseaux sociaux » et « Statistiques du site » |
+| `{{DESTINATION}}/`, section Presse (articles sélectionnés pour l'accueil) | le **logo** du média remplace son nom quand sa fiche a un logo validé : blanc, aligné à gauche sur le texte, de poids voisin d'un média à l'autre ; un média sans logo garde son nom écrit ; JavaScript coupé, la liste de repli montre les mêmes logos |
+| Le site, « Click to start » ou le bouton de lecture, puis descendre jusqu'aux vidéos | **un seul geste ouvre tous les sons** : à l'arrivée sur une vidéo, elle s'ouvre avec son son et la musique se tait ; en la quittant, la musique ne reprend pas d'elle-même (le bouton « Play another track » la relance). **À éprouver sur un vrai Safari et un vrai iPhone** : Safari accorde le son vidéo par vidéo, et seul Chrome a pu être essayé automatiquement |
+| `{{DESTINATION}}/mentions-legales.html` | en français et en anglais : ni capital, ni siège ; le directeur de la publication ; « Dernière mise à jour » à la date de la dernière publication |
+| Les liens vers un concert ou un article de presse | s'ouvrent dans un nouvel onglet |
+| Pupitre › Annuaire › un média rattaché par la migration (Le Monde, The Guardian…) | carte « Logo » : l'image sur fond sombre, « Sur le site, ce logo remplace le nom du média », aucun bouton de validation |
+| Pupitre › Annuaire › un média **sans logo**, dont le « Site » est renseigné, « **Chercher son logo** » (appel réel à l'IA : environ 0,20 $) | « recherche demandée », puis, la page rechargée après une à deux minutes : soit le logo, « **Produit par l'IA, à valider** », avec sa provenance et les boutons « Valider ce logo », « Refuser », « Chercher de nouveau » ; soit « Aucun logo n'a été produit », avec la raison donnée par l'IA. Dans la médiathèque, le fichier porte le nom du média (`le-figaro.png`). **Si le message dit que l'API a refusé la requête ou que l'exécution de code n'est pas autorisée** : voir l'étape 2 |
+| Le même logo, « Valider ce logo », puis « Publier » | le logo paraît sur le site si un article de ce média est sélectionné pour l'accueil ; « Refuser » le retire et le site écrit le nom |
+| Pupitre › Administration › Consommation de l'IA | les appels « logo d'un média (production) », « (vérification) », « (recherche) » y figurent |
+| Pupitre › Médiathèque | le « Logo de média provisoire », les fichiers à télécharger et les 19 logos y sont, sans avoir été copiés (ils restent dans `assets/`) |
 | `{{DESTINATION}}/` | l'accueil, la nuée, la bascule FR / EN. **La page ne défile plus d'elle-même** quand on s'arrête entre deux sections ; le bouton « Scroll » mène à la section suivante, alignée en haut |
 | L'ouverture | avec des articles « à la une » : leurs citations tournent, dans leur langue, avec auteur, **journal** et année dessous ; puis la phrase saisie **si la case « Montrer la phrase de l'artiste en ouverture » est cochée** (Pupitre › Site internet › Blocs › Ouverture) ; décochée, la phrase ne paraît pas, texte saisi ou non ; rien s'il n'y a ni phrase montrée ni article « à la une ». Seul « À la une » alimente ces citations : « Sélectionné pour la page d'accueil » et le rang ne règlent que les vignettes de la section Presse |
 | Une section vidéo, musique en marche | la musique se tait, la vidéo se fait entendre ; sur l'image, en bas à gauche : **lecture / pause** et **son / muet** de la vidéo ; le bouton de la barre du haut ne commande que la musique (l'actionner ramène la musique, la vidéo se tait) ; en quittant la section, la musique reprend |
@@ -289,7 +317,6 @@ Retourner sur `pupitre/deploiement.php`, relancer les contrôles une dernière f
 | Pupitre › Concerts | une case par ligne, « Tout cocher », le compte des cases cochées, le bouton « Enrichir avec l'IA » ; sur un téléphone, la case est au-dessus de la date et rien ne dépasse de l'écran |
 | Pupitre › Concerts, **un seul** concert incomplet coché, « Enrichir avec l'IA » (appel réel à l'IA : il a un coût) | « Recherche de l'IA demandée pour 1 concert » ; la ligne porte « recherche de l'IA en cours » puis, la page rechargée après une à deux minutes, « infos de l'IA à relire » ; la fiche du concert n'a pas changé, sa carte « Infos trouvées par l'IA » liste ce qui est à reprendre ou à écarter |
 | Pupitre › Concerts | les prochains concerts d'abord, puis « Les concerts passés » des trois derniers mois, puis « Voir tous les concerts » ; « Dupliquer » sur une fiche crée une copie « à valider », qui ne sort pas sur le site |
-| Pupitre › Concerts, **juste après la migration** | chaque ligne porte la puce de son statut : « publié » pour tous les concerts qui paraissaient déjà sur le site, « non publié » pour les autres, **aucun « à valider »** ; le filtre « Publication » les isole ; après « Publier », l'agenda du site est le même qu'avant |
 | Pupitre › Concerts › « Nouveau concert », enregistré | la fiche est « à valider » (mention sous le titre, encart dans la liste « … concert attend une validation ») et porte la carte « **Publication** » ; après « Publier », il n'est pas dans l'agenda du site ; « **Valider et publier** » : « validé et publié » ; après « Publier », il y est |
 | Fiche d'un concert, carte « Publication », « Mettre sous embargo » avec une échéance dans cinq minutes | « sous embargo » avec la date ; absent du site après « Publier » ; au premier tour des tâches de fond passé l'échéance (étape 10), il devient « publié » de lui-même, son journal porte une entrée signée « publication programmée », et il paraît à la publication suivante du site ; en attendant, le tableau de bord de l'agent le liste sous « Prochaines publications programmées » |
 | Pupitre › Concerts, deux concerts cochés, « Valider et publier » puis « Ne pas publier » | les deux puces changent, sans recharger la page ; le journal de chaque concert porte le geste et son auteur ; un concert à plusieurs dates n'est traité qu'une fois |
@@ -320,8 +347,8 @@ Retourner sur `pupitre/deploiement.php`, relancer les contrôles une dernière f
 ## 5. Retour arrière
 
 `ROLLBACK/LISEZ-MOI.md` : reposer `ROLLBACK/A_REPOSER/`, supprimer les fichiers de `ROLLBACK/A_SUPPRIMER.txt`, puis **republier depuis
-Pupitre** (les fichiers publiés se régénèrent). La base peut rester migrée : l'ancienne version de Pupitre ignore les tables et colonnes
-qu'elle ne connaît pas. Pour la ramener aussi en arrière : la sauvegarde de l'étape 4 (phpMyAdmin), ou celle de Pupitre dans
+Pupitre** (les fichiers publiés se régénèrent). La base peut rester migrée : l'ancienne version de Pupitre ignore les colonnes
+qu'elle ne connaît pas (une date masquée y redevient une date « connue », qui ne sort pas non plus). Pour la ramener aussi en arrière : la sauvegarde de l'étape 4 (phpMyAdmin), ou celle de Pupitre dans
 `stockage/sauvegardes/`.
 
 ---
@@ -330,17 +357,24 @@ qu'elle ne connaît pas. Pour la ramener aussi en arrière : la sauvegarde de l'
 
 - **Deux bases qui divergent.** Le poste a sa base, le serveur la sienne (comptes, publications, contenus saisis en ligne). Tant que la
   préproduction sert d'essai, décider où l'on saisit ; `php pupitre/sql/mise-a-jour.php` sait rapatrier une base vers l'autre poste.
-- **Mailjet** : le mail qui confirme une inscription part par le vrai Mailjet (clés du `.env` en ligne). Avec `MAILJET_LISTE_ID`, chaque
-  adresse donnée sur le site entre aussitôt dans cette liste : en préproduction, viser une liste d'essai ou laisser vide.
+- **Mailjet et le mode test** : le mail qui confirme une inscription part par le vrai Mailjet (clés du `.env` en ligne). En mode
+  réel, chaque adresse donnée sur le site entre aussitôt dans la liste des abonnés (`MAILJET_LISTE_ID`, n° 10642577) ; en mode
+  test, dans la liste de test (n° 10644768). **Le mode test ne détourne pas les mails de Pupitre** : ils arrivent à leurs vrais
+  destinataires, avec « [test] » dans l'objet. Basculer ne déplace aucune adresse d'une liste à l'autre. **Tant que la
+  préproduction sert d'essai, la laisser en mode test.**
+- **Polices dans les mails** : les mails chargent Inria Serif et Inter depuis `assets/polices/` du site. Le fichier
+  `assets/polices/.htaccess` de ce paquet pose l'en-tête `Access-Control-Allow-Origin` sous Apache ; si nginx sert ces fichiers
+  lui-même, l'en-tête est à poser dans sa configuration (infogéreur). Sans lui, les messageries qui savent charger une police
+  retombent sur la police de repli.
+- **Google Analytics** : la lecture n'a été éprouvée que sur une fausse API. Le fichier de clé du compte de service est un secret :
+  `pupitre/stockage/secrets/` (fermé au web, hors paquet), jamais par mail.
 - **Logos produits par l'IA.** L'IA propose, une personne valide : regarder chaque logo proposé avant de le valider (est-ce bien ce
   média, entier, net ?). Les images sources et le fichier produit transitent par l'API d'Anthropic et y sont effacés à la fin de
   chaque recherche. Le PNG porte une signature de provenance (Content Credentials) qui dit qu'il sort d'un outil d'Anthropic. Un
   import de presse qui fait entrer vingt nouveaux médias lance vingt recherches (environ 4 $) : elles passent une à une, en tâche de fond.
-- **Extension GD** : jamais mesurée sur ce serveur avant ce paquet ; la page de contrôle le dit à l'étape 3. Sans elle, tout marche,
-  avec un contrôle allégé des logos produits.
 - **Son sur téléphone** : rien n'émule un vrai téléphone. Le partage du son entre la musique et les vidéos (iPhone : volume non réglable
   par le site, donc arrêt net et non fondu ; Android) est à éprouver sur les appareils où le défaut avait été vu.
-- **Metricool est en mode test** dans la base ; le contrôle des parutions n'a été éprouvé que sur un faux Metricool.
+- **Metricool est en mode test** dans la base ; l'écriture et le contrôle des parutions n'ont été éprouvés que sur un faux Metricool.
 - **Tâches de fond par adresse** : la clé passe dans l'adresse, donc dans les journaux du serveur et du service d'appel ; la changer dans
   `.env` suffit à la révoquer.
 - **Sauvegardes** : Administration › Base de données › « Sauvegarder la base maintenant » ; une copie FTP de `pupitre/stockage/` de temps

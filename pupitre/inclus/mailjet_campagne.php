@@ -15,9 +15,12 @@
  *
  * Garde-fous (un envoi de masse ne se rattrape pas) :
  *   - l'envoi est ARRÊTÉ par défaut (réglage `mailjet_envoi` : '' arrêté, 'test' permis vers la liste de test seulement,
- *     'reel' permis aussi vers la liste des abonnés). Seul un pilote le règle (Réglages, carte « Lettre : envoi par Mailjet ») ;
+ *     'reel' permis aussi vers la liste des abonnés). Seul un pilote le règle (Réglages, carte « Mails et lettre : Mailjet ») ;
  *   - deux listes : celle des abonnés (MAILJET_LISTE_ID du .env, où entrent les inscrits du site) et une liste de test
  *     (réglage `mailjet_liste_test`). On choisit la liste à chaque envoi, parmi celles que le réglage permet ;
+ *   - le mode des mails (mails_mode(), inclus/mail.php) : en mode test, SEULE la liste de test est permise, quel que soit
+ *     le réglage de l'envoi ;
+ *   - une lettre qui part à la liste de test porte « [test] » en tête de son objet (mail_objet()) ; jamais celle des abonnés ;
  *   - jamais d'envoi automatique : ni règle, ni tâche de fond. Toujours un bouton, avec le nombre de contacts à confirmer ;
  *   - une lettre sans lien de désinscription ([[UNSUB_LINK_…]] de Mailjet) n'est pas envoyée à une liste ;
  *   - une lettre déjà envoyée ne repart pas ; un envoi programmé s'annule tant qu'il n'est pas parti ;
@@ -100,7 +103,8 @@ function mailjet_listes_permises(): array
     $test = preg_replace('/\D/', '', reglage('mailjet_liste_test'));
     $reel = preg_replace('/\D/', '', (string) env('MAILJET_LISTE_ID'));
     if ($e !== '' && $test !== '') $l['test'] = $test;
-    if ($e === 'reel' && $reel !== '') $l['reel'] = $reel;
+    // en mode test, rien ne part aux abonnés, même si l'envoi vers eux est ouvert
+    if ($e === 'reel' && $reel !== '' && mails_mode() !== 'test') $l['reel'] = $reel;
     return $l;
 }
 
@@ -108,9 +112,16 @@ function mailjet_listes_permises(): array
 function mailjet_envoi_actif(): string
 {
     if (env('MAILJET_CLE') === '' || env('MAILJET_SECRET') === '' || env('MAIL_EXPEDITEUR') === '') return 'Mailjet n\'est pas configuré sur ce poste (clés et expéditeur dans pupitre/.env).';
-    if (mailjet_envoi() === '') return 'L\'envoi par Mailjet est arrêté : un pilote l\'ouvre dans Administration › Réglages, carte « Lettre : envoi par Mailjet ».';
+    if (mailjet_envoi() === '') return 'L\'envoi par Mailjet est arrêté : un pilote l\'ouvre dans Administration › Réglages, carte « Mails et lettre : Mailjet ».';
     if (!mailjet_listes_permises()) return 'Aucune liste de contacts n\'est réglée : choisissez la liste de test dans Administration › Réglages.';
     return '';
+}
+
+/** Cette liste est-elle la liste de test ? Une lettre qui y part est un envoi de test : son objet porte « [test] ». */
+function mailjet_liste_de_test(string $liste): bool
+{
+    $test = preg_replace('/\D/', '', reglage('mailjet_liste_test'));
+    return $liste !== '' && $liste === $test;
 }
 
 /** Le HTML ramené à un texte lisible, pour la partie texte du message. */
@@ -156,6 +167,8 @@ function lettre_brouillon_poser(array $a, string $liste): array
     $l = lettre_a_envoyer($a);
     if (!$l) return [0, 'Choisissez d\'abord une mise en page.'];
     $id = (int) ($a['mailjet_brouillon'] ?? 0);
+    // vers la liste de test, l'objet porte « [test] » ; vers les abonnés, jamais
+    $objet = mail_objet($l['objet'], mailjet_liste_de_test($liste));
     // un brouillon déjà créé pour la même liste, et encore à l'état de brouillon, est repris ; sinon on en crée un neuf
     if ($id && (string) ($a['mailjet_liste'] ?? '') === $liste) {
         [$d, $e] = mailjet_api('GET', '/v3/REST/campaigndraft/' . $id . '/status');
@@ -165,7 +178,7 @@ function lettre_brouillon_poser(array $a, string $liste): array
     if (!$id) {
         $nom = env('MAIL_EXPEDITEUR_NOM') ?: (reglage('artiste_nom') ?: 'Pupitre');
         [$d, $e] = mailjet_api('POST', '/v3/REST/campaigndraft', ['Locale' => 'en_US', 'Sender' => $nom, 'SenderName' => $nom, 'SenderEmail' => env('MAIL_EXPEDITEUR'),
-            'Subject' => mb_substr($l['objet'], 0, 250), 'ContactsListID' => (int) $liste, 'Title' => mb_substr($l['objet'] . ' · Pupitre ' . date('Y-m-d H:i'), 0, 250), 'EditMode' => 'html2']);
+            'Subject' => mb_substr($objet, 0, 250), 'ContactsListID' => (int) $liste, 'Title' => mb_substr($objet . ' · Pupitre ' . date('Y-m-d H:i'), 0, 250), 'EditMode' => 'html2']);
         if ($d === null) return [0, $e];
         $id = (int) ($d[0]['ID'] ?? $d['ID'] ?? 0);
         if (!$id) return [0, 'Mailjet n\'a pas rendu l\'identifiant du brouillon : vérifiez dans Mailjet.'];
@@ -203,7 +216,9 @@ function lettre_envoyer_mailjet(int $id, string $geste, string $choix = 'test', 
     }
 
     $liste = mailjet_liste_choisie($choix);
-    if ($liste === '') return ['ok' => false, 'message' => $choix === 'reel' ? 'L\'envoi vers la liste des abonnés n\'est pas ouvert (Réglages).' : 'La liste de test n\'est pas réglée (Réglages).'];
+    if ($liste === '') return ['ok' => false, 'message' => $choix === 'reel'
+        ? (mails_mode() === 'test' ? 'Les mails sont en mode test : la lettre ne part qu\'à la liste de test. Revenez au mode réel (Réglages) pour l\'envoyer aux abonnés.' : 'L\'envoi vers la liste des abonnés n\'est pas ouvert (Réglages).')
+        : 'La liste de test n\'est pas réglée (Réglages).'];
     if ($manques = lettre_envoi_manques($a, $geste === 'essai')) return ['ok' => false, 'message' => implode(' ', $manques)];
 
     if ($geste === 'essai') {

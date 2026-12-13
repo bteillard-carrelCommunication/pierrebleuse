@@ -33,7 +33,7 @@ if (est_post()) {
     if ($action === 'enregistrer') {
         [$nouvel_id, $erreurs] = concert_enregistrer($id, $_POST);
         if (!$erreurs) {
-            message('ok', $nouveau ? 'Concert créé, « à valider » : il ne sort pas sur le site tant qu\'il n\'est pas validé et publié (carte « Publication », à droite). Ses représentations sont « connues ».' : 'Fiche enregistrée.');
+            message('ok', $nouveau ? 'Concert créé, « à valider » : il ne sort pas sur le site tant qu\'il n\'est pas validé et publié (carte « Publication », à droite).' : 'Fiche enregistrée.');
             // un concert qu'on vient de saisir : l'IA cherche ce qui lui manque, si on l'a demandé
             if ($nouveau && $ia_ici && !empty($_POST['ia_chercher']) && ia_configuree() && infos_a_chercher(infos_manques('concert', concert_lire((int) $nouvel_id)))) {
                 $tache = tache_creer('objet_infos', ['objet' => 'concert', 'id' => (int) $nouvel_id]);
@@ -42,24 +42,27 @@ if (est_post()) {
             }
             rediriger(url('concert', ['id' => $nouvel_id]));
         }
-    } elseif ($c && $action === 'statut') {
-        $champs = ['lien_source' => recu('lien_source'), 'embargo_le' => recu('embargo_le'), 'raison' => recu('raison')];
-        if (recu('rep') === 'toutes') {
-            [$faites, $soucis] = statut_changer_tout($id, recu('statut'), $champs);
-            if ($faites) message('ok', pluriel($faites, 'représentation passée', 'représentations passées') . ' à « ' . (STATUTS[recu('statut')] ?? '') . ' ».');
-            foreach ($soucis as $s) message('erreur', $s);
-            if (!$faites && !$soucis) message('alerte', 'Aucune représentation ne pouvait recevoir ce statut.');
-        } else {
-            $rep = bd_ligne('SELECT id FROM representations WHERE id = ? AND concert_id = ?', [recu_entier('rep') ?? 0, $id]);
-            $e = $rep ? statut_changer((int) $rep['id'], recu('statut'), $champs) : 'Représentation introuvable.';
-            message($e ? 'erreur' : 'ok', $e ?: 'Statut enregistré.');
-        }
-        rediriger(url('concert', ['id' => $id]));
+    } elseif ($c && $action === 'date') {
+        // le seul réglage propre à une date : l'afficher ou la masquer ; une date annulée par l'extrait de l'agence se rétablit
+        $rep = bd_ligne('SELECT id, date FROM representations WHERE id = ? AND concert_id = ?', [recu_entier('rep') ?? 0, $id]);
+        $quoi = recu('quoi');
+        $e = !$rep ? 'Date introuvable.' : match ($quoi) {
+            'masquer' => date_afficher((int) $rep['id'], false),
+            'afficher' => date_afficher((int) $rep['id'], true),
+            'retablir' => date_retablir((int) $rep['id']),
+            default => 'Geste inconnu.',
+        };
+        message($e ? 'erreur' : 'ok', $e ?: match ($quoi) {
+            'masquer' => 'Date du ' . date_fr($rep['date']) . ' masquée : elle ne sort pas sur le site. Elle reste dans l\'agenda de l\'équipe.',
+            'afficher' => 'Date du ' . date_fr($rep['date']) . ' affichée : elle suit le statut du concert.',
+            default => 'Date du ' . date_fr($rep['date']) . ' rétablie.',
+        });
+        rediriger(url('concert', ['id' => $id]) . '#dates');
     } elseif ($c && $action === 'dupliquer') {
-        // une autre entrée avec les mêmes informations : dépubliée, toutes ses dates « connues », plus qu'à modifier
+        // une autre entrée avec les mêmes informations, « à valider » : plus qu'à modifier
         try {
             $copie = concert_dupliquer($id);
-            message('ok', 'Copie créée : vous êtes sur la copie. Elle est « à valider » et ses dates sont « connues » : changez ce qui diffère (dates, lieu, programme), puis validez-la et annoncez ses dates.');
+            message('ok', 'Copie créée : vous êtes sur la copie. Elle est « à valider » : changez ce qui diffère (dates, lieu, programme), puis validez-la.');
             rediriger(url('concert', ['id' => $copie]));
         } catch (ErreurLisible $e) {
             message('erreur', $e->getMessage());
@@ -72,10 +75,12 @@ if (est_post()) {
         if ($e !== null) message('erreur', $e);
         else {
             $apres = bd_ligne('SELECT publication, publier_le FROM concerts WHERE id = ?', [$id]);
+            $masquees = count(array_filter(bd_lignes('SELECT * FROM representations WHERE concert_id = ?', [$id]), 'date_masquee'));
             message('ok', match ($apres['publication']) {
-                'publie' => 'Concert validé et publié : ses dates annoncées sortiront sur le site à la prochaine publication du site.',
+                'publie' => 'Concert validé et publié : il sortira sur le site, avec ses dates affichées, à la prochaine publication du site.'
+                    . ($masquees ? ' ' . pluriel($masquees, 'date est masquée et ne sortira pas', 'dates sont masquées et ne sortiront pas') . ' (carte « Dates »).' : ''),
                 'embargo' => $apres['publier_le'] ? 'Concert sous embargo, publication programmée le ' . horodatage_fr($apres['publier_le']) . ' : il deviendra « publié » de lui-même à cette échéance.' : 'Concert sous embargo : il ne sort pas sur le site tant qu\'il n\'est pas publié, à la main ou à une date programmée.',
-                'non_publie' => 'Concert non publié : il quittera le site à la prochaine publication. Rien n\'est supprimé, ses dates gardent leur statut.',
+                'non_publie' => 'Concert non publié : il quittera le site à la prochaine publication. Rien n\'est supprimé.',
                 default => 'Concert remis « à valider ».',
             });
         }
@@ -83,7 +88,7 @@ if (est_post()) {
     } elseif ($c && in_array($action, ['publier', 'depublier'], true)) {
         // l'ancien geste (publié ⇄ non publié), gardé pour les liens qui l'emploient encore
         if (concert_publier($id, $action === 'publier')) {
-            message('ok', $action === 'publier' ? 'Concert publié : ses dates annoncées sortiront sur le site à la prochaine publication.' : 'Concert non publié : il quittera le site à la prochaine publication. Rien n\'est supprimé, ses dates gardent leur statut.');
+            message('ok', $action === 'publier' ? 'Concert publié : il sortira sur le site, avec ses dates affichées, à la prochaine publication.' : 'Concert non publié : il quittera le site à la prochaine publication. Rien n\'est supprimé.');
         }
         rediriger(url('concert', ['id' => $id]) . '#publication');
     } elseif ($c && $action === 'associer' && ($fiche = fiche_lire(recu_entier('fiche') ?? 0)) && in_array($fiche['categorie'], CATEGORIES_ORCHESTRE, true)) {
@@ -150,6 +155,8 @@ $maisons = [];
 foreach (bd_lignes('SELECT * FROM maisons ORDER BY ordre, id') as $m) $maisons[(int) $m['id']] = $m['nom_en'];
 $manques = $c ? concert_incomplet($c) : [];
 $pour_annoncer = $c ? concert_manques($c) : [];
+// les dates masquées : elles ne sortent pas sur le site (la carte « Publication » et la carte « Dates » le disent)
+$dates_masquees = $c ? count(array_filter($c['representations'], 'date_masquee')) : 0;
 $jour = aujourdhui();
 
 /* Une ligne de représentation, de programme ou de participant. $i : rang, ou __i__ pour le modèle. */
@@ -200,19 +207,6 @@ $liste = function (string $nom, array $lignes, callable $rendre, string $ajout):
     return $s . '</div><template data-modele>' . $rendre([], '__i__') . '</template>'
         . '<p><button type="button" class="bouton bouton--petit" data-ajouter>' . e($ajout) . '</button></p></div>';
 };
-/* Formulaire de changement de statut : un bouton, et le champ que le statut exige. */
-$vers = function (string $statut, $rep, array $r = []) use ($id): string {
-    $champ = match ($statut) {
-        'annoncee' => '<label class="sr" for="src-' . e($rep) . '">Lien source</label><input type="url" id="src-' . e($rep) . '" name="lien_source" value="' . e($r['lien_source'] ?? '') . '" placeholder="lien source : la page de l\'organisateur" required>',
-        'embargo' => '<label class="sr" for="emb-' . e($rep) . '">Annonce prévue le</label><input type="date" id="emb-' . e($rep) . '" name="embargo_le" value="' . e($r['embargo_le'] ?? '') . '" required>',
-        'annulee' => '<label class="sr" for="rai-' . e($rep) . '">Raison</label><input type="text" id="rai-' . e($rep) . '" name="raison" placeholder="raison de l\'annulation ou du report" required>',
-        default => '',
-    };
-    $libelle = ['connue' => 'Remettre à « connue »', 'embargo' => 'Mettre sous embargo', 'annoncee' => 'Annoncer', 'annulee' => 'Annuler ou reporter'][$statut];
-    return '<form method="post" action="' . e(url('concert', ['id' => $id])) . '">' . champ_csrf()
-        . '<input type="hidden" name="action" value="statut"><input type="hidden" name="rep" value="' . e($rep) . '"><input type="hidden" name="statut" value="' . e($statut) . '">'
-        . $champ . '<button type="submit" class="bouton bouton--petit' . ($statut === 'annulee' ? ' bouton--danger' : '') . '">' . e($libelle) . '</button></form>';
-};
 /* Un nom saisi qui n'est pas dans l'annuaire : un bouton crée sa fiche. Le formulaire de ce bouton vit
    hors du formulaire de la fiche (un formulaire ne s'imbrique pas dans un autre) : il est rendu plus bas. */
 $annexes = [];
@@ -239,7 +233,7 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
     </div>
   <?php endif; ?>
 </div>
-<?php if ($c && $c['publication'] !== 'publie'): ?><p class="message message--alerte">Ce concert est « <?= e(mb_strtolower(PUBLICATIONS[$c['publication']])) ?> » : aucune de ses dates ne sort sur le site, quel que soit leur statut. <?= $c['publication'] === 'embargo' && $c['publier_le'] ? 'Il sera publié de lui-même le ' . e(horodatage_fr($c['publier_le'])) . '.' : 'Il n\'est pas supprimé, et paraîtra dès qu\'il sera publié (carte « Publication »).' ?></p><?php endif; ?>
+<?php if ($c && $c['publication'] !== 'publie'): ?><p class="message message--alerte">Ce concert est « <?= e(mb_strtolower(PUBLICATIONS[$c['publication']])) ?> » : aucune de ses dates ne sort sur le site. <?= $c['publication'] === 'embargo' && $c['publier_le'] ? 'Il sera publié de lui-même le ' . e(horodatage_fr($c['publier_le'])) . '.' : 'Il n\'est pas supprimé, et paraîtra dès qu\'il sera publié (carte « Publication »).' ?></p><?php endif; ?>
 <?php if ($erreurs): ?><ul class="erreurs" role="alert"><?php foreach ($erreurs as $m): ?><li><?= e($m) ?></li><?php endforeach; ?></ul><?php endif; ?>
 
 <?= liste_choix('liste-ensembles', annuaire_noms(['orchestre', 'ensemble'])) ?>
@@ -254,7 +248,7 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
     <div class="colonnes">
       <?= champ_choix('maison_id', 'Maison', $maisons, $v('maison_id'), ['vide' => '— aucune —']) ?>
       <div class="champ"><span class="sr">Mise en avant</span><?= champ_case('temps_fort', 'À la une', !empty($f['temps_fort'])) ?>
-        <p class="aide">Marque éditoriale, indépendante de la publication : un concert « à la une » entre dans les « Grandes dates à venir » des lettres (les douze mois qui suivent) et porte sa puce dans la liste des concerts. Sur le site, rien ne le distingue aujourd'hui : c'est le statut « annoncée » de ses dates qui le fait paraître.</p></div>
+        <p class="aide">Marque éditoriale, indépendante de la publication : un concert « à la une » entre dans les « Grandes dates à venir » des lettres (les douze mois qui suivent) et porte sa puce dans la liste des concerts. Sur le site, rien ne le distingue aujourd'hui : c'est le statut « publié » du concert qui le fait paraître.</p></div>
     </div>
     <?= champ_tr('titre', 'Titre', $v('titre_en'), ['requis' => true] + $lgc('titre')) ?>
     <?= champ_tr('ensemble', 'Orchestre ou ensemble', $v('ensemble_en'), ['liste' => 'liste-ensembles', 'aide' => 'Tel qu\'il s\'affiche sur le site. Choisi dans la collection Orchestres, il est associé au concert de lui-même.'] + $lgc('ensemble')) ?>
@@ -335,7 +329,12 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
 
 <?php if ($c): ?>
 <div>
-  <?= publication_carte($c, $c['type'] !== 'disque' && $pour_annoncer && $c['publication'] !== 'publie' ? 'Pour que le site montre ses dates une fois publié, il manque encore : <strong>' . e(implode(', ', $pour_annoncer)) . '</strong>.' : ($c['type'] !== 'disque' && $c['publication'] !== 'publie' && !array_filter($c['representations'], fn($r) => in_array($r['statut'], ['annoncee', 'publiee'], true)) ? 'Aucune date n\'est encore annoncée : « Valider et publier » annoncera ses dates « connues » du même geste.' : '')) ?>
+  <?php
+  $note_publication = '';
+  if ($c['publication'] !== 'publie' && $c['type'] !== 'disque' && $pour_annoncer) $note_publication = 'À compléter sur la fiche : <strong>' . e(implode(', ', $pour_annoncer)) . '</strong>.';
+  if ($dates_masquees) $note_publication .= ($note_publication !== '' ? ' ' : '') . e(pluriel($dates_masquees, 'date est masquée : elle ne sort', 'dates sont masquées : elles ne sortent')) . ' pas sur le site, quel que soit le statut (carte « Dates »).';
+  echo publication_carte($c, $note_publication);
+  ?>
   <?php $periodes_du_concert = periodes_de_concert($id); if ($periodes_du_concert): ?>
   <div class="carte" id="periodes">
     <div class="carte__tete"><h2>Périodes d'activité</h2><span class="carte__compte"><?= count($periodes_du_concert) ?></span></div>
@@ -354,7 +353,7 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
   <div class="carte" id="communication">
     <div class="carte__tete"><h2>Communication</h2><span class="carte__compte"><?= count($actions_com) ?></span></div>
     <?php if (!$actions_com): ?>
-      <p class="rien"><?= $annonce ? 'Aucune action de communication enregistrée pour ce concert.' : 'Ce concert n\'est pas encore annoncé par son organisateur : on ne communique pas avant.' ?></p>
+      <p class="rien"><?= $annonce ? 'Aucune action de communication enregistrée pour ce concert.' : 'Ce concert n\'est pas encore publié : on ne communique pas avant.' ?></p>
     <?php else: ?>
       <ul class="items">
       <?php foreach ($actions_com as $k): $quand = communication_date($k); ?>
@@ -449,32 +448,24 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
     <?php endif; ?>
   </div>
 
-  <div class="carte">
-    <h2>Représentations et statuts</h2>
-    <?php if (count($c['representations']) > 1): ?>
-    <details>
-      <summary>Tout le concert</summary>
-      <div class="rep__etat">
-        <?= $vers('annoncee', 'toutes') ?><?= $vers('embargo', 'toutes') ?><?= $vers('annulee', 'toutes') ?><?= $vers('connue', 'toutes') ?>
-      </div>
-    </details>
-    <?php endif; ?>
+  <div class="carte" id="dates">
+    <div class="carte__tete"><h2>Dates</h2><span class="carte__compte"><?= count($c['representations']) ?></span></div>
+    <p class="aide">Les dates suivent le statut du concert. Une date que le site ne doit pas montrer se masque ici ; elle reste dans l'agenda de l'équipe et de l'artiste.</p>
     <ul class="items">
-    <?php foreach ($c['representations'] as $r): ?>
-      <li<?= $r['date'] < $jour ? ' class="passee"' : '' ?>>
-        <span class="item__titre"><?= e(date_fr($r['date'], true)) ?><?= $r['heure'] ? ', ' . e(heure_fr($r['heure'])) : '' ?></span>
-        <span><?= etiquette_statut($r['statut']) ?>
-          <?php if ($r['statut'] === 'embargo' && $r['embargo_le']): ?> <span class="discret">annonce prévue le <?= e(date_fr($r['embargo_le'])) ?></span><?php endif; ?>
-          <?php if ($r['statut'] === 'annulee'): ?> <span class="discret"><?= e($r['raison']) ?></span><?php endif; ?>
+    <?php foreach ($c['representations'] as $r): $annulee = $r['statut'] === 'annulee'; $masquee = date_masquee($r); ?>
+      <li<?= $r['date'] < $jour ? ' class="passee"' : '' ?> data-rep="<?= (int) $r['id'] ?>" data-affichage="<?= $annulee ? 'annulee' : ($masquee ? 'masquee' : 'affichee') ?>">
+        <span class="item__titre"><?= $annulee ? '<s>' : '' ?><?= e(date_fr($r['date'], true)) ?><?= $r['heure'] ? ', ' . e(heure_fr($r['heure'])) : '' ?><?= $annulee ? '</s>' : '' ?></span>
+        <span><?= $annulee || $masquee ? etiquette_date($r) : '<span class="puce puce--ok" title="Cette date suit le statut du concert.">affichée</span>' ?>
+          <?php if ($annulee && $r['raison'] !== ''): ?> <span class="discret"><?= e($r['raison']) ?></span><?php endif; ?>
         </span>
         <?php if (lieu($r, $c, 'ville') !== '' && $r['ville_en'] !== ''): ?><span class="discret"><?= e(implode(', ', array_filter([lieu($r, $c, 'ville'), lieu($r, $c, 'salle')], 'strlen'))) ?></span><?php endif; ?>
         <?php if ($r['lien_source'] !== ''): ?><span class="discret">Source : <a href="<?= e($r['lien_source']) ?>" target="_blank" rel="noopener"><?= e(couper(preg_replace('#^https?://#', '', $r['lien_source']), 44)) ?></a></span><?php endif; ?>
         <?php if (($h = heure_artiste($r['date'], $r['heure'], $c['fuseau'])) !== '' && $c['fuseau'] !== reglage('fuseau')): ?><span class="discret">Heure de l'artiste : <?= e($h) ?></span><?php endif; ?>
-        <details>
-          <summary>Changer le statut</summary>
-          <div class="rep__etat"><?php foreach (statuts_possibles($r['statut']) as $s) echo $vers($s, (int) $r['id'], $r); ?></div>
-          <p class="aide">« Publiée » est posé par la publication du site, jamais à la main.</p>
-        </details>
+        <form method="post" action="<?= e(url('concert', ['id' => $id])) ?>" class="item__actions"><?= champ_csrf() ?><input type="hidden" name="action" value="date"><input type="hidden" name="rep" value="<?= (int) $r['id'] ?>">
+          <?php if ($annulee): ?><button type="submit" name="quoi" value="retablir" class="bouton bouton--petit">Rétablir cette date</button>
+          <?php elseif ($masquee): ?><button type="submit" name="quoi" value="afficher" class="bouton bouton--petit bouton--doux">Afficher cette date</button>
+          <?php else: ?><button type="submit" name="quoi" value="masquer" class="bouton bouton--petit">Masquer cette date</button><?php endif; ?>
+        </form>
       </li>
     <?php endforeach; ?>
     </ul>

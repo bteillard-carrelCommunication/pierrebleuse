@@ -3,7 +3,7 @@
 Ce chapitre décrit tout ce qui relie le système à l'extérieur, et le contrat entre le site et Pupitre.
 
 - [A. Principes communs](#a-principes-communs)
-- [B. Applications externes](#b-applications-externes) : Anthropic, Mailjet, Metricool, IMAP, flux d'actualités, pages web, YouTube, cron, outils système
+- [B. Applications externes](#b-applications-externes) : Anthropic, Mailjet, Metricool, IMAP, flux d'actualités, pages web, YouTube, cron, outils système, Google Analytics
 - [C. Contrat entre le site et Pupitre](#c-contrat-entre-le-site-et-pupitre) : fichiers de données, zones statiques, version
 - [D. Points d'entrée publics de Pupitre](#d-points-dentrée-publics-de-pupitre)
 - [E. Variables d'environnement](#e-variables-denvironnement)
@@ -22,8 +22,8 @@ Ce chapitre décrit tout ce qui relie le système à l'extérieur, et le contrat
   l'environnement du processus (`getenv`), puis sur la valeur par défaut du code.
 - **Journaux** : fichiers `pupitre/stockage/journaux/<nom>.log` (`journal_fichier()`), table `journal` (`journaliser()`), table
   `appels_ia`, table `courriers`. Ni clé, ni contenu envoyé à l'IA, ni réponse brute d'un service n'y sont écrits.
-- **Faux services d'essai** : `pupitre/tests/faux-services.py` et `faux-metricool.py` simulent Metricool, le flux d'actualités, des
-  pages web et l'API de l'IA sur `127.0.0.1`. Ils se branchent par des variables réservées aux essais (§ E.2).
+- **Faux services d'essai** : `pupitre/tests/faux-services.py`, `faux-metricool.py` et `faux-analytics.py` simulent Metricool, le flux
+  d'actualités, des pages web, l'API de l'IA et Google Analytics sur `127.0.0.1`. Ils se branchent par des variables réservées aux essais (§ E.2).
 
 ---
 
@@ -90,18 +90,29 @@ Trois usages, trois contrats. Authentification commune : HTTP Basic `MAILJET_CLE
 
 **a) Envoi des mails** — `pupitre/inclus/mail.php:envoyer_mail()`
 
+En mode test des mails (`mails_mode()`, réglage `mails_mode`), `Subject` est précédé de « [test] » ; les destinataires ne changent pas.
+De même pour une lettre envoyée à la liste de test (brouillon de campagne, usage c). Les inscriptions du site entrent dans la liste
+du mode actif (`contactslist/<liste>/managecontact`) : celle des abonnés (`MAILJET_LISTE_ID`) ou la liste de test (réglage
+`mailjet_liste_test`). Voir le chapitre 04, § N ter.
+
 | | |
 |---|---|
 | Adresse | `POST https://api.mailjet.com/v3.1/send` |
 | Envoyé | `{ Messages: [ { From{Email, Name}, To[{Email, Name}], Subject, TextPart, HTMLPart, ReplyTo? } ] }`. `From` = `MAIL_EXPEDITEUR`, `MAIL_EXPEDITEUR_NOM` |
 | Reçu | le code HTTP et `Messages[0].To[0].MessageID`, gardé pour le suivi |
 | Délai | 15 s, aucune reprise |
-| Mails concernés | lien de connexion ou de mot de passe ; demande et décision de validation d'un aperçu ; invitation à déposer des images ; mails aux inscrits de la lettre (bienvenue, déjà inscrit) ; « article attendu paru » de la veille |
+| Mails concernés | lien de connexion ou de mot de passe ; demande et décision de validation d'un aperçu ; invitation à déposer des images ; mails aux inscrits de la lettre (bienvenue, déjà inscrit, à confirmer) ; « article attendu paru » de la veille ; point de l'équipe. Leur registre : `MAILS` (`inclus/mails_textes.php`) |
 | Sans configuration | le message entier est écrit dans `stockage/journaux/mails.log`, statut `non_envoye` |
 | Adresses d'essai | les domaines `test`, `example`, `invalid`, `localhost`, `example.com/.org/.net` ne reçoivent **jamais** rien (`MAIL_DOMAINES_ESSAI`) |
 | Trace | `mails.log` ; table `courriers` (`sens = 'envoye'`), sans le texte si l'option `secret` est posée |
 
-Le gabarit des mails charge le logo à `APP_URL/ressources/marque/mailing/…` : Pupitre doit être joignable publiquement pour qu'il s'affiche.
+Depuis la version 1.9 (13/12/2026), **un seul gabarit** (`mail_gabarit()`) habille tous les mails, à la charte du **site** : en-tête
+à la couleur de fond du site (`couleur_fond_publiee()`, à défaut `couleur_fond()`), logo du site (`MAIL_LOGO_SITE`), polices du
+site (`MAIL_POLICES_SITE`, repli Georgia et Helvetica), pied fixe (`MAIL_PIED`, lien `MAIL_CARREL`). Le logo et les polices sont
+chargés à l'adresse du **site** (`site_adresse()`) : le site doit être joignable publiquement pour qu'ils s'affichent. Une
+messagerie ne charge une police d'un autre domaine que si le serveur l'y autorise (`Access-Control-Allow-Origin`) : c'est le
+rôle de `assets/polices/.htaccess` (Apache, `mod_headers`) ; derrière un nginx qui sert les fichiers lui-même, la même en-tête
+est à poser dans sa configuration. Sans elle, le mail s'affiche dans les polices de repli.
 
 **b) Suivi du devenir des mails** — `pupitre/inclus/courrier.php:courrier_suivre_envois()`
 
@@ -147,6 +158,9 @@ Deux limites à connaître :
   Pupitre ne la retire pas de la liste Mailjet.
 
 ### B.3 Metricool
+
+En mode test (`metricool_mode()`), le texte envoyé (`text`) finit par « #test » (`publication_texte_envoye()`) ; vers les vrais
+comptes, jamais.
 
 **Par défaut, Pupitre lit Metricool et n'y écrit rien.** Depuis la version 1.5, un pilote peut ouvrir l'écriture : une action peut
 alors être programmée depuis sa fiche (voir « Écriture » plus bas). Sans cela, la programmation se fait dans Metricool.
@@ -280,6 +294,32 @@ tâches n'avancent que quand quelqu'un ouvre le tableau de bord.
 | `php` en ligne de commande | lancer `cron/taches.php` en arrière-plan depuis le web (`taches_lancer_en_fond()`) | variable `PHP_CLI`, puis le binaire courant et ses voisins | la tâche attend le prochain tour de cron, l'écran le dit |
 
 Les arguments passent tous par `escapeshellarg`. Réglages › « Ce poste » affiche les versions trouvées (`analyse_versions()`).
+
+### B.10 Google Analytics (lecture seule, depuis la 1.9)
+
+**Pupitre lit Google Analytics et n'y écrit rien. Il ne mesure rien lui-même et ne pose aucun traceur sur le site** : il montre,
+sur l'écran « Statistiques du site » (`pages/site/statistiques.php`, droit `site.voir`), ce qu'une propriété GA4 a mesuré. La
+mesure (la balise « G-… » sur les pages du site, et le recueil du consentement qu'elle impose) n'est pas faite par ce module.
+
+| | |
+|---|---|
+| Code | `pupitre/inclus/analytics.php` |
+| API | Google Analytics Data API v1beta, `POST https://analyticsdata.googleapis.com/v1beta/properties/<numéro>:batchRunReports` |
+| Authentification | compte de service Google : JWT signé RS256 par la clé du compte, échangé contre un jeton d'une heure (`https://oauth2.googleapis.com/token`, portée `analytics.readonly`) |
+| Réglages | `GA_PROPRIETE` (numéro de la propriété GA4, pas l'identifiant « G-… ») et `GA_CLE` (chemin du fichier JSON de la clé) dans `pupitre/.env` |
+| Côté Google | activer « Google Analytics Data API » dans le projet du compte de service ; ajouter l'adresse du compte de service comme **Lecteur** de la propriété |
+| Dépendances PHP | `curl`, `openssl` ; `intl` facultative (noms des pays en français, sinon en anglais) |
+
+- **Un appel par lecture** : cinq rapports dans la même demande (totaux de la période et de la période précédente, visites par
+  jour, pages, pays, canaux). La période s'arrête la veille.
+- **Cache** : le jeton et les chiffres sont gardés dans `pupitre/stockage/cache/` (`ga-jeton-*.json`, `ga-stats-*.json`), une
+  heure pour les chiffres. « Relire maintenant » force une lecture. Une erreur n'est pas gardée et n'efface pas les chiffres gardés.
+- **Erreurs** : dites en clair sur l'écran (accès refusé avec l'adresse à ajouter comme lecteur, API non activée, propriété
+  inconnue, quota), et notées dans `erreurs.log` sans le détail de la réponse.
+- **La clé du compte de service** est un secret : jamais versionnée, jamais dans un paquet de dépôt, jamais affichée (l'écran ne
+  cite que l'adresse du compte). La poser hors de la racine web, ou dans `pupitre/stockage/` (fermé au web), lisible par PHP seul.
+- **Essais** : `pupitre/tests/faux-analytics.py` (fausse API) et `pupitre/tests/analytics.py`. Jamais éprouvé contre le vrai
+  Google à ce jour : la première liaison réelle est à vérifier sur l'écran.
 
 ---
 
@@ -463,6 +503,7 @@ Fichier `pupitre/.env`, modèle `pupitre/.env.exemple`. **Jamais dans git, jamai
 | `MAILJET_LISTE_ID` | identifiant numérique de la liste de contacts | non : vide, les inscrits restent dans Pupitre |
 | `IMAP_HOTE`, `IMAP_PORT`, `IMAP_UTILISATEUR`, `IMAP_MOT_DE_PASSE`, `IMAP_DOSSIER` | boîte de l'expéditeur | non |
 | `METRICOOL_JETON`, `METRICOOL_UTILISATEUR` | lecture de Metricool | non |
+| `GA_PROPRIETE`, `GA_CLE` | lecture de Google Analytics : numéro de la propriété GA4, chemin du fichier de clé du compte de service (§ B.10) | non : sans elles, l'écran des statistiques donne la marche à suivre |
 | `CRON_CLE` | clé de `cron.php` (16 caractères au moins) | non : vide, l'adresse répond 404 |
 | `PHP_CLI`, `PYTHON3`, `FFMPEG` | chemins des outils, s'ils ne sont pas trouvés seuls | non |
 | `ESSAIS_RESEAU_LOCAL` | `1` avec `APP_ENV=dev` : la lecture de pages peut joindre `127.0.0.1` | **jamais sur un serveur** |
@@ -476,8 +517,9 @@ Fichier `pupitre/.env`, modèle `pupitre/.env.exemple`. **Jamais dans git, jamai
 | `VEILLE_FLUX_URL` | autre adresse du flux d'actualités | aucun |
 | `MAILJET_URL` | autre hôte, pour le seul suivi des messages | aucun |
 | `IMAP_SECURITE` | `aucune` ouvre la connexion en clair | aucun |
+| `GA_URL` | fausse API de Google Analytics | acceptée seulement en `http://127.0.0.1:<port>` (comme l'adresse du jeton lue dans la clé) |
 
-Ces cinq variables ne doivent jamais figurer dans le `.env` d'un serveur. La page de contrôle du déploiement ne les vérifie pas
+Ces six variables ne doivent jamais figurer dans le `.env` d'un serveur. La page de contrôle du déploiement ne les vérifie pas
 (seule `ESSAIS_RESEAU_LOCAL` l'est) : c'est un point à durcir (chapitre 06).
 
 ### E.3 Effets du mode `dev`

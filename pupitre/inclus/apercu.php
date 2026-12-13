@@ -306,14 +306,10 @@ function apercu_inviter(array $a, int $compte_id): array
     if ($v) bd_modifier('apercus_validations', $d, ['id' => $v['id']]);
     else $v = ['id' => bd_inserer('apercus_validations', $d + ['apercu_id' => $a['id'], 'compte_id' => $c['id']])];
     $moi = compte();
-    $texte = "Bonjour " . $c['nom'] . ",\n\n"
-        . ($moi ? $moi['nom'] : 'L\'équipe') . " vous propose de découvrir les évolutions du site" . (reglage('artiste_nom') !== '' ? ' de ' . reglage('artiste_nom') : '') . " avant leur publication : « " . $a['titre'] . " ».\n\n"
-        . (trim((string) $a['note']) !== '' ? trim((string) $a['note']) . "\n\n" : '')
-        . "Le lien ci-dessous ouvre l'aperçu du site. Une fois que vous l'aurez parcouru, le bouton « Valider », en bas de l'écran, vous permettra de donner votre accord ou de demander des corrections.\n\n"
-        . $lien . "\n\n"
-        . "Ce lien vous est personnel : ne le transférez pas. L'aperçu est consultable jusqu'au " . horodatage_fr($a['expire_le']) . ".\n";
-    envoyer_mail($c['email'], $c['nom'], 'Aperçu à valider : ' . $a['titre'], $texte, [
-        'titre' => 'Un aperçu attend votre validation', 'bouton' => ['Ouvrir l\'aperçu', $lien], 'nature' => 'apercu', 'objet' => ['apercus', (int) $a['id']], 'secret' => true,
+    $t = mail_textes('apercu_demande', ['nom' => $c['nom'], 'demandeur' => $moi ? $moi['nom'] : 'L\'équipe', 'artiste' => reglage('artiste_nom') ?: 'Pierre Bleuse', 'apercu' => $a['titre'],
+        'note' => trim((string) $a['note']), 'expire' => horodatage_fr($a['expire_le']), 'lien' => $lien]);
+    envoyer_mail($c['email'], $c['nom'], $t['sujet'], $t['texte'], [
+        'titre' => $t['titre'], 'bouton' => [$t['bouton'], $lien], 'nature' => 'apercu', 'objet' => ['apercus', (int) $a['id']], 'secret' => true,
         'repondre_a' => $moi['email'] ?? '',
     ]);
     journaliser('envoi', 'apercu', (int) $a['id'], 'Aperçu « ' . $a['titre'] . ' » : demande de validation à ' . $c['nom'], null, ['destinataire' => $c['nom'] . ' (' . adresse_masquee($c['email']) . ')']);
@@ -362,11 +358,8 @@ function validation_decider(array $v, string $decision, string $remarques): void
     if (!$pilotes) $pilotes = bd_lignes("SELECT nom, email FROM comptes WHERE role = 'pilote' AND actif = 1");
     $lien = adresse_pupitre() . '/index.php?page=apercu&id=' . (int) $a['id'];
     foreach ($pilotes as $p) {
-        envoyer_mail($p['email'], $p['nom'], ($valide ? 'Aperçu validé : ' : 'Corrections demandées : ') . $a['titre'],
-            "Bonjour " . $p['nom'] . ",\n\n" . $v['nom'] . ($valide ? " a validé l'aperçu « " : " demande des corrections sur l'aperçu « ") . $a['titre'] . " », le " . horodatage_fr($d['decide_le']) . ".\n\n"
-            . ($d['remarques'] !== '' ? "Ses remarques :\n" . $d['remarques'] . "\n\n" : '')
-            . ($valide ? "Le procès-verbal de validation est dans Pupitre. Vous pouvez publier." : "Rien n'est publié : l'aperçu reste consultable, et un nouvel aperçu pourra lui être envoyé après correction.") . "\n\n" . $lien . "\n",
-            ['titre' => $valide ? 'Aperçu validé' : 'Corrections demandées', 'bouton' => [$valide ? 'Voir le procès-verbal' : 'Voir les remarques', $lien], 'nature' => 'apercu', 'objet' => ['apercus', (int) $a['id']]]);
+        $t = mail_textes($valide ? 'apercu_valide' : 'apercu_corrections', ['nom' => $p['nom'], 'valideur' => $v['nom'], 'apercu' => $a['titre'], 'date' => horodatage_fr($d['decide_le']), 'remarques' => $d['remarques'], 'lien' => $lien]);
+        envoyer_mail($p['email'], $p['nom'], $t['sujet'], $t['texte'], ['titre' => $t['titre'], 'bouton' => [$t['bouton'], $lien], 'nature' => 'apercu', 'objet' => ['apercus', (int) $a['id']]]);
     }
     $GLOBALS['donnees_modifiees'] = true;
 }

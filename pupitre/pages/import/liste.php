@@ -23,7 +23,7 @@ $imports = bd_lignes('SELECT i.*, c.nom AS par FROM imports i LEFT JOIN comptes 
 $statuts = ['depose' => ['déposé', ''], 'lecture' => ['lecture en cours', 'puce--accent'], 'a_valider' => ['à valider', 'puce--alerte'], 'termine' => ['terminé', 'puce--ok'], 'echec' => ['échec', 'puce--erreur']];
 ?>
 <div class="titre"><h1>Extrait de l'agence</h1></div>
-<p class="intro">Déposez l'extrait que tient l'agence artistique. L'IA le lit et propose des engagements ; le programme les compare à l'agenda ; vous validez, ligne par ligne ou en bloc. Rien n'entre dans l'agenda avant. Une date validée y entre « connue » : elle ne sort pas sur le site.</p>
+<p class="intro">Déposez l'extrait que tient l'agence artistique. L'IA le lit et propose des engagements ; le programme les compare à l'agenda ; vous validez, ligne par ligne ou en bloc. Rien n'entre dans l'agenda avant. Un concert nouveau y entre « à valider » : il ne sort pas sur le site.</p>
 <?php if (!ia_configuree()): ?><p class="message message--alerte">La clé de l'API n'est pas renseignée (ANTHROPIC_API_KEY dans pupitre/.env) : la lecture échouera tant qu'elle manque.</p><?php endif; ?>
 
 <div class="deux">

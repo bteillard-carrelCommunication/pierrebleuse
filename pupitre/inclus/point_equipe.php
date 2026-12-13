@@ -6,7 +6,7 @@
  *
  * Ce qu'il contient aujourd'hui, par rubriques (POINT_RUBRIQUES), chacune pouvant être décochée :
  *   dates          les dates des N prochains mois (3 par défaut), mois par mois, avec leur statut. C'est un mail
- *                  INTERNE : il montre aussi les dates « connues » et « sous embargo », marquées comme telles ;
+ *                  INTERNE : il montre aussi les concerts « à valider » et « sous embargo », et les dates masquées, marqués comme tels ;
  *   publications   les publications et lettres prévues dans les sept jours ;
  *   vigilance      les points de vigilance du tableau de bord (alertes prioritaires ouvertes).
  * Ajouter une rubrique : une entrée dans POINT_RUBRIQUES, ses données dans point_donnees(), son rendu dans
@@ -79,7 +79,7 @@ function point_donnees(?array $reglages = null): array
                 'date' => (string) $x['date'], 'heure' => (string) ($x['heure'] ?? ''),
                 'titre' => preg_replace('/\*/', '', (string) $x['titre_en']), 'ensemble' => (string) $x['ensemble_en'],
                 'salle' => (string) $x['lieu_salle'], 'ville' => (string) $x['lieu_ville'], 'pays' => (string) $x['lieu_pays'],
-                'statut' => (string) $x['statut'], 'une' => !empty($x['temps_fort']), 'depublie' => empty($x['publie']),
+                'statut' => (string) $x['statut'], 'masquee' => date_masquee($x), 'une' => !empty($x['temps_fort']), 'depublie' => empty($x['publie']),
                 'publication' => (string) ($x['publication'] ?? ($x['publie'] ? 'publie' : 'non_publie')), 'publier_le' => (string) ($x['publier_le'] ?? ''),
                 'concert_id' => (int) $x['concert_id'],
             ];
@@ -108,33 +108,40 @@ function point_ligne_date(array $x): array
     $quand = date_fr($x['date'], true, false) . ($x['heure'] !== '' ? ', ' . heure_fr($x['heure']) : '');
     $quoi = $x['titre'] . ($x['ensemble'] !== '' && normaliser($x['ensemble']) !== normaliser($x['titre']) ? ' · ' . $x['ensemble'] : '');
     $ou = implode(', ', array_filter([$x['salle'], $x['ville'], $x['pays']]));
-    $etat = STATUTS[$x['statut']] ?? $x['statut'];
+    // (13/12/2026) un seul statut, celui du concert ; une date peut seulement être masquée
     $publication = $x['publication'] ?? ($x['depublie'] ? 'non_publie' : 'publie');
-    $notes = array_filter([$x['statut'] === 'embargo' ? 'ne pas diffuser' : '', $x['statut'] === 'connue' ? 'pas encore annoncée' : '', $x['une'] ? 'à la une' : '',
-        $publication !== 'publie' ? 'concert ' . mb_strtolower(PUBLICATIONS[$publication] ?? $publication) : '']);
+    $etat = PUBLICATIONS[$publication] ?? $publication;
+    $notes = array_filter([$publication === 'embargo' ? 'ne pas diffuser' : '', $publication === 'a_valider' ? 'pas encore publié' : '', !empty($x['masquee']) ? 'date masquée sur le site' : '', $x['une'] ? 'à la une' : '']);
     return [$quand, $quoi, $ou, $etat, implode(' ; ', $notes)];
+}
+
+/**
+ * Les textes du point (13/12/2026) : objet, titre, texte d'introduction, texte de fin, libellé du bouton. Ils se saisissent
+ * sur l'écran du point et restent en mémoire (inclus/mails_textes.php, mail « point ») ; Pupitre n'y pose que ses
+ * informations : {{artiste}}, {{date}}, {{jour}}, {{bilan}}. Les rubriques et leurs données, elles, viennent de Pupitre.
+ */
+function point_textes(array $d): array
+{
+    $n = array_sum(array_map('count', $d['dates']));
+    $bilan = in_array('dates', $d['rubriques'], true) ? ($n ? ucfirst(pluriel($n, 'date', 'dates')) : 'Aucune date') . ' d\'ici au ' . date_fr($d['au']) : '';
+    return mail_textes('point', ['artiste' => reglage('artiste_nom'), 'date' => date_fr($d['du']), 'jour' => date_fr($d['du'], true), 'bilan' => $bilan,
+        'lien' => adresse_pupitre() !== '' ? adresse_pupitre() . '/index.php' : '']);
 }
 
 function point_sujet(array $d): string
 {
-    $artiste = reglage('artiste_nom');
-    return 'Point de l\'équipe' . ($artiste !== '' ? ' · ' . $artiste : '') . ' · ' . date_fr($d['du']);
+    return point_textes($d)['sujet'];
 }
 
 function point_intro(array $d): string
 {
-    $n = array_sum(array_map('count', $d['dates']));
-    $s = 'Voici le point du ' . date_fr($d['du'], true) . '.';
-    if (in_array('dates', $d['rubriques'], true)) {
-        $s .= ' ' . ($n ? ucfirst(pluriel($n, 'date', 'dates')) . ' d\'ici au ' . date_fr($d['au']) . '.' : 'Aucune date d\'ici au ' . date_fr($d['au']) . '.');
-    }
-    return $s . ' Ce message est interne à l\'équipe : il nomme aussi des dates qui ne sont pas encore publiques.';
+    return point_textes($d)['texte'];
 }
 
 /** Le point en texte seul (partie texte du mail, aperçu en clair). */
 function point_texte(array $d): string
 {
-    $l = [point_intro($d), ''];
+    $l = point_intro($d) !== '' ? [point_intro($d), ''] : [];
     if (in_array('dates', $d['rubriques'], true)) {
         $l[] = 'LES DATES DES ' . ($d['mois'] > 1 ? $d['mois'] . ' PROCHAINS MOIS' : 'QUATRE PROCHAINES SEMAINES');
         if (!$d['dates']) $l[] = 'Aucune date sur la période.';
@@ -166,38 +173,39 @@ function point_texte(array $d): string
 /** Les rubriques en HTML, pour le corps du mail (styles en ligne : les messageries ne lisent rien d'autre). */
 function point_html(array $d): string
 {
-    $police = 'font-family:Manrope,Arial,Helvetica,sans-serif';
-    $titre = fn(string $s) => '<h2 style="margin:26px 0 10px;font-family:Outfit,Arial,Helvetica,sans-serif;font-size:19px;line-height:1.2;font-weight:bold;color:#12263F">' . e($s) . '</h2>';
-    $vide = fn(string $s) => '<p style="margin:0 0 12px;' . $police . ';font-size:15px;line-height:1.5;color:#586273">' . e($s) . '</p>';
-    $couleurs = ['connue' => ['#EEF1F5', '#586273'], 'embargo' => ['#FCE9D9', '#8A3A07'], 'annoncee' => ['#E3F1E7', '#1F5F37'], 'publiee' => ['#E3F1E7', '#1F5F37']];
+    $c = mail_charte();
+    $police = 'font-family:' . $c['sans'];
+    $titre = fn(string $s) => '<h2 style="margin:28px 0 10px;font-family:' . $c['serif'] . ';font-size:21px;line-height:1.25;font-weight:400;color:' . $c['fond'] . '">' . e($s) . '</h2>';
+    $vide = fn(string $s) => '<p style="margin:0 0 12px;' . $police . ';font-size:15px;line-height:1.5;color:' . $c['doux'] . '">' . e($s) . '</p>';
+    $couleurs = ['a_valider' => ['#FCE9D9', '#8A3A07'], 'embargo' => ['#E6ECF5', '#12263F'], 'publie' => ['#E3F1E7', '#1F5F37'], 'non_publie' => ['#EEF1F5', '#586273']];
     $s = '';
     if (in_array('dates', $d['rubriques'], true)) {
         $s .= $titre($d['mois'] > 1 ? 'Les dates des ' . $d['mois'] . ' prochains mois' : 'Les dates du mois qui vient');
         if (!$d['dates']) $s .= $vide('Aucune date sur la période.');
         foreach ($d['dates'] as $mois => $lignes) {
-            $s .= '<p style="margin:16px 0 6px;' . $police . ';font-size:12px;line-height:1.3;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:#B84E0C">' . e(mois_fr($mois)) . '</p>'
+            $s .= '<p style="margin:16px 0 6px;' . $police . ';font-size:12px;line-height:1.3;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:' . $c['doux'] . '">' . e(mois_fr($mois)) . '</p>'
                 . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">';
             foreach ($lignes as $x) {
                 [$quand, $quoi, $ou, $etat, $notes] = point_ligne_date($x);
-                [$fond, $encre] = $couleurs[$x['statut']] ?? ['#EEF1F5', '#586273'];
-                $s .= '<tr><td valign="top" style="padding:9px 12px 9px 0;border-top:1px solid #EAE3D9;' . $police . ';font-size:14px;line-height:1.45;color:#12263F;width:34%"><strong>' . e($quand) . '</strong></td>'
-                    . '<td valign="top" style="padding:9px 0;border-top:1px solid #EAE3D9;' . $police . ';font-size:14px;line-height:1.45;color:#12263F">' . e($quoi)
-                    . ($ou !== '' ? '<br><span style="color:#586273">' . e($ou) . '</span>' : '')
+                [$fond, $encre] = $couleurs[$x['publication'] ?? 'publie'] ?? ['#EEF1F5', '#586273'];
+                $s .= '<tr><td valign="top" style="padding:9px 12px 9px 0;border-top:1px solid ' . $c['trait'] . ';' . $police . ';font-size:14px;line-height:1.45;color:' . $c['texte'] . ';width:34%"><strong>' . e($quand) . '</strong></td>'
+                    . '<td valign="top" style="padding:9px 0;border-top:1px solid ' . $c['trait'] . ';' . $police . ';font-size:14px;line-height:1.45;color:' . $c['texte'] . '">' . e($quoi)
+                    . ($ou !== '' ? '<br><span style="color:' . $c['doux'] . '">' . e($ou) . '</span>' : '')
                     . '<br><span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:10px;background:' . $fond . ';color:' . $encre . ';font-size:12px;line-height:1.4">' . e($etat) . '</span>'
-                    . ($notes !== '' ? ' <span style="color:#586273;font-size:12px">' . e($notes) . '</span>' : '') . '</td></tr>';
+                    . ($notes !== '' ? ' <span style="color:' . $c['doux'] . ';font-size:12px">' . e($notes) . '</span>' : '') . '</td></tr>';
             }
             $s .= '</table>';
         }
     }
-    $liste = function (array $lignes) use ($police): string {
+    $liste = function (array $lignes) use ($police, $c): string {
         $x = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">';
-        foreach ($lignes as $l) $x .= '<tr><td style="padding:8px 0;border-top:1px solid #EAE3D9;' . $police . ';font-size:14px;line-height:1.45;color:#12263F">' . $l . '</td></tr>';
+        foreach ($lignes as $l) $x .= '<tr><td style="padding:8px 0;border-top:1px solid ' . $c['trait'] . ';' . $police . ';font-size:14px;line-height:1.45;color:' . $c['texte'] . '">' . $l . '</td></tr>';
         return $x . '</table>';
     };
     if (in_array('publications', $d['rubriques'], true)) {
         $s .= $titre('Publications et lettres prévues dans les sept jours');
         $s .= $d['publications'] ? $liste(array_map(fn($p) => '<strong>' . e(date_fr($p['prevue_le'], true, false)) . '</strong> · ' . e($p['canal']) . ' : ' . e($p['titre'] !== '' ? $p['titre'] : '(sans titre)')
-            . ' <span style="color:#586273;font-size:12px">' . e($p['statut']) . '</span>', $d['publications'])) : $vide('Rien de prévu.');
+            . ' <span style="color:' . $c['doux'] . ';font-size:12px">' . e($p['statut']) . '</span>', $d['publications'])) : $vide('Rien de prévu.');
     }
     if (in_array('vigilance', $d['rubriques'], true)) {
         $s .= $titre('Points de vigilance');
@@ -215,13 +223,15 @@ function point_envoyer(?array $destinataires = null): array
     $r = point_reglages();
     $destinataires = $destinataires ?? $r['destinataires'];
     $d = point_donnees($r);
-    $sujet = point_sujet($d);
+    $t = point_textes($d);
     $texte = point_texte($d);
-    $html = mail_gabarit('Point de l\'équipe', point_intro($d), ['corps_html' => point_html($d), 'bouton' => adresse_pupitre() !== '' ? ['Ouvrir Pupitre', adresse_pupitre() . '/index.php'] : null,
-        'pied' => 'Message interne, envoyé par Pupitre aux membres de l\'équipe. Pour ne plus le recevoir, demandez à être retiré de la liste (Pupitre › Point de l\'équipe).']);
+    $lien = adresse_pupitre() !== '' ? adresse_pupitre() . '/index.php' : '';
+    $o = ['titre' => $t['titre'], 'corps_html' => point_html($d), 'fin' => $t['fin'] ?? '', 'bouton' => $lien !== '' && $t['bouton'] !== '' ? [$t['bouton'], $lien] : null, 'nature' => 'point'];
+    // le message HTML reprend le texte d'introduction (et non tout le texte seul, qui porte aussi les rubriques)
+    $o['html'] = mail_gabarit($t['titre'], $t['texte'], $o);
     $bilan = ['envoyes' => 0, 'echecs' => 0, 'adresses' => count($destinataires)];
     foreach ($destinataires as $a) {
-        $ok = envoyer_mail($a, '', $sujet, $texte, ['html' => $html, 'nature' => 'point']);
+        $ok = envoyer_mail($a, '', $t['sujet'], $texte, $o);
         $bilan[$ok ? 'envoyes' : 'echecs']++;
     }
     return $bilan;

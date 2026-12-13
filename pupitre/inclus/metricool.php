@@ -443,6 +443,8 @@ function controle_reseau_lisible(string $reseau): bool
 /** Texte ramené à ce qui se compare (minuscules, sans ponctuation, espaces simples), coupé à $n caractères. */
 function post_texte_comparable(?string $texte, int $n = 160): string
 {
+    // « #test », ajouté aux publications envoyées vers les comptes de test, n'est pas une différence de texte
+    $texte = preg_replace('/(^|\s)#test(?=\s|$)/iu', ' ', (string) $texte);
     return mb_substr(trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower((string) $texte))), 0, $n);
 }
 

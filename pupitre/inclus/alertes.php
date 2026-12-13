@@ -24,7 +24,7 @@ const TYPES_ALERTE = [
     'communication' => 'Concert sans communication',
     'source' => 'Annoncée sans lien source',
     'lieu' => 'Salle, ville ou heure manquante',
-    'connue' => 'Date passée restée « connue »',
+    'connue' => 'Date passée jamais publiée',
     'doublon' => 'Doublon probable',
     'orchestre' => 'Orchestre non référencé',
     'apercu' => 'Aperçu du site',
@@ -74,13 +74,12 @@ function alertes_calculer(): array
                 $manques = array_keys(array_filter(['salle' => $r['lieu_salle'] === '', 'ville' => $r['lieu_ville'] === '', 'heure' => !$r['heure']]));
                 if ($manques) $par_concert[$r['concert_id']][] = [$titre, $manques, $lien];
             }
-            if ($r['statut'] === 'annoncee' && $r['lien_source'] === '') $ajouter('source', 'r' . $r['id'], $titre . ' : annoncée sans lien source.', $lien);
+            if ($r['statut'] === 'annoncee' && $r['lien_source'] === '') $ajouter('source', 'r' . $r['id'], $titre . ' : publiée sans lien source (la page de l\'organisateur).', $lien);
         }
-        if ($r['statut'] === 'embargo' && $r['embargo_le'] && $r['embargo_le'] <= $jour) {
-            $ajouter('embargo', 'r' . $r['id'], $titre . ' : l\'embargo est levé depuis le ' . date_fr($r['embargo_le']) . '. Annoncez la date, ou repoussez l\'échéance.', $lien, 'prioritaire');
-        }
-        if ($r['statut'] === 'connue' && $r['date'] < $jour) {
-            $ajouter('connue', 'r' . $r['id'], $titre . ' : date passée, restée « connue ».', $lien);
+        // (13/12/2026) plus d'embargo ni de statut par date : une date passée que le site n'a jamais montrée, parce que son
+        // concert n'a pas été publié (une date masquée, elle, l'est par choix)
+        if ($r['statut'] === 'connue' && $r['date'] < $jour && !date_masquee($r) && $r['type'] !== 'disque') {
+            $ajouter('connue', 'r' . $r['id'], $titre . ' : date passée, jamais publiée (concert « ' . mb_strtolower(PUBLICATIONS[$r['publication']] ?? 'à valider') . ' »).', $lien);
         }
     }
     foreach ($par_concert as $id => $lignes) {
@@ -121,12 +120,6 @@ function alertes_calculer(): array
         if ($etat['ecarts'] > 0) $ajouter('site', 'ecarts', pluriel($etat['ecarts'], 'écart', 'écarts') . ' entre Pupitre et le site : une publication est à faire.', 'page=site');
     } catch (Throwable $e) {
         $ajouter('technique', 'racine', 'Le site est introuvable : vérifiez sa racine dans les réglages.', 'page=reglages', 'prioritaire');
-    }
-
-    // échéances à venir : un embargo qui se lève dans la semaine
-    foreach (bd_lignes("SELECT r.id, r.date, r.embargo_le, r.concert_id, c.titre_en FROM representations r JOIN concerts c ON c.id = r.concert_id
-                        WHERE r.statut = 'embargo' AND r.embargo_le > ? AND r.embargo_le <= ? ORDER BY r.embargo_le", [$jour, ajouter_jours($jour, 7)]) as $r) {
-        $ajouter('echeance', 'r' . $r['id'], '« ' . $r['titre_en'] . ' », ' . date_fr($r['date']) . ' : l\'embargo se lève le ' . date_fr($r['embargo_le']) . '.', 'page=concert&id=' . $r['concert_id'], 'info');
     }
 
     // publication des concerts (07/12/2026) : ce qui attend une validation ; une publication programmée dans la semaine

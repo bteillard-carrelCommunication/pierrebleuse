@@ -93,7 +93,7 @@ def action(canal, texte='Tonight in Madrid: Ravel and Debussy.', dans='+3 days',
 
 
 def lire(i):
-    return phpj("echo json_encode(bd_ligne('SELECT statut, reference_externe, marque, metricool_le, metricool_etat FROM communications WHERE id = ?', [%d]));" % i)
+    return phpj("echo json_encode(bd_ligne('SELECT statut, texte, reference_externe, marque, metricool_le, metricool_etat FROM communications WHERE id = ?', [%d]));" % i)
 
 
 def nettoyer():
@@ -137,7 +137,11 @@ def main():
         verifier(r['ok'] and len(c) == 1, 'une action Facebook part : un seul post créé', (r, len(c)))
         p = c[-1] if c else {}
         verifier(p.get('blogId') == '222', '… vers la marque du mode actif (test)', p.get('blogId'))
-        verifier(p.get('providers') == [{'network': 'facebook'}] and p.get('text') == 'Tonight in Madrid: Ravel and Debussy.' and p.get('draft') is False and p.get('autoPublish') is True and p.get('facebookData') == {'type': 'POST'}, '… avec le réseau, le texte, sans brouillon', p)
+        verifier(p.get('providers') == [{'network': 'facebook'}] and p.get('text') == 'Tonight in Madrid: Ravel and Debussy.\n\n#test' and p.get('draft') is False and p.get('autoPublish') is True and p.get('facebookData') == {'type': 'POST'}, '… avec le réseau, le texte suivi de « #test » (comptes de test), sans brouillon', p)
+        verifier(l['texte'] == 'Tonight in Madrid: Ravel and Debussy.', '… le texte de l\'action, dans Pupitre, ne change pas', l.get('texte'))
+        t = phpj("echo json_encode([publication_texte_envoye('Ce soir.', 'reel'), publication_texte_envoye('Ce soir.', 'test'), publication_texte_envoye('Ce soir. #Test', 'test'), publication_texte_envoye('Ce soir #testament', 'test'), publication_texte_envoye('', 'test'),"
+                 " post_similarite('Tonight in Madrid: Ravel and Debussy.', \"Tonight in Madrid: Ravel and Debussy.\\n\\n#test\")]);")
+        verifier(t == ['Ce soir.', 'Ce soir.\n\n#test', 'Ce soir. #Test', 'Ce soir #testament\n\n#test', '#test', 100], '« #test » : jamais vers les vrais comptes, une seule fois vers les comptes de test ; le contrôle de parution n\'y voit pas une différence de texte', t)
         d = p.get('publicationDate') or {}
         verifier(bool(re.match(r'^\d{4}-\d\d-\d\dT18:30:00$', d.get('dateTime', ''))) and d.get('timezone') == phpj("echo json_encode(metricool_fuseau());"), '… à la date prévue, heure locale et fuseau à part', d)
         verifier(l['statut'] == 'programmee' and l['reference_externe'] == 'mc:%d' % p.get('id', 0) and l['marque'] == '222' and l['metricool_etat'] == 'programmee' and l['metricool_le'], 'l\'action devient « programmée », avec sa référence et sa marque', l)

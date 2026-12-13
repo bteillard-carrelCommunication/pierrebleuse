@@ -188,6 +188,17 @@ function etiquette_statut(string $statut): string
 }
 
 /**
+ * La marque propre à une date, à côté du statut de son concert (13/12/2026 : c'est tout ce qu'une date porte en propre) :
+ * « date masquée » (elle ne sort pas sur le site), « date annulée » (extrait de l'agence). Vide pour une date ordinaire.
+ */
+function etiquette_date(array $r): string
+{
+    if (($r['statut'] ?? '') === 'annulee') return '<span class="puce puce--erreur" title="Annulée d\'après l\'extrait de l\'agence : elle ne sort pas sur le site. Elle se rétablit sur la fiche du concert.">date annulée</span>';
+    if (date_masquee($r)) return '<span class="puce" title="Cette date ne sort pas sur le site. Elle s\'affiche de nouveau depuis la fiche du concert.">date masquée</span>';
+    return '';
+}
+
+/**
  * Statut de publication d'un concert ou d'une période (PUBLICATIONS, inclus/agenda.php) : une puce, le sens en infobulle ;
  * sous embargo avec une échéance, la date de publication programmée à sa suite.
  */

@@ -39,6 +39,18 @@ if (est_post()) {
             rediriger(url('point'));
         }
         $saisie = $nouveau + ['texte' => recu('destinataires')];
+    } elseif ($action === 'textes') {
+        // les textes du mail : saisis ici, gardés en mémoire (inclus/mails_textes.php)
+        $textes_recus = is_array($_POST['textes'] ?? null) ? $_POST['textes'] : [];
+        $erreurs = mail_textes_enregistrer('point', 'fr', $textes_recus);
+        if (!$erreurs) {
+            message('ok', 'Textes enregistrés : ils serviront à chaque envoi du point, jusqu\'à ce que vous les changiez.');
+            rediriger(url('point') . '#textes');
+        }
+    } elseif ($action === 'textes_origine') {
+        mail_textes_reprendre('point', 'fr');
+        message('ok', 'Le point a repris ses textes d\'origine.');
+        rediriger(url('point') . '#textes');
     } elseif ($action === 'essai') {
         $b = point_envoyer([$moi['email']]);
         message($b['envoyes'] ? 'ok' : 'alerte', $b['envoyes'] ? 'Un essai vient de partir vers ' . $moi['email'] . '.' : 'L\'essai n\'est pas parti : les mails ne sont pas configurés sur ce poste, ou votre adresse est une adresse d\'essai. Le message est dans stockage/journaux/mails.log.');
@@ -54,6 +66,7 @@ if (est_post()) {
     }
 }
 
+$textes_recus = $textes_recus ?? null;
 $f = $saisie ?? $r;
 $d = point_donnees($f);
 $prochain = point_prochain($r);
@@ -68,7 +81,7 @@ $n_dates = array_sum(array_map('count', $d['dates']));
     <?php else: ?><span class="puce puce--alerte">non programmé</span><?php endif; ?>
   </span>
 </div>
-<p class="intro">Un mail interne, envoyé à jour et heure fixes aux membres de l'équipe : les dates des prochains mois, les publications prévues dans la semaine, les points de vigilance. Il nomme aussi les dates qui ne sont pas encore publiques (« connue », « sous embargo ») : ne le destinez qu'à l'équipe.</p>
+<p class="intro">Un mail interne, envoyé à jour et heure fixes aux membres de l'équipe : les dates des prochains mois, les publications prévues dans la semaine, les points de vigilance. Il nomme aussi les concerts qui ne sont pas encore publics (« à valider », « sous embargo ») et les dates masquées : ne le destinez qu'à l'équipe. Les rubriques et leurs données viennent de Pupitre ; tout le reste du message (objet, titre, textes) se saisit ici et reste en mémoire.</p>
 
 <?php if ($erreurs): ?><ul class="erreurs" role="alert"><?php foreach ($erreurs as $x): ?><li><?= e($x) ?></li><?php endforeach; ?></ul><?php endif; ?>
 
@@ -79,7 +92,7 @@ $n_dates = array_sum(array_map('count', $d['dates']));
   <p class="message message--alerte">Les mails ne sont pas configurés sur ce poste : rien ne part, les messages sont écrits dans stockage/journaux/mails.log.</p>
 <?php endif; ?>
 
-<div class="deux">
+<div class="deux deux--apercu">
 <div>
   <form method="post" class="carte">
     <?= champ_csrf() ?><input type="hidden" name="action" value="reglages">
@@ -99,6 +112,17 @@ $n_dates = array_sum(array_map('count', $d['dates']));
     <div class="actions actions--bas"><button type="submit" class="bouton bouton--plein">Enregistrer</button></div>
   </form>
 
+  <form method="post" class="carte" id="textes">
+    <?= champ_csrf() ?>
+    <h2>Textes du mail</h2>
+    <p class="aide aide--haut">Ce que vous écrivez ici part dans chaque point, jusqu'à ce que vous le changiez. Un champ laissé vide n'écrit rien dans le message.</p>
+    <?= mail_textes_champs('point', 'fr', $textes_recus) ?>
+    <div class="actions">
+      <button type="submit" name="action" value="textes" class="bouton bouton--plein">Enregistrer les textes</button>
+      <?php if (mail_texte_saisi('point', 'fr')): ?><button type="submit" name="action" value="textes_origine" class="bouton bouton--doux" data-confirmer="Reprendre les textes d'origine du point ? Ceux que vous avez saisis seront remplacés.">Reprendre les textes d'origine</button><?php endif; ?>
+    </div>
+  </form>
+
   <div class="carte">
     <h2>Envoyer maintenant</h2>
     <p class="aide aide--haut">L'essai ne part que vers vous. L'envoi à la demande part vers toute la liste enregistrée, sans changer l'envoi programmé.</p>
@@ -113,10 +137,8 @@ $n_dates = array_sum(array_map('count', $d['dates']));
   <div class="carte">
     <div class="carte__tete"><h2>Aperçu <span class="discret">ce qui partirait aujourd'hui</span></h2></div>
     <p class="aide aide--haut">Objet : « <?= e(point_sujet($d)) ?> ». <?= e(ucfirst(pluriel($n_dates, 'date', 'dates'))) ?> du <?= e(date_fr($d['du'])) ?> au <?= e(date_fr($d['au'])) ?>.</p>
-    <div class="point-apercu">
-      <p><?= e(point_intro($d)) ?></p>
-      <?= point_html($d) ?>
-    </div>
+    <?php $tp = point_textes($d); $lien_p = adresse_pupitre() !== '' ? adresse_pupitre() . '/index.php' : ''; ?>
+    <iframe class="lettre-apercu" style="height:56rem" title="Aperçu du point de l'équipe" sandbox="allow-same-origin" srcdoc="<?= e(mail_gabarit($tp['titre'], $tp['texte'], ['corps_html' => point_html($d), 'fin' => $tp['fin'] ?? '', 'bouton' => $lien_p !== '' && $tp['bouton'] !== '' ? [$tp['bouton'], $lien_p] : null])) ?>"></iframe>
   </div>
 </div>
 </div>

@@ -80,6 +80,7 @@ Quatre règles tiennent tout le reste :
 | `ANTHROPIC_MODELE` | modèle. Vide : `claude-opus-5-5` |
 | `ANTHROPIC_MODELE_RECHERCHE` | modèle des recherches sur le web (complément de l'annuaire, veille). Vide : le même. Ces recherches lisent beaucoup de pages : un modèle plus léger en réduit le coût |
 | `METRICOOL_JETON`, `METRICOOL_UTILISATEUR` | jeton d'API et identifiant du compte Metricool (Metricool › Paramètres du compte › API). La marque se choisit dans les réglages de Pupitre |
+| `GA_PROPRIETE`, `GA_CLE` | lecture de Google Analytics (écran « Statistiques du site ») : le numéro de la propriété GA4 (pas l'identifiant « G-… ») et le chemin du fichier de clé (JSON) d'un compte de service ajouté comme lecteur de la propriété. Ce fichier est un secret : hors de git, hors des paquets. Vides : l'écran donne la marche à suivre |
 | `CRON_CLE` | clé de l'adresse `pupitre/cron.php?cle=…`, qui fait un tour des tâches de fond depuis le web (serveur sans cron : service externe d'appel d'adresses, ou lancement à la main). Vide : l'adresse est fermée |
 | `IMAP_HOTE`, `IMAP_PORT`, `IMAP_UTILISATEUR`, `IMAP_MOT_DE_PASSE`, `IMAP_DOSSIER` | boîte de l'expéditeur, lue pour suivre les retours des mails. Boîte OVH : `ssl0.ovh.net`, `993`, l'adresse complète, `INBOX` |
 | `MAILJET_CLE`, `MAILJET_SECRET`, `MAIL_EXPEDITEUR`, `MAIL_EXPEDITEUR_NOM` | envoi des mails par Mailjet. Sans clé, les messages sont écrits dans `stockage/journaux/mails.log` |
@@ -167,6 +168,7 @@ passe d'un bouton. Les migrations en place :
 | 023 | rôle « agent » (`comptes.role` élargi), statut de publication des concerts (`concerts.publication`, `publier_le` ; `publie` tenu en miroir), périodes d'activité (`periodes`, `periodes_concerts`), neuf libellés `agenda.periode.*` | chaque concert publié devient « publié », chaque concert dépublié « non publié » : rien ne change sur le site |
 | 024 | libellé `lecteur.autre`, logo provisoire et fichiers de `assets/downloads/` inscrits dans la médiathèque (`medias.chemin_site`), mentions légales (directeur de la publication, `{{date}}`) | les passages « à compléter » des mentions légales sont remplacés s'ils sont encore écrits comme au départ |
 | 025 | logos des médias : `medias.cadre` (la boîte du dessin), `medias.origine` (« logo_ia » : trouvé par la recherche automatique) ; les logos de `assets/presse/logos_media/` inscrits et rattachés | chaque média dont un fichier porte le nom reçoit son logo, sauf s'il en a déjà un ; le capital et le siège écrits par la première forme de la 024 sont retirés des mentions légales |
+| 026 | un seul statut par concert : `representations.masquee` (la date ne sort pas sur le site) ; reprise sans effet sur le site (date sous embargo → masquée, concert « publié » sans date qui sorte → « à valider ») |
 
 ## Logos des médias et son du site (12/12/2026, version 1.8, migration 025)
 
@@ -296,8 +298,9 @@ Cahier des charges : `docs/APPROCHE-TECHNIQUE-2026-12-07.md` (analyse de l'exist
 - **Publication des concerts** (`inclus/agenda.php` : `PUBLICATIONS`, `publication_changer()`, `concerts_publier_programmes()`).
   `concerts.publication` : `a_valider`, `publie`, `embargo`, `non_publie` ; `concerts.publier_le` : la publication programmée.
   La colonne `publie` reste, en miroir (`1` ⇔ `publie`) : tout ce qui lisait `publie = 1` continue de fonctionner, et le site ne
-  reçoit que les concerts « publiés ». Un concert nouveau, importé ou dupliqué naît « à valider ». « Valider et publier » annonce
-  les dates encore « connues » (si aucune n'est déjà annoncée). La publication programmée est faite par les travaux réguliers
+  reçoit que les concerts « publiés ». Un concert nouveau, importé ou dupliqué naît « à valider ». Depuis la 1.9, c'est LE statut, le seul que l'on
+  règle : il vaut pour toutes les dates du concert ; une date peut seulement être masquée (`representations.masquee`,
+  `date_afficher()`). `representations.statut` n'est plus qu'un rouage interne, tenu par `concert_dates_accorder()`. La publication programmée est faite par les travaux réguliers
   (`travaux_reguliers()`, tâche `programmees`) et signée « publication programmée » au journal. Carte « Publication »
   (`publication_carte()`, gabarits/composants.php) sur la fiche ; gestes en masse sur la liste ; filtre « Publication ».
 - **Espaces médias** (`pages/agenda/espaces.php`, `depots_espaces()` et `depot_mail()` dans `inclus/depot.php`). La vue de tous
@@ -1191,6 +1194,25 @@ Retours de qualification fonctionnelle, Metricool en écriture, suivi de l'IA. D
   statut affiché, « ne pas diffuser » pour un embargo), publications prévues sous sept jours, alertes prioritaires. Envoi par
   `point_lancer()` dans `travaux_reguliers()` : le jour dit, à partir de l'heure dite, une fois ; pas de rattrapage le lendemain.
   Un mail par destinataire, par `envoyer_mail()` (option nouvelle `corps_html` de `mail_gabarit()`), nature de courrier `point`.
+  Depuis la 1.9 (13/12/2026), ses textes (objet, titre, introduction, fin, bouton) se saisissent sur son écran : `point_textes()`.
+- **Mode test des mails, version 1.9 (13/12/2026)** : réglage `mails_mode` (Réglages, carte « Mails et lettre : Mailjet »),
+  comme le mode des comptes sociaux. En mode test : « [test] » en tête de l'objet de chaque mail (`mail_objet()`), la lettre ne
+  part qu'à la liste de test, les inscriptions du site entrent dans la liste de test (`inscription_liste()`,
+  `lettre_inscrits.mailjet_liste`, migration 027). Une lettre envoyée à la liste de test porte « [test] » quel que soit le mode.
+  Publications : « #test » à la fin du texte envoyé à Metricool en mode test (`publication_texte_envoye()`), jamais vers les
+  vrais comptes. Essais : `tests/mailjet-campagne.py`, `tests/metricool-ecriture.py` (`PHP_CLI` à donner), `recette.py mode_test`.
+- **Statistiques du site, version 1.9 (13/12/2026)** : `inclus/analytics.php` lit Google Analytics 4 (Data API,
+  `batchRunReports`) par un compte de service ; page `statistiques` (`pages/site/statistiques.php`, droit `site.voir`), au menu
+  Site internet. Lecture seule, un appel par lecture, résultat gardé une heure dans `stockage/cache/`. Pupitre ne pose aucun
+  traceur : la balise de mesure du site et le consentement qu'elle demande sont une autre affaire. Essais : `tests/analytics.py`
+  contre `tests/faux-analytics.py` ; jamais éprouvé contre le vrai Google à ce jour.
+- **Mails, version 1.9 (13/12/2026)** : un seul gabarit pour tous les mails, à la charte du site (`mail_gabarit()`,
+  `mail_charte()` dans `inclus/mail.php` : couleur de fond, logo et polices du site, pied fixe « Mail powered by Pupitre for… /
+  Pupitre is a solution developed by Carrel Communication »). Les textes ne sont plus dans le code : registre `MAILS`
+  (`inclus/mails_textes.php`), saisie sur la page `mails` (`pages/reglages/mails.php`, droit `reglages`), réglage `mails_textes`.
+  `mail_textes($cle, $variables, $langue)` rend les textes prêts à partir. Aucune migration : sans saisie, le texte d'origine sert.
+  Les polices ne se chargent dans une messagerie que si le site les sert avec `Access-Control-Allow-Origin`
+  (`assets/polices/.htaccess`).
 - **Metricool en écriture** (`inclus/metricool_ecriture.php`) : `publication_envoyer_metricool()` (POST `/v2/scheduler/posts`),
   `publication_retirer_metricool()` (DELETE). Réglage `metricool_ecriture` : `''` arrêtée (défaut), `test` (seulement en mode
   test), `reel`. Réseaux : Instagram, Facebook, LinkedIn. Colonnes `communications.metricool_le`, `metricool_etat`. Les visuels

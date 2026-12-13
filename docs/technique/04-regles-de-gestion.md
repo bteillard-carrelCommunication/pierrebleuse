@@ -144,8 +144,8 @@ date de publication programmée, `concerts.publier_le`.
   qui lit `publie = 1` reste juste.
 - **Naissance** : un concert nouveau, importé de l'extrait de l'agence ou dupliqué est `a_valider`, `publie = 0`.
 - **Transitions** : toutes par `publication_changer($table, $id, $nouveau, $champs, $automatique)`. Depuis chaque statut, les trois
-  autres sont possibles (`publications_possibles()`). Passer à `publie` efface `publier_le` et **annonce les dates `connue`** si
-  aucune date du concert n'est déjà annoncée ou publiée (`concert_dates_annoncer()`). `embargo` accepte `publier_le` (vide :
+  autres sont possibles (`publications_possibles()`). Passer à `publie` efface `publier_le`. À chaque changement, les dates
+  du concert suivent (`concert_dates_accorder()`, voir C.4 bis). `embargo` accepte `publier_le` (vide :
   l'embargo reste, sans échéance ; absent : l'échéance est gardée). `publier_le` se lit par `publier_le_lire()` : `AAAA-MM-JJ`,
   `AAAA-MM-JJTHH:MM`, `AAAA-MM-JJ HH:MM` ; une écriture illisible est refusée et rien ne change.
 - **Publication programmée** : `concerts_publier_programmes()` (et `periodes_publier_programmees()`), appelées par
@@ -154,9 +154,44 @@ date de publication programmée, `concerts.publier_le`.
 - **Traçabilité** : chaque changement est une ligne `statut` du journal, avec ce qui a changé (`avant`, `apres`), le compte et la date.
 - **Alertes** : `validation` (« n concerts attendent une validation »), `echeance` (publication programmée dans les sept jours).
 - **Migration 023** : `publication = IF(publie = 1, 'publie', 'non_publie')` : rien ne change sur le site au passage.
-- **Gestes** : carte « Publication » de la fiche (`publication_carte()`, `gabarits/composants.php`, partagée avec les périodes) ;
-  en masse sur la liste des concerts (`quoi` = `valider`, `embargo` avec `publier_le`, `non_publier`, `a_valider`), sur la liste
-  des périodes et sur le tableau de bord de l'agent (valeurs `concert:<id>` / `periode:<id>`).
+
+### C.4 bis Un seul statut, celui du concert (version 1.9, 13/12/2026)
+
+Décision de l'éditeur : **on ne règle plus le statut de chaque date**. Les sections C.1 et C.2 décrivent désormais un rouage
+interne, que personne ne règle à l'écran.
+
+- **Le statut** est `concerts.publication` (C.4) : il vaut pour toutes les dates du concert. C'est lui que montrent la liste
+  (colonne « Statut », filtre `publication`), la fiche, les tableaux de bord, la vue de l'artiste et le point de l'équipe
+  (`etiquette_publication()`).
+- **Une date s'affiche ou se masque** : `representations.masquee` (migration 026), `date_afficher($rep_id, $afficher)`, fiche du
+  concert, carte « Dates ». Une date masquée ne sort pas sur le site ; elle reste dans l'agenda de l'équipe et de l'artiste.
+  `etiquette_date()` écrit « date masquée » ou « date annulée » à la suite du statut.
+- **`representations.statut` reste**, tenu par `concert_dates_accorder($concert_id)`, appelée à chaque changement de statut du
+  concert, à l'enregistrement de la fiche, et quand une date est masquée, affichée ou rétablie :
+
+  | Concert | Date | `statut` interne |
+  |---|---|---|
+  | `publie` | affichée | `annoncee`, puis `publiee` à la publication du site |
+  | `publie` | masquée | `connue` |
+  | autre que `publie` | toutes | `connue` |
+  | tous | `annulee` | inchangé |
+
+  La publication du site (`annoncee` → `publiee`, retour en arrière), `export_agenda()` et les règles de préparation lisent
+  toujours cette colonne : rien n'a changé de leur côté.
+- **`annulee`** ne vient plus que de l'extrait de l'agence (date absente ou annulation annoncée, validée par une personne) :
+  la fiche la montre barrée, `date_retablir()` la remet. L'embargo d'une seule date (`embargo`, `embargo_le`) n'existe plus.
+- **Extrait de l'agence** : un concert nouveau naît `a_valider` ; une date ajoutée à un concert déjà `publie` entre **masquée**
+  (l'agence connaît des dates que l'organisateur n'a pas annoncées). Une date ajoutée à la main sur la fiche d'un concert
+  publié paraît avec lui.
+- **Migration 026**, sans effet sur ce que le site montre : colonne `masquee` ; date `embargo` → masquée ; concert `publie`
+  dont aucune date n'était `annoncee` ni `publiee` → `a_valider` ; dans un concert `publie` qui montre des dates, les dates
+  `connue` → masquées ; dans un concert non publié, dates `annoncee`/`publiee` → `connue`. L'état d'avant est gardé dans le
+  réglage `migration_026` (défaire).
+- **Pourquoi** : la migration 023 avait rendu `publie` tous les concerts dont `publie = 1`, y compris ceux dont les dates
+  étaient restées `connue`. La fiche disait « publié », la liste « connue », et « Valider et publier » répondait « rien à
+  changer ». Deux réglages pour une seule question (« est-ce que ça sort ? ») ne se lisaient pas.
+- Alertes : « embargo arrivé à échéance » (d'une date) n'existe plus ; « date passée restée connue » devient « date passée
+  jamais publiée » ; « annoncée sans lien source » devient « publiée sans lien source ».
 
 ### C.5 Périodes d'activité (version 1.7)
 
@@ -446,6 +481,58 @@ Trois niveaux : `prioritaire`, `action`, `info`. Trois états : `ouverte`, `repo
 - La cloche compte les alertes prioritaires et les actions, pas les informations.
 
 ---
+
+## N ter. Mode test : mails et publications (version 1.9, 13/12/2026)
+
+Deux modes test, indépendants, réglés par un pilote (Administration › Réglages) :
+
+| | Mails | Réseaux sociaux |
+|---|---|---|
+| Réglage | `mails_mode` (`reel` par défaut, `test`), carte « Mails et lettre : Mailjet » | `metricool_mode`, carte « Réseaux sociaux : Metricool » |
+| Lecture dans le code | `mails_mode()` (`inclus/mail.php`) | `metricool_mode()` (`inclus/metricool.php`) |
+| Préalable | une liste de test (`mailjet_liste_test`) | une marque de test (`metricool_marque_test`) |
+| Effet | la lettre ne part qu'à la liste de test (`mailjet_listes_permises()`) ; une inscription du site entre dans la liste de test (`inscription_liste()`) | tout passe par la marque de test |
+| Marque | « [test] » en tête de l'objet (`mail_objet()`) | « #test » à la fin du texte envoyé (`publication_texte_envoye()`) |
+
+Règles :
+
+1. **Les marques ne vont qu'aux envois de test.** « [test] » : tout mail de Pupitre en mode test (`envoyer_mail()`), et toute
+   lettre envoyée à la liste de test, essai compris, quel que soit le mode (`lettre_brouillon_poser()`). Une lettre envoyée à la
+   liste des abonnés ne la porte jamais. « #test » : toute publication envoyée à Metricool en mode test, jamais vers les vrais
+   comptes. Le texte gardé dans Pupitre ne change pas ; le contrôle de parution ignore « #test » en comparant les textes.
+2. **En mode test, les mails de Pupitre arrivent toujours à leurs destinataires** (lien de connexion, aperçu à valider, point de
+   l'équipe…) : seul leur objet change. Le mode test ne détourne aucun mail.
+3. **Chaque inscription sait dans quelle liste elle est entrée** (`lettre_inscrits.mailjet_liste`, migration 027 ; vide = liste
+   des abonnés). La désinscription la retire de cette liste-là. Revenu au mode réel, une adresse inscrite pendant l'essai reste
+   dans la liste de test : l'écran des inscriptions la signale et offre « Envoyer aux abonnés », sur un geste. Le rattrapage
+   automatique ne verse jamais une adresse de la liste de test dans celle des abonnés, ni l'inverse.
+4. Les deux listes : celle des abonnés dans `pupitre/.env` (`MAILJET_LISTE_ID`), celle de test dans les réglages (la migration
+   027 y pose celle donnée par l'éditeur si aucune n'était réglée).
+
+## N bis. Mails : un gabarit, des textes saisis (version 1.9, 13/12/2026)
+
+Décision du 13/12/2026 : tous les mails épousent la charte du site, et **aucun texte de mail n'est écrit dans le programme**,
+hors les informations qu'il produit.
+
+- **Gabarit commun** : `mail_gabarit()` (`inclus/mail.php`). En-tête à la couleur de fond du site avec son logo, titres en Inria
+  Serif, texte en Inter, bouton à la couleur du site. Pied fixe, en anglais : « Mail powered by Pupitre for <artiste> » /
+  « Pupitre is a solution developed by Carrel Communication » (lien vers le site de Carrel Communication). Le pied part aussi dans
+  la version texte (`mail_texte_seul()`). L'ancien gabarit des inscrits (`inscription_gabarit()`) et l'option `pied` n'existent plus.
+- **Registre** : `MAILS` (`inclus/mails_textes.php`), onze mails. Pour chacun : libellé, moment de l'envoi, langues, champs
+  (`sujet`, `titre`, `texte`, `bouton`, et selon le mail `fin`, `mention`), variables, texte d'origine.
+- **Textes** : saisis sur Administration › Mails (page `mails`, droit `reglages`), et, pour le point de l'équipe, sur l'écran
+  du point (droit `communication`). Réglage `mails_textes` (JSON : mail, langue, champ) : seul ce qui diffère du texte d'origine
+  y figure. Tant que rien n'est saisi, le texte d'origine sert (celui d'avant la 1.9) : aucun mail ne part vide. Un champ vidé
+  reste vide. « Reprendre le texte d'origine » efface la saisie. Chaque changement est journalisé.
+- **Variables** : `{{nom}}`, `{{lien}}`, `{{date}}`… propres à chaque mail. `mail_remplir()` les pose ; une variable vide ne
+  laisse pas de trace (« Bonjour, », parenthèse vide) ; un paragraphe dont la variable « bloc » est vide (note, remarques,
+  titre d'article) disparaît.
+- **Garde-fous à l'enregistrement** : objet obligatoire ; un mail qui porte un lien garde un libellé de bouton ou `{{lien}}`
+  dans son texte ; une variable inconnue du mail est refusée.
+- **Point de l'équipe** : seules les rubriques et leurs données viennent du programme (`point_html()`, `point_texte()`). L'objet,
+  le titre, l'introduction, le texte de fin et le bouton viennent de `point_textes()`.
+- **Hors champ** : la lettre d'information (sa mise en page est un modèle chargé par l'utilisateur) et les textes des pages
+  publiques de l'inscription (`inscription_textes()`).
 
 ## O. Journal
 

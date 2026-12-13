@@ -37,59 +37,30 @@ function inscriptions_pretes(): bool
     return bd_table_existe('lettre_inscrits') && bd_colonne_existe('lettre_inscrits', 'jeton');
 }
 
-/** Les textes, selon la langue du visiteur. */
+/** Les textes des PAGES publiques de l'inscription, selon la langue du visiteur. Ceux des mails se saisissent dans Pupitre (inclus/mails_textes.php). */
 function inscription_textes(string $langue): array
 {
-    $artiste = reglage_sur('artiste_nom') ?: 'Pierre Bleuse';
     if ($langue === 'fr') {
         return [
-            'sujet' => 'Confirmez votre inscription à la lettre de ' . $artiste,
-            'titre' => 'Une dernière étape',
-            'texte' => "Vous avez demandé à recevoir la lettre d'information de $artiste : ses concerts et son actualité, une fois par mois.\n\nPour confirmer votre inscription, cliquez sur le bouton ci-dessous. Sans ce clic, rien n'est enregistré.\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.",
-            'bouton' => 'Je confirme mon inscription',
-            'desinscrire' => 'Pour vous désinscrire à tout moment :',
-            'deja_sujet' => 'Vous êtes déjà inscrit à la lettre de ' . $artiste,
-            'deja_titre' => 'Déjà inscrit',
-            'deja_texte' => "Cette adresse reçoit déjà la lettre d'information de $artiste : il n'y a rien à faire.\n\nSi vous ne souhaitez plus la recevoir :",
-            'deja_bouton' => 'Me désinscrire',
             'page_confirmee' => 'Votre inscription est confirmée. À bientôt !',
             'page_deja' => 'Cette inscription était déjà confirmée.',
             'page_desinscrite' => 'Vous êtes désinscrit : vous ne recevrez plus la lettre.',
             'page_invalide' => 'Ce lien n\'est plus valable. Inscrivez-vous de nouveau depuis le site.',
-            'bienvenue_sujet' => 'Votre inscription à la lettre de ' . $artiste,
-            'bienvenue_titre' => 'Bienvenue',
-            'bienvenue_texte' => "Votre inscription à la lettre d'information de $artiste est enregistrée : vous recevrez ses concerts et son actualité, une fois par mois.\n\nSi vous n'êtes pas à l'origine de cette inscription, le lien ci-dessous vous désinscrit en un clic.",
-            'bienvenue_bouton' => 'Voir le site',
             'page_merci' => 'Merci ! Votre inscription est enregistrée. Un e-mail de confirmation vient de vous être envoyé.',
             'page_erreur' => 'L\'inscription n\'a pas pu être enregistrée. Réessayez dans un instant.',
             'page_invalide_email' => 'Vérifiez l\'adresse e-mail.',
             'retour' => 'Retour au site',
-            'pied' => 'Lettre d\'information de ' . $artiste . '. Chaque lettre porte un lien de désinscription.',
         ];
     }
     return [
-        'sujet' => 'Please confirm your subscription to ' . $artiste . '\'s newsletter',
-        'titre' => 'One last step',
-        'texte' => "You asked to receive $artiste's newsletter: concerts and news, once a month.\n\nTo confirm your subscription, click the button below. Without this click, nothing is recorded.\n\nIf you did not make this request, simply ignore this message.",
-        'bouton' => 'Confirm my subscription',
-        'desinscrire' => 'To unsubscribe at any time:',
-        'deja_sujet' => 'You are already subscribed to ' . $artiste . '\'s newsletter',
-        'deja_titre' => 'Already subscribed',
-        'deja_texte' => "This address already receives $artiste's newsletter: there is nothing to do.\n\nIf you no longer wish to receive it:",
-        'deja_bouton' => 'Unsubscribe',
         'page_confirmee' => 'Your subscription is confirmed. See you soon!',
         'page_deja' => 'This subscription was already confirmed.',
         'page_desinscrite' => 'You have been unsubscribed and will no longer receive the newsletter.',
         'page_invalide' => 'This link is no longer valid. Please subscribe again from the website.',
-        'bienvenue_sujet' => 'Your subscription to ' . $artiste . '\'s newsletter',
-        'bienvenue_titre' => 'Welcome',
-        'bienvenue_texte' => "Your subscription to $artiste's newsletter is recorded: you will receive concerts and news, once a month.\n\nIf you did not subscribe, the link below unsubscribes you in one click.",
-        'bienvenue_bouton' => 'Visit the website',
         'page_merci' => 'Thank you! Your subscription is recorded. A confirmation email is on its way.',
         'page_erreur' => 'The subscription could not be saved. Please try again in a moment.',
         'page_invalide_email' => 'Please check the email address.',
         'retour' => 'Back to the website',
-        'pied' => $artiste . '\'s newsletter. Every issue carries an unsubscribe link.',
     ];
 }
 
@@ -133,25 +104,6 @@ function inscription_tentative(string $ip): bool
     return $n < INSCRIPTION_PAR_HEURE;
 }
 
-/** Le message HTML d'un mail aux inscrits : sobre, aux couleurs du site, sans la marque de Pupitre. */
-function inscription_gabarit(string $titre, string $texte, array $bouton, string $lien_desinscription, string $libelle_desinscription, string $pied): string
-{
-    $police = 'font-family:Inter,Helvetica,Arial,sans-serif';
-    $paragraphes = '';
-    foreach (preg_split('/\n\s*\n/', trim($texte)) ?: [] as $p) {
-        $paragraphes .= '<p style="margin:0 0 14px;' . $police . ';font-size:16px;line-height:1.55;color:#2b2f36">' . nl2br(e(trim($p)), false) . '</p>';
-    }
-    $action = (($bouton[1] ?? '') === '') ? '' : '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:10px 0 18px"><tr><td bgcolor="#060b16" style="background:#060b16;border-radius:999px">'
-        . '<a href="' . e($bouton[1]) . '" style="display:inline-block;padding:13px 28px;' . $police . ';font-size:15px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none">' . e($bouton[0]) . '</a></td></tr></table>';
-    return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . e($titre) . '</title></head>'
-        . '<body style="margin:0;padding:0;background:#f1ece4"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f1ece4"><tr><td align="center" style="padding:32px 12px">'
-        . '<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:560px;max-width:100%;background:#ffffff;border:1px solid #e2dccf">'
-        . '<tr><td style="padding:34px 36px 8px"><h1 style="margin:0 0 18px;font-family:Georgia,\'Times New Roman\',serif;font-weight:400;font-size:26px;line-height:1.2;color:#060b16">' . e($titre) . '</h1>' . $paragraphes . $action . '</td></tr>'
-        . '<tr><td style="padding:16px 36px 24px;border-top:1px solid #e2dccf;' . $police . ';font-size:12px;line-height:1.5;color:#6b7280">' . e($pied)
-        . ($lien_desinscription !== '' ? '<br>' . e($libelle_desinscription) . ' <a href="' . e($lien_desinscription) . '" style="color:#6b7280">' . e($lien_desinscription) . '</a>' : '') . '</td></tr>'
-        . '</table></td></tr></table></body></html>';
-}
-
 /**
  * Envoie un mail à un inscrit. $quoi : « bienvenue » (l'inscription est enregistrée : c'est le mail de confirmation
  * d'aujourd'hui), « deja » (cette adresse est déjà inscrite), « confirmer » (l'ancien mail à lien de confirmation, pour
@@ -160,23 +112,22 @@ function inscription_gabarit(string $titre, string $texte, array $bouton, string
  */
 function inscription_mail(array $i, string $quoi = 'bienvenue'): bool
 {
-    $t = inscription_textes($i['langue']);
+    // (13/12/2026) les textes se saisissent dans Pupitre (Administration › Mails), le gabarit est celui de tous les mails
+    $langue = $i['langue'] === 'fr' ? 'fr' : 'en';
     $desinscrire = inscription_lien('desinscrire', $i['jeton'], $i['langue']);
-    $o = ['secret' => true, 'pied' => $t['pied'], 'nature' => 'lettre'];
+    $artiste = reglage_sur('artiste_nom') ?: 'Pierre Bleuse';
+    $o = ['secret' => true, 'nature' => 'lettre', 'langue' => $langue];
     if ($quoi === 'deja') {
-        $texte = $t['deja_texte'] . "\n" . $desinscrire;
-        $html = inscription_gabarit($t['deja_titre'], $t['deja_texte'], [$t['deja_bouton'], $desinscrire], '', '', $t['pied']);
-        $ok = envoyer_mail($i['email'], '', $t['deja_sujet'], $texte, $o + ['titre' => $t['deja_titre'], 'html' => $html]);
+        $t = mail_textes('inscription_deja', ['artiste' => $artiste, 'lien' => $desinscrire], $langue);
+        $ok = envoyer_mail($i['email'], '', $t['sujet'], $t['texte'], $o + ['titre' => $t['titre'], 'bouton' => [$t['bouton'], $desinscrire]]);
     } elseif ($quoi === 'confirmer') {
         $confirmer = inscription_lien('confirmer', $i['jeton'], $i['langue']);
-        $texte = $t['texte'] . "\n\n" . $t['bouton'] . ' : ' . $confirmer . "\n\n" . $t['desinscrire'] . ' ' . $desinscrire;
-        $html = inscription_gabarit($t['titre'], $t['texte'], [$t['bouton'], $confirmer], $desinscrire, $t['desinscrire'], $t['pied']);
-        $ok = envoyer_mail($i['email'], '', $t['sujet'], $texte, $o + ['titre' => $t['titre'], 'html' => $html]);
+        $t = mail_textes('inscription_confirmer', ['artiste' => $artiste, 'lien' => $confirmer], $langue);
+        $ok = envoyer_mail($i['email'], '', $t['sujet'], $t['texte'], $o + ['titre' => $t['titre'], 'bouton' => [$t['bouton'], $confirmer], 'mention' => [$t['mention'] ?? '', $desinscrire]]);
     } else {
         $site = site_adresse();
-        $texte = $t['bienvenue_texte'] . "\n\n" . $t['desinscrire'] . ' ' . $desinscrire;
-        $html = inscription_gabarit($t['bienvenue_titre'], $t['bienvenue_texte'], [$t['bienvenue_bouton'], $site], $desinscrire, $t['desinscrire'], $t['pied']);
-        $ok = envoyer_mail($i['email'], '', $t['bienvenue_sujet'], $texte, $o + ['titre' => $t['bienvenue_titre'], 'html' => $html]);
+        $t = mail_textes('inscription_bienvenue', ['artiste' => $artiste, 'lien' => $site], $langue);
+        $ok = envoyer_mail($i['email'], '', $t['sujet'], $t['texte'], $o + ['titre' => $t['titre'], 'bouton' => [$t['bouton'], $site], 'mention' => [$t['mention'] ?? '', $desinscrire]]);
     }
     // l'issue, sur l'inscription : une inscription sans mail doit se voir
     if (!empty($i['id']) && bd_colonne_existe('lettre_inscrits', 'mail_etat')) {
@@ -265,14 +216,50 @@ function inscription_retirer(array $i): bool
     bd_modifier('lettre_inscrits', ['statut' => 'desinscrite', 'desinscrit_le' => date('Y-m-d H:i:s')], ['id' => $i['id']]);
     journaliser('statut', 'lettre_inscrit', (int) $i['id'], 'Désinscription de la lettre', ['statut' => $i['statut']], ['statut' => 'desinscrite']);
     $GLOBALS['donnees_modifiees'] = true;
-    if ($i['mailjet_le']) inscription_mailjet_action($i['email'], 'unsub');
+    // elle est retirée de la liste où elle était entrée (celle des abonnés, ou la liste de test)
+    if ($i['mailjet_le']) inscription_mailjet_action($i['email'], 'unsub', (string) ($i['mailjet_liste'] ?? ''));
     return true;
 }
 
-/** Mailjet : la liste de contacts réglée, ou ''. */
+/** Les deux listes de contacts de Mailjet : ['reel' => celle des abonnés (MAILJET_LISTE_ID du .env), 'test' => la liste de test (Réglages)] ; '' quand elle n'est pas réglée. */
+function mailjet_listes_reglees(): array
+{
+    $reel = (string) env('MAILJET_LISTE_ID');
+    $test = function_exists('reglage') ? preg_replace('/\D/', '', reglage('mailjet_liste_test')) : '';
+    return ['reel' => preg_match('/^\d+$/', $reel) ? $reel : '', 'test' => $test];
+}
+
+/** Mailjet : la liste où entrent les inscriptions, selon le mode des mails (abonnés, ou liste de test) ; '' si elle n'est pas réglée. */
 function inscription_liste(): string
 {
-    return preg_match('/^\d+$/', env('MAILJET_LISTE_ID')) ? env('MAILJET_LISTE_ID') : '';
+    return mailjet_listes_reglees()[mails_mode() === 'test' ? 'test' : 'reel'];
+}
+
+/** Ce qu'il faut régler pour que les inscriptions entrent dans une liste, dit en clair selon le mode. */
+function inscription_liste_manque(): string
+{
+    return mails_mode() === 'test' ? 'La liste de test n\'est pas réglée (Administration › Réglages, carte « Mails »).' : 'La liste Mailjet n\'est pas réglée (MAILJET_LISTE_ID dans pupitre/.env).';
+}
+
+/** La colonne `lettre_inscrits.mailjet_liste` (migration 027) : la liste où l'adresse est entrée. Absente tant que la migration n'est pas passée. */
+function inscription_liste_notee(): bool
+{
+    static $oui = null;
+    return $oui ??= bd_colonne_existe('lettre_inscrits', 'mailjet_liste');
+}
+
+/**
+ * Où est cette inscription, au regard du mode : '' (dans aucune liste), 'ici' (dans la liste du mode actif),
+ * 'test' (dans la liste de test alors qu'on est revenu aux abonnés), 'reel' (dans la liste des abonnés, en mode test).
+ * Une adresse entrée avant la migration 027 est dans la liste des abonnés : il n'y en avait pas d'autre.
+ */
+function inscription_ou(array $i): string
+{
+    if (empty($i['mailjet_le'])) return '';
+    $l = mailjet_listes_reglees();
+    $sa = (string) ($i['mailjet_liste'] ?? '');
+    $genre = ($sa !== '' && $sa === $l['test']) ? 'test' : 'reel';
+    return $genre === mails_mode() ? 'ici' : $genre;
 }
 
 function inscription_mailjet_configure(): bool
@@ -284,11 +271,13 @@ function inscription_mailjet_configure(): bool
  * Une action sur la liste Mailjet (addnoforce, addforce, unsub, remove), par l'API « managecontact » de la liste.
  * Rend [ok, identifiant du contact ou '', erreur]. Rien ne part pour une adresse d'essai ni sans liste réglée.
  */
-function inscription_mailjet_action(string $email, string $action): array
+function inscription_mailjet_action(string $email, string $action, string $liste = ''): array
 {
-    if (!inscription_mailjet_configure()) return [false, '', 'Liste Mailjet non réglée (MAILJET_LISTE_ID).'];
+    // $liste : une liste précise (celle où l'adresse était entrée) ; sinon celle du mode actif
+    if (!preg_match('/^\d+$/', $liste)) $liste = inscription_liste();
+    if ($liste === '' || env('MAILJET_CLE') === '' || env('MAILJET_SECRET') === '') return [false, '', inscription_liste_manque()];
     if (mail_adresse_essai($email)) return [false, '', 'Adresse d\'essai : rien n\'est envoyé à Mailjet.'];
-    $ch = curl_init('https://api.mailjet.com/v3/REST/contactslist/' . inscription_liste() . '/managecontact');
+    $ch = curl_init((function_exists('mailjet_base') ? mailjet_base() : 'https://api.mailjet.com') . '/v3/REST/contactslist/' . $liste . '/managecontact');
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 15,
         CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
@@ -306,7 +295,7 @@ function inscription_mailjet_action(string $email, string $action): array
         $id = (string) ($r['Data'][0]['ContactID'] ?? '');
         $detail = (string) ($r['ErrorMessage'] ?? $r['ErrorInfo'] ?? '');
     }
-    journal_fichier('mails', 'liste Mailjet (' . $action . ') : ' . ($ok ? 'ok' : 'échec HTTP ' . $code . ($erreur ? ', cURL ' . $erreur : '')));
+    journal_fichier('mails', 'liste Mailjet n° ' . $liste . ' (' . $action . ') : ' . ($ok ? 'ok' : 'échec HTTP ' . $code . ($erreur ? ', cURL ' . $erreur : '')));
     return [$ok, $id, $ok ? '' : ('Mailjet : HTTP ' . $code . ($detail !== '' ? ' · ' . mb_substr($detail, 0, 200) : ($erreur ? ' · cURL ' . $erreur : '')))];
 }
 
@@ -319,8 +308,11 @@ function inscription_mailjet_pousser(array $i, bool $forcer = false): bool
 {
     if ($i['statut'] !== 'confirmee') return false;
     if (!inscription_mailjet_configure()) { bd_modifier('lettre_inscrits', ['erreur' => ''], ['id' => $i['id']]); return false; }
-    [$ok, $id, $erreur] = inscription_mailjet_action($i['email'], $forcer ? 'addforce' : 'addnoforce');
-    bd_modifier('lettre_inscrits', $ok ? ['mailjet_id' => mb_substr($id, 0, 40), 'mailjet_le' => date('Y-m-d H:i:s'), 'erreur' => ''] : ['erreur' => mb_substr($erreur, 0, 300)], ['id' => $i['id']]);
+    $liste = inscription_liste();
+    [$ok, $id, $erreur] = inscription_mailjet_action($i['email'], $forcer ? 'addforce' : 'addnoforce', $liste);
+    $note = $ok ? ['mailjet_id' => mb_substr($id, 0, 40), 'mailjet_le' => date('Y-m-d H:i:s'), 'erreur' => ''] : ['erreur' => mb_substr($erreur, 0, 300)];
+    if ($ok && inscription_liste_notee()) $note['mailjet_liste'] = $liste;
+    bd_modifier('lettre_inscrits', $note, ['id' => $i['id']]);
     return $ok;
 }
 

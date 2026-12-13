@@ -89,12 +89,12 @@ def main():
             socket.create_connection(('127.0.0.1', port), timeout=0.5).close(); break
         except OSError:
             time.sleep(0.25)
-    r0 = phpj("echo json_encode(['e' => reglage('mailjet_envoi'), 't' => reglage('mailjet_liste_test')]);")
+    r0 = phpj("echo json_encode(['e' => reglage('mailjet_envoi'), 't' => reglage('mailjet_liste_test'), 'm' => reglage('mails_mode')]);")
     BON = '<html><body><h1>{{objet}}</h1><div>{{zone:edito}}</div><p><a href="https://exemple.org/x">Site</a></p><p><a href="[[UNSUB_LINK_EN]]">Unsubscribe</a></p></body></html>'
     try:
         nettoyer()
         consignes()
-        php("reglage_ecrire('mailjet_envoi', ''); reglage_ecrire('mailjet_liste_test', '501');")
+        php("reglage_ecrire('mailjet_envoi', ''); reglage_ecrire('mailjet_liste_test', '501'); reglage_ecrire('mails_mode', 'reel');")
 
         print('\n== garde-fous')
         a = lettre(BON)
@@ -119,7 +119,7 @@ def main():
         d = b.get(cle, {})
         verifier(r['ok'] and len(b) == 1 and d['essais'] == [[{'Email': 'un@essai.pupitre.test'}, {'Email': 'deux@essai.pupitre.test'}]] and d['etat'] == 'Draft', 'essai : un brouillon, deux adresses valides, la lettre ne part pas à la liste', (r, d.get('essais'), d.get('etat')))
         q = d.get('demande', {})
-        verifier(q.get('Subject') == TITRE and q.get('ContactsListID') == 501 and q.get('SenderEmail') and q.get('Locale') == 'en_US' and q.get('EditMode') == 'html2', '… créé avec l\'objet, l\'expéditeur et la liste de test', q)
+        verifier(q.get('Subject') == '[test] ' + TITRE and q.get('Title', '').startswith('[test] ' + TITRE) and q.get('ContactsListID') == 501 and q.get('SenderEmail') and q.get('Locale') == 'en_US' and q.get('EditMode') == 'html2', '… créé avec l\'objet précédé de « [test] », l\'expéditeur et la liste de test', q)
         c = d.get('contenu') or {}
         verifier('<h1>' + TITRE + '</h1>' in c.get('Html-part', '') and '[[UNSUB_LINK_EN]]' in c.get('Html-part', '') and '{{' not in c.get('Html-part', '') and 'essai' in c.get('Text-part', '') and 'Site (https://exemple.org/x)' in c.get('Text-part', '') and '<' not in c.get('Text-part', ''),
                  '… son contenu : la lettre remplie en HTML (lien de Mailjet intact) et une version texte', c.get('Text-part', '')[:200])
@@ -147,6 +147,7 @@ def main():
         r = phpj("echo json_encode(lettre_envoyer_mailjet(%d, 'programmer', 'reel'));" % x)
         b = brouillons(); cx = str(lire(x)['mailjet_brouillon'])
         verifier(r['ok'] and b[cx]['demande']['ContactsListID'] == 900 and lire(x)['mailjet_liste'] == '900', 'ouvert « réel » : la lettre est programmée vers la liste des abonnés', r)
+        verifier(b[cx]['demande']['Subject'] == TITRE and '[test]' not in b[cx]['demande']['Title'], '… sans « [test] » : la marque ne va qu\'aux envois de test', b[cx]['demande'])
         b[cx]['etat'] = 'Sent'
         verifier(phpj("echo json_encode(lettres_envois_verifier());") == 0, 'un envoi programmé dont l\'heure n\'est pas venue n\'est pas relu')
         consignes(refus={'creer': 400}, message='Sender address is not validated')
@@ -157,13 +158,47 @@ def main():
         verifier(phpj("echo json_encode(mailjet_base());", url='https://attaquant.exemple.org') == 'https://api.mailjet.com' and phpj("echo json_encode(mailjet_base());") == URL, 'l\'adresse de l\'API ne se détourne que vers 127.0.0.1 (essais)')
         t = phpj("echo json_encode(lettre_texte_brut('<html><head><style>p{color:red}</style></head><body><p>Bonjour&nbsp;<b>à tous</b></p><p><a href=\"https://a.b/c\">Lire</a></p></body></html>'));")
         verifier(t == 'Bonjour à tous\nLire (https://a.b/c)', 'la version texte : sans balise ni style, les liens gardent leur adresse', t)
+        print('\n== mode test des mails')
+        php("reglage_ecrire('mails_mode', 'test');")
+        verifier(phpj("echo json_encode([mails_mode(), mailjet_listes_permises(), inscription_liste()]);") == ['test', {'test': '501'}, '501'], 'mode test : seule la liste de test est permise, même l\'envoi ouvert vers les abonnés ; les inscriptions y entrent')
+        z = lettre(BON)
+        avant = len(brouillons())
+        r = phpj("echo json_encode(lettre_envoyer_mailjet(%d, 'envoyer', 'reel'));" % z)
+        verifier(not r['ok'] and 'mode test' in r['message'] and len(brouillons()) == avant, '… un envoi aux abonnés est refusé, et le message dit pourquoi', r)
+        r = phpj("echo json_encode(lettre_envoyer_mailjet(%d, 'envoyer', 'test'));" % z)
+        dz = brouillons()[str(lire(z)['mailjet_brouillon'])]
+        verifier(r['ok'] and dz['demande']['ContactsListID'] == 501 and dz['demande']['Subject'] == '[test] ' + TITRE and dz['etat'] == 'Sent', '… la lettre part à la liste de test, « [test] » en tête de son objet', (r, dz['demande']))
+        verifier(phpj("echo json_encode([mail_objet('Bonjour'), mail_objet('[test] Bonjour'), mail_objet('Bonjour', false), mail_objet('Bonjour', true)]);") == ['[test] Bonjour', '[test] Bonjour', 'Bonjour', '[test] Bonjour'], '« [test] » se pose une seule fois, en tête')
+        # une inscription : elle entre dans la liste du mode, et sort de celle où elle était entrée
+        ADRESSE = 'liste-essai@pupitre-essai.org'      # rien ne lui est envoyé : seule la fausse API est appelée
+        php("bd_requete('DELETE FROM lettre_inscrits WHERE email = ?', [%s]);" % pj(ADRESSE))
+        i = int(php("echo bd_inserer('lettre_inscrits', ['email' => %s, 'langue' => 'fr', 'statut' => 'confirmee', 'jeton' => bin2hex(random_bytes(32)), 'source' => 'pupitre', 'demande_le' => date('Y-m-d H:i:s'), 'confirme_le' => date('Y-m-d H:i:s')]);" % pj(ADRESSE)))
+        gestes = lambda: json.load(open(ETAT + '.contacts', encoding='utf-8')) if os.path.exists(ETAT + '.contacts') else []
+        ligne = "bd_ligne('SELECT * FROM lettre_inscrits WHERE id = %d')" % i
+        try:
+            ok = phpj("echo json_encode(inscription_mailjet_pousser(%s));" % ligne)
+            l = phpj("$i = %s; echo json_encode([$i['mailjet_liste'], inscription_ou($i)]);" % ligne)
+            verifier(ok and gestes()[-1] == {'liste': '501', 'email': ADRESSE, 'action': 'addnoforce'} and l == ['501', 'ici'], 'mode test : une inscription entre dans la liste de test, et Pupitre note laquelle', (gestes()[-1:], l))
+            php("reglage_ecrire('mails_mode', 'reel');")
+            l = phpj("$i = %s; echo json_encode([inscription_liste(), inscription_ou($i), inscriptions_synchroniser()]);" % ligne)
+            verifier(l == ['900', 'test', 0] and len(gestes()) == 1, 'retour au mode réel : l\'adresse est dite « dans la liste de test », et le rattrapage ne la verse pas d\'office aux abonnés', l)
+            ok = phpj("echo json_encode(inscription_mailjet_pousser(%s));" % ligne)
+            l = phpj("$i = %s; echo json_encode([$i['mailjet_liste'], inscription_ou($i)]);" % ligne)
+            verifier(ok and gestes()[-1]['liste'] == '900' and l == ['900', 'ici'], '… « Envoyer aux abonnés » l\'y ajoute, sur un geste', (gestes()[-1:], l))
+            php("reglage_ecrire('mails_mode', 'test');")
+            phpj("echo json_encode(inscription_retirer(%s));" % ligne)
+            verifier(gestes()[-1] == {'liste': '900', 'email': ADRESSE, 'action': 'unsub'}, 'une désinscription retire l\'adresse de la liste où elle était entrée, quel que soit le mode', gestes()[-1:])
+        finally:
+            php("bd_requete('DELETE FROM lettre_inscrits WHERE id = %d'); bd_requete(\"DELETE FROM journal WHERE objet_type = 'lettre_inscrit' AND objet_id = %d\"); reglage_ecrire('mails_mode', 'reel');" % (i, i))
+        verifier(phpj("echo json_encode([mails_mode(), mail_objet('Bonjour'), isset(mailjet_listes_permises()['reel'])]);") == ['reel', 'Bonjour', True], 'mode réel : plus de « [test] », la liste des abonnés est de nouveau permise')
+
         j = phpj("echo json_encode(bd_colonne(\"SELECT apres FROM journal WHERE objet_type = 'communication' AND objet_id = ? ORDER BY id\", [%d]));" % a)
         verifier(len(j) >= 4 and 'secret-essai' not in ''.join(j) and 'cle-essai' not in ''.join(j), 'chaque geste est au journal, sans les clés', len(j))
         verifier('secret-essai' not in ''.join(sorties), 'le secret n\'apparaît dans aucune sortie')
     finally:
         try:
             nettoyer()
-            php("reglage_ecrire('mailjet_envoi', %s); reglage_ecrire('mailjet_liste_test', %s);" % (pj(r0['e'] or ''), pj(r0['t'] or '')))
+            php("reglage_ecrire('mailjet_envoi', %s); reglage_ecrire('mailjet_liste_test', %s); reglage_ecrire('mails_mode', %s);" % (pj(r0['e'] or ''), pj(r0['t'] or ''), pj(r0['m'] or '')))
         finally:
             if faux:
                 faux.terminate()

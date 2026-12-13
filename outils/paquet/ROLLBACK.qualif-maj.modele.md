@@ -34,14 +34,19 @@ Les fichiers identiques entre la version en ligne et le paquet ne sont pas repri
 2. Supprimer les fichiers de `A_SUPPRIMER.txt` (chemins relatifs à `{{DOSSIER_SERVEUR}}`).
 3. **Republier depuis Pupitre** (Site internet › Publication) : les fichiers publiés (`data/`, zones des pages, `css/reglages.css`)
    se régénèrent depuis la base en ligne, avec une nouvelle version.
-4. La base peut rester migrée : l'ancienne version de Pupitre ignore les tables et colonnes qu'elle ne connaît pas ({{MIGRATIONS_A_JOUER}}
-   n'ajoutent que deux colonnes à la médiathèque, des lignes de médiathèque qui pointent vers des fichiers de `assets/`, un libellé et
-   des passages de mentions légales). Deux réserves : les fichiers de `assets/presse/logos_media/` et de `assets/downloads/` figurent
-   dans `A_SUPPRIMER.txt`, or des fiches de l'annuaire et des téléchargements pointent vers eux depuis la migration : **les laisser en
-   place** (ils ne gênent pas l'ancienne version), ou défaire d'abord les migrations 025 puis 024 (Administration › Base de données)
-   avant de les supprimer ; un logo produit par l'IA et validé entre-temps continuerait de paraître (c'est un média ordinaire de la
-   médiathèque). Pour ramener la base en arrière : importer la sauvegarde de l'étape 4 (phpMyAdmin, MySQL 8). Les inscriptions à la
-   lettre, les sources de veille, les logos proposés ou validés et les contenus saisis entre-temps seraient perdus.
-5. Remettre `pupitre/.env` s'il a été modifié (`MAILJET_LISTE_ID` en plus ne gêne pas l'ancienne version).
+4. La base peut rester migrée : l'ancienne version de Pupitre ignore les colonnes qu'elle ne connaît pas ({{MIGRATIONS_A_JOUER}}
+   ajoutent `representations.masquee` et `lettre_inscrits.mailjet_liste`, et deux réglages). Trois réserves :
+   - la migration 026 a **changé des statuts** : des concerts dits « publiés » qui ne montraient rien sont redevenus « à valider »,
+     des dates sont revenues à « connue ». L'ancienne version les lit telles quelles et **le site reste le même** (une date masquée
+     y est une date « connue », qui ne sort pas) ; mais elle remontre ses statuts date par date. Pour retrouver exactement les
+     statuts d'avant : **défaire la 026 avant de reposer les fichiers** (Administration › Base de données, dans la version 1.9),
+     ou importer la sauvegarde ;
+   - **si le mode test des mails était actif**, l'ancienne version ne le connaît pas : elle envoie sans « [test] » et inscrit les
+     adresses du site dans la liste des abonnés. Les adresses entrées dans la liste de test pendant l'essai y restent ;
+   - les textes de mails saisis (Administration › Mails) restent en base, ignorés : l'ancienne version reprend ses libellés.
+
+   Pour ramener la base en arrière : importer la sauvegarde de l'étape 4 (phpMyAdmin, MySQL 8). Les inscriptions à la lettre, les
+   textes de mails et les contenus saisis entre-temps seraient perdus.
+5. Remettre `pupitre/.env` s'il a été modifié (`GA_PROPRIETE` et `GA_CLE` en plus ne gênent pas l'ancienne version).
 
 Valable tant que `A_REPOSER/` et, pour la base, la sauvegarde existent.

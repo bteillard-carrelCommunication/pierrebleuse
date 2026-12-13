@@ -232,6 +232,7 @@ h1, h2, h3 { font-family: var(--police-titre); font-weight: 600; letter-spacing:
 .titre { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 1.5rem; }
 .titre h1 { font-size: var(--t-2xl); line-height: 1.05; }
 .titre__suite { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; color: var(--texte-doux); font-size: var(--t-sm); }
+.titre__filtre { display: inline-flex; align-items: center; min-height: 1.5rem; }      /* les statuts du titre de la liste des concerts : des liens qui filtrent, à la taille d'une cible */
 .titre__actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .titre--section { margin: 0 0 1rem; padding-bottom: 0.7rem; border-bottom: 1px solid var(--trait); }
 .titre--section h2 { font-size: var(--t-xl); line-height: 1.15; margin: 0; }
@@ -812,6 +813,12 @@ a.liste-dates__titre:hover { color: var(--accent); text-decoration: underline; }
 .mois { margin-bottom: 1.75rem; }
 .mois > h2 { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.8rem; font-size: var(--t-xl); line-height: 1.15; text-transform: capitalize; }
 .mois--import > h2 { text-transform: none; }
+/* l'écran d'un extrait : ce qui attend une décision d'abord (avec ses cases), ce qui est décidé replié dessous */
+.import-groupe { margin-bottom: 1.75rem; scroll-margin-top: 5rem; }
+.import-groupe .mois { margin-bottom: 1.25rem; }
+.import-groupe__nature { margin: 0 0 0.6rem; font-size: var(--t-lg); }
+details.import-groupe > summary + .mois { margin-top: 1.1rem; }
+details.import-groupe > .mois:last-child { margin-bottom: 0; }
 /* Colonnes fixes, pour que les mois s'alignent d'un tableau à l'autre, à la mesure du plus long contenu possible :
    « 30 septembre », « 22 h 30 », « intercontemporain », « Annulée ou reportée ». Le concert prend le reste. */
 .tableau--agenda { table-layout: fixed; }
@@ -945,6 +952,32 @@ textarea.code { font: 400 0.8rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consol
 .mesures__variation--moins { color: var(--erreur-encre, #8a1f1f); }
 .courbe { display: block; width: 100%; height: 2.75rem; color: var(--primaire-encre, var(--texte)); }
 /* aperçu du point de l'équipe : le corps du mail, tel qu'il part (styles en ligne du message) */
+/* Statistiques du site : la période, quatre chiffres, les visites en barres, deux listes */
+.stats-barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; }
+.stats-barre .onglets { margin: 0; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.stat { display: grid; gap: 0.3rem; padding: 1.1rem 1.35rem; background: var(--surface); border: 1px solid var(--trait); border-radius: var(--r-lg); }
+.stat__libelle { font-size: var(--t-sm); font-weight: 600; color: var(--texte-doux); }
+.stat__valeur { font: 600 2.1rem/1.1 var(--police-titre); letter-spacing: var(--approche-titre); font-variant-numeric: tabular-nums; color: var(--texte); }
+.stat__ecart { font-size: var(--t-sm); color: var(--texte); }
+.stats-deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 0 1.25rem; align-items: start; }
+.graphe { display: block; width: 100%; height: auto; max-height: 20rem; }
+.graphe__grille { stroke: var(--trait); stroke-width: 1; }
+.graphe__grille--base { stroke: var(--texte-doux); }
+.graphe__texte { font: 500 11px var(--police); fill: var(--texte-doux); font-variant-numeric: tabular-nums; }
+.graphe__cible { fill: transparent; }
+.graphe__barre { fill: var(--texte); transition: fill var(--transition); }
+.graphe__col:hover .graphe__cible { fill: var(--surface-creuse); }
+.graphe__col:hover .graphe__barre { fill: var(--primaire); }
+.graphe__tableau { margin-top: 0.8rem; }
+.graphe__tableau > summary { font-size: var(--t-sm); color: var(--texte-doux); cursor: pointer; }
+/* Mails : un mail par carte repliée ; dedans, la saisie à gauche et l'aperçu à droite */
+.mail-textes > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
+.mail-textes__langue { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--trait); align-items: start; }
+.mail-textes__langue .lettre-apercu { height: 40rem; }
+/* la saisie d'un mail à côté de son aperçu : l'aperçu a la largeur d'un mail (600 px et ses marges) ; à l'étroit, il passe dessous */
+.deux--apercu { grid-template-columns: minmax(0, 1fr) minmax(0, 41rem); }
+@media (max-width: 85rem) { .deux--apercu { grid-template-columns: minmax(0, 1fr); } }
 .point-apercu { padding: 1.1rem 1.3rem; border: 1px solid var(--trait); border-radius: var(--r-md); background: #fff; }
 .point-apercu > p:first-child { margin: 0 0 0.4rem; color: #586273; }
 .lot__groupe { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; padding-left: 1rem; border-left: 1px solid var(--trait); }

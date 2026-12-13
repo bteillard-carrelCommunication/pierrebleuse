@@ -41,10 +41,6 @@ const DEPOT_TEXTES = [
         'inconnu' => 'Cette adresse n\'est pas valable.', 'inconnu_detail' => 'Elle est incomplète ou a été remplacée. Reprenez le lien du mail reçu.',
         'trop' => 'trop lourd', 'trop_total' => 'Trop de fichiers à la fois : envoyez-les en plusieurs fois', 'jusquau' => 'Zone ouverte jusqu\'au %s.',
         'droits' => 'En déposant ces fichiers, vous confirmez que vous pouvez nous les transmettre et que leur auteur accepte leur emploi par %s pour sa communication, avec le crédit indiqué.',
-        'mail_sujet' => 'Photos et vidéos : %s, %s',
-        'mail_titre' => 'Vos photos et vidéos du concert',
-        'mail_texte' => "Bonjour %s,\n\nL'équipe de %s serait très heureuse de recevoir vos photos et vos courtes vidéos du concert « %s » (%s).\n\nVous pouvez les déposer ici, sans créer de compte :\n\n%s\n\nPhotos et vidéos sont acceptées, jusqu'à %s par fichier. Pensez à nous indiquer le crédit à mentionner. Le lien reste ouvert jusqu'au %s.\n\nUn grand merci, et très bon concert !",
-        'mail_bouton' => 'Déposer des photos ou des vidéos',
     ],
     'en' => [
         'titre' => 'Photos and videos from the concert',
@@ -57,10 +53,6 @@ const DEPOT_TEXTES = [
         'inconnu' => 'This address is not valid.', 'inconnu_detail' => 'It is incomplete or has been replaced. Please use the link from the email you received.',
         'trop' => 'too large', 'trop_total' => 'Too many files at once: please upload them in several batches', 'jusquau' => 'Open until %s.',
         'droits' => 'By uploading these files, you confirm that you are allowed to share them and that their author agrees to their use by %s for communication purposes, with the credit given.',
-        'mail_sujet' => 'Photos and videos: %s, %s',
-        'mail_titre' => 'Your photos and videos from the concert',
-        'mail_texte' => "Hello %s,\n\n%s's team would be delighted to receive your photos and short videos from the concert “%s” (%s).\n\nYou can drop them here, no account needed:\n\n%s\n\nPhotos and videos are welcome, up to %s per file. Please let us know the credit to mention. The link stays open until %s.\n\nThank you very much, and have a wonderful concert!",
-        'mail_bouton' => 'Upload photos or videos',
     ],
 ];
 
@@ -179,14 +171,10 @@ function depot_inviter(int $concert_id, bool $automatique = false): string
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return 'Ce concert n\'a pas de contact « communication » (une adresse e-mail est nécessaire).';
     $d = depot_de_concert($concert_id, true);
     if (!depot_ouvert($d)) return 'La zone de dépôt de ce concert est fermée : rouvrez-la d\'abord.';
-    $langue = isset(DEPOT_TEXTES[$c['contact_com_langue']]) ? $c['contact_com_langue'] : 'en';
-    $t = DEPOT_TEXTES[$langue];
-    [$sujet, $texte, $lien] = depot_mail($c, $d);
+    [$sujet, $texte, $lien, $t, $langue] = depot_mail($c, $d);
     $nom = trim((string) $c['contact_com_nom']);
-    $artiste = reglage('artiste_nom') ?: 'Pierre Bleuse';
     $ok = envoyer_mail($email, $nom, $sujet, $texte, [
-        'titre' => $t['mail_titre'], 'bouton' => [$t['mail_bouton'], $lien], 'nature' => 'depot', 'objet' => ['concerts', $concert_id],
-        'pied' => $artiste . ($langue === 'en' ? ' · message sent by his team' : ' · message envoyé par son équipe'),
+        'titre' => $t['titre'], 'bouton' => [$t['bouton'], $lien], 'nature' => 'depot', 'objet' => ['concerts', $concert_id], 'langue' => $langue,
     ]);
     // l'envoi est noté même s'il n'a pas pu partir (poste sans Mailjet, adresse d'essai) : la veille ne se rejoue pas en boucle
     bd_modifier('depots', ['invite_le' => date('Y-m-d H:i:s'), 'invite_a' => $email], ['id' => $d['id']]);
@@ -202,17 +190,17 @@ function depot_inviter(int $concert_id, bool $automatique = false): string
 function depot_mail(array $c, array $d): array
 {
     $langue = isset(DEPOT_TEXTES[$c['contact_com_langue'] ?? '']) ? $c['contact_com_langue'] : 'en';
-    $t = DEPOT_TEXTES[$langue];
     [$premiere] = depot_dates((int) $c['id']);
-    $quand = $premiere ? ($langue === 'en' ? date('j F Y', strtotime($premiere)) : date_fr($premiere)) : '';
-    $ou = implode(', ', array_filter([$c['salle_en'] ?? '', $c['ville_en'] ?? ''], 'strlen'));
-    $artiste = reglage('artiste_nom') ?: 'Pierre Bleuse';
-    $nom = trim((string) ($c['contact_com_nom'] ?? ''));
-    $expire = $langue === 'en' ? date('j F Y', strtotime($d['expire_le'])) : date_fr(substr($d['expire_le'], 0, 10));
     $lien = depot_adresse($d);
-    $texte = sprintf($t['mail_texte'], $nom !== '' ? $nom : ($langue === 'en' ? 'there' : ''), $artiste, $c['titre_en'], implode(' · ', array_filter([$quand, $ou], 'strlen')), $lien, taille_lisible(depot_limites()[0]), $expire);
-    $texte = str_replace(['Bonjour ,', 'Hello there,'], ['Bonjour,', 'Hello,'], $texte);
-    return [sprintf($t['mail_sujet'], $c['titre_en'], $quand), $texte, $lien];
+    // (13/12/2026) le texte se saisit dans Pupitre (Administration › Mails) ; ici, seules les informations du concert
+    $t = mail_textes('depot', [
+        'nom' => trim((string) ($c['contact_com_nom'] ?? '')), 'artiste' => reglage('artiste_nom') ?: 'Pierre Bleuse', 'concert' => $c['titre_en'],
+        'date' => $premiere ? ($langue === 'en' ? date('j F Y', strtotime($premiere)) : date_fr($premiere)) : '',
+        'lieu' => implode(', ', array_filter([$c['salle_en'] ?? '', $c['ville_en'] ?? ''], 'strlen')),
+        'taille' => taille_lisible(depot_limites()[0]),
+        'expire' => $langue === 'en' ? date('j F Y', strtotime($d['expire_le'])) : date_fr(substr($d['expire_le'], 0, 10)), 'lien' => $lien,
+    ], $langue);
+    return [$t['sujet'], $t['texte'], $lien, $t, $langue];
 }
 
 /**

@@ -17,11 +17,14 @@
  * un passage des tâches de fond mène dix tâches. Si des recherches attendent encore sans que rien ne tourne (poste sans cron,
  * file chargée), l'ouverture de la liste relance les tâches de fond : recharger la page suffit à les faire repartir.
  *
- * Publication (07/12/2026) : chaque ligne porte le statut de publication de son concert quand il n'est pas « publié » (à
- * valider, sous embargo avec son échéance, non publié) ; un filtre « Publication » les isole. En masse : « Valider et publier »,
- * « Mettre sous embargo » (avec une échéance facultative), « Ne pas publier », « Remettre à valider » (publication_changer, un
- * concert coché à plusieurs dates n'est traité qu'une fois). Ces gestes valent pour qui a le droit « agenda » (un agent compris) ;
- * « Enrichir avec l'IA » demande le droit « contenus ».
+ * Publication (07/12/2026). En masse : « Valider et publier », « Mettre sous embargo » (avec une échéance facultative), « Ne pas
+ * publier », « Remettre à valider » (publication_changer, un concert coché à plusieurs dates n'est traité qu'une fois). Ces
+ * gestes valent pour qui a le droit « agenda » (un agent compris) ; « Enrichir avec l'IA » demande le droit « contenus ».
+ *
+ * UN SEUL STATUT (13/12/2026) : la colonne « Statut » montre le statut du concert, le seul que l'on règle ; il vaut pour
+ * toutes ses dates. Une date porte seulement, à sa suite, « date masquée » ou « date annulée » (etiquette_date). Un seul filtre
+ * « Statut » (l'ancien « Statut des dates » a disparu avec le statut des dates). Un geste compte comme fait dès qu'il change
+ * quelque chose au concert ou à ses dates (concert_empreinte).
  */
 
 defined('PUPITRE') or exit;
@@ -51,7 +54,7 @@ $infos_a_relire = function (): array {
 $gestes_publication = ['valider' => 'publie', 'embargo' => 'embargo', 'non_publier' => 'non_publie', 'a_valider' => 'a_valider'];
 if (est_post() && recu('action') === 'lot' && isset($gestes_publication[recu('quoi')])) {
     // en masse : le statut de publication des concerts cochés
-    $ici = url('agenda', array_filter(['periode' => recu('periode'), 'statut' => recu('statut'), 'publication' => recu('publication'), 'maison' => recu('maison'), 'q' => recu('q'), 'du' => recu('du'), 'au' => recu('au')], fn($v) => $v !== null && $v !== ''));
+    $ici = url('agenda', array_filter(['periode' => recu('periode'), 'publication' => recu('publication'), 'maison' => recu('maison'), 'q' => recu('q'), 'du' => recu('du'), 'au' => recu('au')], fn($v) => $v !== null && $v !== ''));
     $coches = array_values(array_unique(array_filter(array_map('intval', is_array($_POST['sel'] ?? null) ? $_POST['sel'] : []))));
     if (!$coches) { message('alerte', 'Cochez au moins un concert.'); rediriger($ici); }
     $vers = $gestes_publication[recu('quoi')];
@@ -59,15 +62,15 @@ if (est_post() && recu('action') === 'lot' && isset($gestes_publication[recu('qu
     $faits = 0;
     $soucis = [];
     foreach (array_slice($coches, 0, 300) as $cid) {
-        $avant = bd_valeur('SELECT publication FROM concerts WHERE id = ?', [$cid]);
+        $avant = concert_empreinte($cid);
         if ($avant === null) continue;
         $e = publication_changer('concerts', $cid, $vers, $champs);
         if ($e !== null) { $soucis[$e] = true; break; }        // la même erreur (une date illisible) vaudrait pour tous : on s'arrête
-        if ($avant !== $vers || $vers === 'embargo') $faits++;
+        if (concert_empreinte($cid) !== $avant) $faits++;
     }
     foreach (array_keys($soucis) as $e) message('erreur', $e);
     if ($faits) message('ok', pluriel($faits, 'concert', 'concerts') . ' : ' . match ($vers) {
-        'publie' => 'validé' . ($faits > 1 ? 's' : '') . ' et publié' . ($faits > 1 ? 's' : '') . '. Les dates annoncées sortiront sur le site à la prochaine publication du site.',
+        'publie' => 'validé' . ($faits > 1 ? 's' : '') . ' et publié' . ($faits > 1 ? 's' : '') . '. ' . ($faits > 1 ? 'Ils sortiront' : 'Il sortira') . ' sur le site, avec ' . ($faits > 1 ? 'leurs' : 'ses') . ' dates affichées, à la prochaine publication du site.',
         'embargo' => 'sous embargo' . (publier_le_lire(recu('publier_le')) ? ', publication programmée le ' . horodatage_fr((string) publier_le_lire(recu('publier_le'))) : ', sans échéance') . '.',
         'non_publie' => 'non publié' . ($faits > 1 ? 's' : '') . '. Rien n\'est supprimé.',
         default => 'remis « à valider ».',
@@ -77,7 +80,7 @@ if (est_post() && recu('action') === 'lot' && isset($gestes_publication[recu('qu
 }
 if (est_post() && recu('action') === 'lot' && recu('quoi') === 'infos') {
     if (!peut('contenus')) afficher_refus();
-    $ici = url('agenda', array_filter(['periode' => recu('periode'), 'statut' => recu('statut'), 'publication' => recu('publication'), 'maison' => recu('maison'), 'q' => recu('q'), 'du' => recu('du'), 'au' => recu('au')], fn($v) => $v !== null && $v !== ''));
+    $ici = url('agenda', array_filter(['periode' => recu('periode'), 'publication' => recu('publication'), 'maison' => recu('maison'), 'q' => recu('q'), 'du' => recu('du'), 'au' => recu('au')], fn($v) => $v !== null && $v !== ''));
     $coches = array_values(array_unique(array_filter(array_map('intval', is_array($_POST['sel'] ?? null) ? $_POST['sel'] : []))));
     if (!$coches) { message('alerte', 'Cochez au moins un concert.'); rediriger($ici); }
     if (!ia_configuree()) { message('erreur', 'L\'IA n\'est pas configurée (ANTHROPIC_API_KEY dans pupitre/.env).'); rediriger($ici); }
@@ -116,7 +119,6 @@ $periodes = ['prochains' => 'À venir, puis les ' . CONCERTS_PASSES_MOIS . ' der
 $periode = array_key_exists(recu('periode'), $periodes) ? recu('periode') : 'prochains';
 $deux_temps = in_array($periode, ['prochains', 'tout'], true);      // à venir d'abord, puis les passés
 $filtres = [
-    'statut' => array_key_exists(recu('statut'), STATUTS) ? recu('statut') : '',
     'publication' => array_key_exists(recu('publication'), PUBLICATIONS) ? recu('publication') : '',
     'maison' => recu_entier('maison'),
     'q' => recu('q'),
@@ -138,11 +140,12 @@ $a_venir = array_values(array_filter($reps, fn($r) => $r['date'] >= $jour));
 $passes = array_reverse(array_values(array_filter($reps, fn($r) => $r['date'] < $jour)));      // du plus récent au plus ancien
 $par_mois = $deux_temps ? $grouper($a_venir) : $grouper($reps);
 $passes_par_mois = $deux_temps ? $grouper($passes) : [];
-$filtres_actifs = array_filter(['statut' => $filtres['statut'], 'publication' => $filtres['publication'], 'maison' => $filtres['maison'], 'q' => $filtres['q']]);
-$decompte = array_count_values(array_column($reps, 'statut'));
-// les concerts (pas les dates) qui ne sont pas « publiés », par statut de publication : le chiffre du titre et le filtre
-$publication_decompte = [];
-foreach ($reps as $r) if ($r['publication'] !== 'publie') $publication_decompte[$r['publication']][(int) $r['concert_id']] = true;
+$filtres_actifs = array_filter(['publication' => $filtres['publication'], 'maison' => $filtres['maison'], 'q' => $filtres['q']]);
+// le décompte du titre : les dates par statut de leur concert, dans l'ordre des statuts ; chaque chiffre est un lien qui filtre
+$compte_statuts = array_count_values(array_column($reps, 'publication'));
+$decompte = [];
+foreach (array_keys(PUBLICATIONS) as $s) if (!empty($compte_statuts[$s])) $decompte[$s] = $compte_statuts[$s];
+$masquees = count(array_filter($reps, 'date_masquee'));
 $a_valider_total = (int) bd_valeur("SELECT COUNT(*) FROM concerts WHERE publication = 'a_valider' AND type <> 'disque'");
 $en_cours = $recherches_en_cours();
 $a_relire = $infos_a_relire();
@@ -152,8 +155,7 @@ if ($en_cours && !est_post() && !(int) bd_valeur("SELECT COUNT(*) FROM taches WH
 ?>
 <div class="titre">
   <h1>Concerts</h1>
-  <span class="titre__suite"><?= e(pluriel(count($reps), 'représentation', 'représentations')) ?><?php foreach ($decompte as $s => $n): ?> · <?= e(mb_strtolower(STATUTS[$s])) ?> : <?= (int) $n ?><?php endforeach; ?>
-    <?php foreach ($publication_decompte as $s => $ids): ?> · <a href="<?= e(url('agenda', ['periode' => $periode, 'publication' => $s] + $filtres_actifs)) ?>" title="<?= e(PUBLICATIONS_SENS[$s]) ?>"><?= e(pluriel(count($ids), 'concert', 'concerts')) ?> <?= e(mb_strtolower(PUBLICATIONS[$s])) ?></a><?php endforeach; ?></span>
+  <span class="titre__suite"><?= e(pluriel(count($reps), 'représentation', 'représentations')) ?><?php foreach ($decompte as $s => $n): ?> · <a class="titre__filtre" href="<?= e(url('agenda', ['periode' => $periode, 'publication' => $s] + $filtres_actifs + ($periode === 'dates' ? array_filter(['du' => recu('du'), 'au' => recu('au')]) : []))) ?>" title="<?= e(PUBLICATIONS_SENS[$s]) ?>"><?= e(mb_strtolower(PUBLICATIONS[$s])) ?> : <?= (int) $n ?></a><?php endforeach; ?><?= $masquees ? ' · ' . e(pluriel($masquees, 'date masquée', 'dates masquées')) : '' ?></span>
   <div class="titre__actions">
     <?php if (peut('import')): ?><a class="bouton" href="<?= e(url('imports')) ?>"><?= icone('import') ?>Importer l'agenda de l'agence</a><?php endif; ?>
     <a class="bouton bouton--plein" href="<?= e(url('concert', ['id' => 'nouveau'])) ?>"><?= icone('plus') ?>Nouveau concert</a>
@@ -170,8 +172,7 @@ if ($en_cours && !est_post() && !(int) bd_valeur("SELECT COUNT(*) FROM taches WH
     <?= champ('du', 'Du', recu('du'), ['type' => 'date']) ?>
     <?= champ('au', 'Au', recu('au'), ['type' => 'date']) ?>
   <?php endif; ?>
-  <?= champ_choix('statut', 'Statut des dates', STATUTS, $filtres['statut'], ['vide' => 'Tous']) ?>
-  <?= champ_choix('publication', 'Publication', PUBLICATIONS, $filtres['publication'], ['vide' => 'Toutes']) ?>
+  <?= champ_choix('publication', 'Statut', PUBLICATIONS, $filtres['publication'], ['vide' => 'Tous']) ?>
   <?= champ_choix('maison', 'Maison', $maisons, $filtres['maison'], ['vide' => 'Toutes']) ?>
   <?= champ('q', 'Chercher', $filtres['q'], ['type' => 'search', 'indication' => 'titre, ensemble, ville']) ?>
   <button type="submit" class="bouton">Filtrer</button>
@@ -196,7 +197,7 @@ if ($en_cours && !est_post() && !(int) bd_valeur("SELECT COUNT(*) FROM taches WH
   </span>
   <?php if (peut('contenus')): ?><span class="lot__groupe"><button type="submit" name="quoi" value="infos" class="bouton bouton--petit"<?= ia_configuree() ? '' : ' disabled title="L\'IA n\'est pas configurée"' ?> data-plein data-confirmer="Lancer la recherche de l'IA pour les concerts cochés ? Chaque recherche lit le web : au plus <?= CONCERTS_INFOS_LOT ?> concerts par envoi."><?= icone('ia') ?>Enrichir avec l'IA</button></span><?php endif; ?>
 </form>
-<p class="aide aide--haut">Cochez des concerts, puis un geste de publication : « Valider et publier » les fait paraître sur le site (leurs dates annoncées) à la prochaine publication du site ; « Mettre sous embargo » les retient, jusqu'à la date programmée si vous en donnez une ; « Ne pas publier » les masque sans rien supprimer. Un concert à plusieurs dates n'est traité qu'une fois.<?php if (peut('contenus')): ?> « Enrichir avec l'IA » cherche sur le web ce qui manque à chaque fiche cochée (salle, ville, heures, programme, solistes, billetterie, description), sans rien modifier : ce qu'elle trouve attend sur la fiche du concert.<?php endif; ?><?php if ($en_cours): ?> <strong role="status"><?= e(pluriel(count($en_cours), 'recherche est en cours', 'recherches sont en cours')) ?></strong> : rechargez la page pour voir où elles en sont.<?php endif; ?></p>
+<p class="aide aide--haut">Le statut est celui du concert : il vaut pour toutes ses dates. Cochez des concerts, puis un geste : « Valider et publier » les fait paraître sur le site, avec leurs dates affichées, à la prochaine publication du site ; « Mettre sous embargo » les retient, jusqu'à la date programmée si vous en donnez une ; « Ne pas publier » les masque sans rien supprimer. Une date se masque ou s'affiche sur la fiche du concert.<?php if (peut('contenus')): ?> « Enrichir avec l'IA » cherche sur le web ce qui manque à chaque fiche cochée (salle, ville, heures, programme, solistes, billetterie, description), sans rien modifier : ce qu'elle trouve attend sur la fiche du concert.<?php endif; ?><?php if ($en_cours): ?> <strong role="status"><?= e(pluriel(count($en_cours), 'recherche est en cours', 'recherches sont en cours')) ?></strong> : rechargez la page pour voir où elles en sont.<?php endif; ?></p>
 <?php endif; ?>
 
 <?php
@@ -215,7 +216,6 @@ $mois_afficher = function (string $mois, array $lignes) use ($jour, $maisons, $e
         <th scope="row" role="rowheader">
           <a href="<?= e(url('concert', ['id' => $r['concert_id']])) ?>"><?= e($r['titre_en']) ?></a>
           <?php if ($r['type'] !== 'concert'): ?> <span class="puce"<?= $r['type'] === 'tournee' ? ' title="Plusieurs dates dans des villes différentes : Pupitre y voit une tournée."' : '' ?>><?= e(TYPES_CONCERT[$r['type']] ?? $r['type']) ?></span><?php endif; ?>
-          <?php if ($r['publication'] !== 'publie'): ?> <?= etiquette_publication($r['publication'], $r['publier_le']) ?><?php endif; ?>
           <?php if ($r['temps_fort']): ?> <span class="puce puce--accent">à la une</span><?php endif; ?>
           <?php if (isset($a_relire[(int) $r['concert_id']])): ?> <a class="puce puce--accent" href="<?= e(url('concert', ['id' => $r['concert_id']])) ?>#infos-ia" title="<?= e(pluriel($a_relire[(int) $r['concert_id']], 'information trouvée', 'informations trouvées')) ?> par l'IA : à reprendre ou à écarter sur la fiche">infos de l'IA à relire</a><?php endif; ?>
           <?php if (isset($en_cours[(int) $r['concert_id']])): ?> <span class="puce">recherche de l'IA en cours</span><?php endif; ?>
@@ -223,7 +223,7 @@ $mois_afficher = function (string $mois, array $lignes) use ($jour, $maisons, $e
         </th>
         <td role="cell"><?= e(implode(', ', array_filter([$r['lieu_ville'], $r['lieu_pays']], 'strlen'))) ?><?php if ($r['lieu_salle'] !== ''): ?><br><span class="discret"><?= e($r['lieu_salle']) ?></span><?php endif; ?></td>
         <td role="cell" class="discret"><?= e($maisons[(int) $r['maison_id']] ?? '') ?></td>
-        <td role="cell"><?= etiquette_statut($r['statut']) ?><?php if ($r['statut'] === 'embargo' && $r['embargo_le']): ?><br><span class="discret">jusqu'au <?= e(date_fr($r['embargo_le'])) ?></span><?php endif; ?></td>
+        <td role="cell" data-statut="<?= e($r['publication']) ?>"><?= etiquette_publication((string) $r['publication'], $r['publier_le']) ?><?php if (($marque = etiquette_date($r)) !== ''): ?><br><?= $marque ?><?php endif; ?></td>
       </tr>
     <?php endforeach; ?>
     </tbody>

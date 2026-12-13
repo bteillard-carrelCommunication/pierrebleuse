@@ -131,7 +131,7 @@ $gestes = function (string $objet, int $id, string $actuel) : string {
             <a class="liste-dates__titre" href="<?= e(url('concert', ['id' => $r['concert_id']])) ?>"><?= e($r['titre_en']) ?></a>
             <span class="liste-dates__detail"><?= e(implode(', ', array_filter([$r['lieu_salle'], $r['lieu_ville'], $r['lieu_pays']], 'strlen'))) ?: 'lieu à renseigner' ?><?= $r['heure'] ? ' · ' . e(heure_fr($r['heure'])) : '' ?></span>
           </div>
-          <div class="liste-dates__fin"><?= $r['publication'] !== 'publie' ? etiquette_publication($r['publication'], $r['publier_le']) : '' ?> <?= etiquette_statut($r['statut']) ?></div>
+          <div class="liste-dates__fin"><?= etiquette_publication((string) $r['publication'], $r['publier_le']) ?> <?= etiquette_date($r) ?></div>
         </li>
       <?php endforeach; ?>
     </ul>

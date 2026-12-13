@@ -43,6 +43,12 @@ def php(*args, env=None):
     return r.stdout.strip()
 
 
+def STATUT_DATE(concert):
+    """Le rouage interne d'une date du concert (annoncee, publiee…) : la fiche ne le montre plus."""
+    r = subprocess.run([PHP, '-r', 'require "%s/pupitre/inclus/amorce.php"; echo bd_valeur("SELECT statut FROM representations WHERE concert_id = ? ORDER BY date LIMIT 1", [%d]);' % (RACINE, int(concert))], capture_output=True, text=True)
+    return r.stdout.strip()
+
+
 def verifier(condition, quoi):
     print(('  ok     ' if condition else '  ÉCHEC  ') + quoi)
     if not condition:
@@ -185,18 +191,11 @@ def main():
                         'ville_en': 'Paris', 'pays_en': 'France', 'reps[0][date]': '2027-06-30', 'reps[0][heure]': '20:00'})
             envoyer(c, '#fiche button[type="submit"]')
             concert = urllib.parse.parse_qs(urllib.parse.urlparse(c.js('location.href')).query).get('id', [''])[0]
-            verifier(concert.isdigit() and 'connues' in message(c), 'un concert est créé, sa représentation est « connue »')
-            verifier(c.js('!!document.querySelector(".statut--connue")'), 'la fiche montre le statut « Connue »')
-            # annoncer sans lien source : refusé par le serveur (le champ « required » du navigateur est contourné)
-            c.js('(function(){var f=document.querySelector(\'input[name="statut"][value="annoncee"]\').form; f.querySelector(\'[name="lien_source"]\').value=""; f.noValidate=true; f.submit();})()')
-            c.attendre(1.5)
-            verifier('lien source est obligatoire' in message(c), 'annoncer sans lien source est refusé')
-            c.js('(function(){var f=document.querySelector(\'input[name="statut"][value="annoncee"]\').form; f.querySelector(\'[name="lien_source"]\').value="https://exemple.test/annonce"; f.submit();})()')
-            c.attendre(1.5)
-            verifier(c.js('!!document.querySelector(".statut--annoncee")'), 'avec un lien source, la représentation passe à « Annoncée »')
+            verifier(concert.isdigit() and 'à valider' in message(c), 'un concert est créé, « à valider »')
+            verifier(c.js('!!document.querySelector("#dates li[data-affichage=affichee]") && !document.querySelector("#dates .statut")'), 'la fiche montre sa date, affichée, sans statut propre')
             page_saine(c, 'fiche du concert d\'essai')
             # 07/12 : un concert naît « à valider » et ne sort pas sur le site ; « Valider et publier » (carte « Publication ») le publie
-            verifier(c.js('!!document.getElementById("publication")') and 'à valider' in (c.js('(document.querySelector(".titre__suite") || {}).textContent') or ''), 'le concert créé est « à valider », la carte « Publication » est là')
+            verifier(c.js('!!document.getElementById("publication")') and 'à valider' in (c.js('(document.querySelector(".titre__suite") || {}).textContent') or '').lower(), 'le concert créé est « à valider », la carte « Publication » est là')
             c.js('Array.prototype.filter.call(document.querySelectorAll("#publication .publication__gestes button[type=submit]"), function (b) { return b.textContent.trim() === "Valider et publier"; })[0].click()')
             c.attendre(1.5)
             verifier('validé et publié' in message(c), '« Valider et publier » : le concert est publié')
@@ -214,7 +213,7 @@ def main():
             aller(c, 'site')
             verifier('aucun écart' in c.js('document.body.innerText'), 'après publication, plus aucun écart')
             aller(c, 'concert', id=concert)
-            verifier(c.js('!!document.querySelector(".statut--publiee")'), 'la représentation annoncée est passée à « Publiée »')
+            verifier('publié' in (c.js('(document.querySelector(".titre__suite") || {}).textContent') or '').lower() and STATUT_DATE(concert) == 'publiee', 'le concert est « publié », sa date est dans la publication du site')
 
             print('Le site, après publication')
             # les textes se rédigent en anglais : c'est le site anglais qui change ; le français garde sa traduction, « à revoir »
@@ -240,7 +239,7 @@ def main():
             verifier('Citation d\'essai' not in c.js('document.querySelector(".ouverture__citation").textContent'), 'le site a retrouvé sa citation')
             c.erreurs.clear()
             aller(c, 'concert', id=concert)
-            verifier(c.js('!!document.querySelector(".statut--annoncee")'), 'la représentation est repassée à « Annoncée »')
+            verifier(STATUT_DATE(concert) == 'annoncee', 'la date du concert attend de nouveau la prochaine publication')
             aller(c, 'site')
             verifier('data/textes.js' in c.js('document.body.innerText'), 'les écarts réapparaissent : Pupitre n\'a pas changé')
 
@@ -305,7 +304,7 @@ def main():
             corps = c.js('document.body.innerText')
             verifier(all(t in corps for t in ('PROCHAIN CONCERT', 'CETTE SEMAINE', 'LA SAISON À VENIR', 'Site mis à jour')) or all(t in corps for t in ('Prochain concert', 'Cette semaine', 'La saison à venir', 'Site mis à jour')),
                      'prochain concert, cette semaine, la saison par mois, date de mise à jour du site')
-            verifier(c.js('(function(){var d=document.querySelectorAll(".mois-artiste .concert"); return d.length > 0 && d.length === document.querySelectorAll(".mois-artiste .concert .statut").length;})()'), 'chaque date de la saison porte son statut')
+            verifier(c.js('(function(){var d=document.querySelectorAll(".mois-artiste .concert"); return d.length > 0 && d.length === document.querySelectorAll(".mois-artiste .concert .concert__quand .puce:first-of-type").length;})()'), 'chaque date de la saison porte son statut')
             c.capture(os.path.join(CAPTURES, 'vue-artiste-390.png'))
             c.js('(function(){var s=document.createElement("style"); s.id="essai-fige"; s.textContent="' + SANS_TRANSITION + '"; document.head.appendChild(s);})()')
             c.capture(os.path.join(CAPTURES, 'vue-artiste-390-pleine.png'), pleine=True)

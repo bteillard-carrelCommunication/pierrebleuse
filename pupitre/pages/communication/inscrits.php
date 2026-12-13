@@ -22,7 +22,7 @@ if (est_post() && $pretes) {
     $i = recu_entier('id') ? bd_ligne('SELECT * FROM lettre_inscrits WHERE id = ?', [recu_entier('id')]) : null;
     if ($action === 'synchroniser') {
         $n = inscriptions_synchroniser();
-        message(inscription_mailjet_configure() ? 'ok' : 'alerte', inscription_mailjet_configure() ? pluriel($n, 'adresse envoyée à la liste Mailjet', 'adresses envoyées à la liste Mailjet') . '.' : 'La liste Mailjet n\'est pas réglée (MAILJET_LISTE_ID dans pupitre/.env).');
+        message(inscription_mailjet_configure() ? 'ok' : 'alerte', inscription_mailjet_configure() ? pluriel($n, 'adresse envoyée à la liste Mailjet', 'adresses envoyées à la liste Mailjet') . (mails_mode() === 'test' ? ' (liste de test).' : '.') : inscription_liste_manque());
     } elseif ($action === 'ajouter') {
         // à la main, par l'équipe : confirmée d'emblée, le consentement a été recueilli ailleurs
         $email = inscription_adresse(recu('email'));
@@ -51,7 +51,9 @@ if (est_post() && $pretes) {
             message('ok', 'Adresse inscrite' . (inscription_mailjet_configure() ? ', envoyée à la liste Mailjet' : '') . ' et prévenue par mail.');
         }
     } elseif ($i && $action === 'pousser') {
-        message(inscription_mailjet_pousser($i) ? 'ok' : 'alerte', inscription_mailjet_configure() ? 'Adresse envoyée à la liste Mailjet.' : 'La liste Mailjet n\'est pas réglée.');
+        $pousse = inscription_mailjet_pousser($i);
+        message($pousse ? 'ok' : 'alerte', !inscription_mailjet_configure() ? inscription_liste_manque()
+            : ($pousse ? (mails_mode() === 'test' ? 'Adresse envoyée à la liste de test.' : 'Adresse envoyée à la liste des abonnés.') : 'Mailjet n\'a pas pris cette adresse : la raison est notée sur sa ligne.'));
     } elseif ($i && $action === 'desinscrire') {
         inscription_retirer($i);
         message('ok', 'Adresse désinscrite.');
@@ -86,6 +88,7 @@ if ($pretes && recu('export') === 'csv') {
 $liste = inscriptions_lister($statut);
 $d = inscriptions_decompte();
 $mailjet = inscription_mailjet_configure();
+$mode_test = mails_mode() === 'test';
 $envoi = env('MAILJET_CLE') !== '' && env('MAILJET_SECRET') !== '' && env('MAIL_EXPEDITEUR') !== '';
 ?>
 <div class="titre">
@@ -96,7 +99,11 @@ $envoi = env('MAILJET_CLE') !== '' && env('MAILJET_SECRET') !== '' && env('MAIL_
     <?php if ($pretes && $mailjet): ?><form method="post" class="en-ligne"><?= champ_csrf() ?><button type="submit" name="action" value="synchroniser" class="bouton">Rattraper la liste Mailjet</button></form><?php endif; ?>
   </div>
 </div>
-<p class="intro">Les adresses venues du formulaire du site. Une adresse est inscrite dès qu'elle est donnée : elle part dans la liste de contacts Mailjet réglée dans <code>pupitre/.env</code> (MAILJET_LISTE_ID) et reçoit un mail de confirmation, avec son lien de désinscription. Chaque lettre envoyée depuis Mailjet porte aussi le sien ; Pupitre n'envoie pas la lettre lui-même.</p>
+<?php if ($mode_test): ?>
+  <div class="bandeau"><div class="bandeau__textes"><span class="libelle">Mode test</span><span class="bandeau__titre">Les mails sont en mode test : une adresse donnée sur le site entre dans la liste de test, pas dans celle des abonnés.</span></div>
+    <?php if (peut('reglages')): ?><a class="bouton bouton--sombre" href="<?= e(url('reglages')) ?>#mailjet-lettre">Revenir au mode réel</a><?php endif; ?></div>
+<?php endif; ?>
+<p class="intro">Les adresses venues du formulaire du site. Une adresse est inscrite dès qu'elle est donnée : elle part dans la liste de contacts Mailjet (celle des abonnés, <code>MAILJET_LISTE_ID</code> ; en mode test, la liste de test) et reçoit un mail de confirmation, avec son lien de désinscription. Chaque lettre envoyée depuis Mailjet porte aussi le sien ; Pupitre n'envoie pas la lettre lui-même.</p>
 
 <?php if (!$pretes): ?>
   <p class="message message--alerte">La base n'est pas à niveau (migration 018) : les inscriptions ne sont pas encore ouvertes.</p>
@@ -132,13 +139,14 @@ $envoi = env('MAILJET_CLE') !== '' && env('MAILJET_SECRET') !== '' && env('MAIL_
         <td><?php $me = (string) ($l['mail_etat'] ?? ''); if (isset(INSCRIPTION_MAILS[$me])): ?><span class="puce <?= e(INSCRIPTION_MAILS[$me][1]) ?>"><?= e(INSCRIPTION_MAILS[$me][0]) ?></span><?php if (!empty($l['mail_le'])): ?><br><span class="discret"><?= e(il_y_a($l['mail_le'])) ?></span><?php endif; ?>
             <?php else: ?><span class="discret">—</span><?php endif; ?></td>
         <td><?php if ($l['statut'] !== 'confirmee'): ?><span class="discret">—</span>
-            <?php elseif ($l['mailjet_le']): ?><span class="puce puce--ok">dans la liste</span>
+            <?php elseif ($l['mailjet_le']): $ou = inscription_ou($l); $en_test = $ou === 'test' || ($ou === 'ici' && $mode_test); ?><span class="puce <?= $en_test ? 'puce--alerte' : 'puce--ok' ?>"><?= $en_test ? 'dans la liste de test' : 'dans la liste' ?></span>
             <?php elseif ($l['erreur'] !== ''): ?><span class="puce puce--alerte">refusée</span><br><span class="discret"><?= e($l['erreur']) ?></span>
             <?php else: ?><span class="puce"><?= $mailjet ? 'en attente' : 'liste non réglée' ?></span><?php endif; ?></td>
         <td><form method="post" class="actions"><?= champ_csrf() ?><input type="hidden" name="id" value="<?= (int) $l['id'] ?>">
           <?php if ($l['statut'] === 'a_confirmer'): ?><button type="submit" name="action" value="confirmer" class="bouton bouton--petit bouton--doux" title="Demande d'avant le 02/12/2026 : l'inscrire sans attendre le clic sur son lien">Inscrire</button><?php endif; ?>
           <?php if ($l['statut'] === 'confirmee'): ?><button type="submit" name="action" value="renvoyer" class="bouton bouton--petit">Renvoyer le mail</button><?php endif; ?>
-          <?php if ($l['statut'] === 'confirmee' && !$l['mailjet_le'] && $mailjet): ?><button type="submit" name="action" value="pousser" class="bouton bouton--petit">Envoyer à Mailjet</button><?php endif; ?>
+          <?php if ($l['statut'] === 'confirmee' && !$l['mailjet_le'] && $mailjet): ?><button type="submit" name="action" value="pousser" class="bouton bouton--petit">Envoyer à Mailjet</button>
+          <?php elseif ($l['statut'] === 'confirmee' && $mailjet && !$mode_test && inscription_ou($l) === 'test'): ?><button type="submit" name="action" value="pousser" class="bouton bouton--petit" title="Cette adresse s'est inscrite pendant un essai : elle n'est que dans la liste de test" data-confirmer="Ajouter cette adresse à la liste des abonnés ? Elle recevra la lettre.">Envoyer aux abonnés</button><?php endif; ?>
           <?php if ($l['statut'] !== 'desinscrite'): ?><button type="submit" name="action" value="desinscrire" class="bouton bouton--petit" data-confirmer="Désinscrire cette adresse ?">Désinscrire</button><?php endif; ?>
           <button type="submit" name="action" value="supprimer" class="bouton bouton--petit bouton--doux" data-confirmer="Supprimer cette adresse de Pupitre ? (Elle n'est pas retirée de la liste Mailjet.)">Supprimer</button>
         </form></td>
@@ -169,7 +177,7 @@ $envoi = env('MAILJET_CLE') !== '' && env('MAILJET_SECRET') !== '' && env('MAIL_
       <li><span class="item__titre">3. La lettre</span><span class="discret">Elle se compose dans Pupitre et s'envoie depuis Mailjet, à cette liste. Chaque lettre porte le lien de désinscription de Mailjet, qui retire l'adresse de la liste ; le lien du mail de confirmation la retire aussi d'ici.</span></li>
       <li><span class="item__titre">Une demande ne paraît pas ici ?</span><span class="discret">Le journal <code>stockage/journaux/lettre.log</code> note chaque demande écartée (piège à robots rempli, trop de demandes depuis la même connexion) et chaque échec.</span></li>
     </ul>
-    <p class="aide">Envoi des mails : <?= $envoi ? '<span class="puce puce--ok">Mailjet configuré</span>' : '<span class="puce puce--alerte">Mailjet non configuré : les mails sont écrits dans le journal, pas envoyés</span>' ?> · Liste de contacts : <?= $mailjet ? '<span class="puce puce--ok">réglée</span>' : '<span class="puce puce--alerte">MAILJET_LISTE_ID à renseigner dans pupitre/.env</span>' ?></p>
+    <p class="aide">Envoi des mails : <?= $envoi ? '<span class="puce puce--ok">Mailjet configuré</span>' : '<span class="puce puce--alerte">Mailjet non configuré : les mails sont écrits dans le journal, pas envoyés</span>' ?> · Liste de contacts : <?= $mailjet ? ($mode_test ? '<span class="puce puce--alerte">liste de test</span>' : '<span class="puce puce--ok">réglée</span>') : '<span class="puce puce--alerte">' . e($mode_test ? 'liste de test à choisir dans les réglages' : 'MAILJET_LISTE_ID à renseigner dans pupitre/.env') . '</span>' ?></p>
   </div>
 </div>
 </div>

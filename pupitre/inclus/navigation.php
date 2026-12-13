@@ -71,11 +71,13 @@ const NAVIGATION = [
         ['Apparence', 'apparence', [], 'reglages', ['apparence'], 'apparence'],
         ['Aperçus et validations', 'apercus', [], 'site.voir', ['apercus', 'apercu'], 'oeil'],
         ['Publication', 'site', [], 'site.voir', ['site'], 'publier'],
+        ['Statistiques du site', 'statistiques', [], 'site.voir', ['statistiques'], 'mesures'],
     ]],
     'medias' => ['libelle' => 'Médiathèque', 'icone' => 'medias', 'entree' => ['Médiathèque', 'medias', [], 'medias', ['medias', 'media'], 'medias']],
     'administration' => ['libelle' => 'Administration', 'icone' => 'administration', 'entrees' => [
         ['Comptes', 'comptes', [], 'comptes', ['comptes'], 'comptes'],
         ['Réglages', 'reglages', [], 'reglages', ['reglages'], 'reglages'],
+        ['Mails', 'mails', [], 'reglages', ['mails'], 'courrier'],
         ['Base de données', 'base', [], 'reglages', ['base'], 'base'],
         ['Journal', 'journal', [], 'journal', ['journal'], 'journal'],
         ['Consommation de l\'IA', 'ia', [], 'reglages', ['ia'], 'journal'],

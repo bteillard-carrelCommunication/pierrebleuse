@@ -71,6 +71,15 @@ $en_attente = array_filter($lignes, fn($l) => $l['decision'] === 'en_attente');
 $inchangees = array_filter($lignes, fn($l) => $l['nature'] === 'inchangee');
 $par_nature = [];
 foreach ($lignes as $l) if ($l['nature'] !== 'inchangee') $par_nature[$l['nature']][] = $l;
+// ce qui attend une décision vient en premier, avec ses cases ; ce qui est décidé se replie dessous
+$a_trancher = [];
+$decidees = [];
+foreach ($par_nature as $n => $ls) foreach ($ls as $l) {
+    if ($l['decision'] === 'en_attente') $a_trancher[$n][] = $l; else $decidees[$n][] = $l;
+}
+$nb_decidees = array_sum(array_map('count', $decidees));
+$nb_validees = count(array_filter($lignes, fn($l) => $l['nature'] !== 'inchangee' && $l['decision'] === 'validee'));
+$nb_refusees = count(array_filter($lignes, fn($l) => $l['nature'] !== 'inchangee' && $l['decision'] === 'refusee'));
 $ordre_natures = ['douteuse', 'annulee', 'nouvelle', 'modifiee', 'programme', 'disparue'];
 $intertitres = ['douteuse' => 'Cas douteux', 'annulee' => 'Annulations annoncées par le document', 'nouvelle' => 'Nouvelles dates', 'modifiee' => 'Dates modifiées', 'programme' => 'Programmes changés', 'disparue' => 'Dates de l\'agenda absentes de l\'extrait'];
 $aides_natures = [
@@ -103,6 +112,7 @@ $programme = fn(array $p) => implode(' · ', array_map(fn($x) => trim(($x['compo
 
 <div class="carte">
   <h2>Ce que dit l'extrait</h2>
+  <?php if ($en_attente): ?><p><a class="puce puce--alerte" href="#a-trancher"><?= e(pluriel(count($en_attente), 'ligne attend', 'lignes attendent')) ?> votre décision</a> <span class="discret">Elles sont rassemblées juste dessous ; ce qui est déjà décidé est replié à la suite.</span></p><?php endif; ?>
   <p><?= e(pluriel((int) ($bilan['engagements'] ?? 0), 'engagement', 'engagements')) ?>, <?= e(pluriel((int) ($bilan['representations'] ?? 0), 'représentation', 'représentations')) ?>.
     <?php foreach ($ordre_natures as $n): if (!empty($bilan['natures'][$n])): ?> <span class="puce <?= $n === 'douteuse' ? 'puce--alerte' : 'puce--accent' ?>"><?= (int) $bilan['natures'][$n] ?> · <?= e(mb_strtolower(NATURES_IMPORT[$n])) ?></span><?php endif; endforeach; ?>
     <?php if (!empty($bilan['natures']['inchangee'])): ?> <span class="puce"><?= (int) $bilan['natures']['inchangee'] ?> · inchangée(s)</span><?php endif; ?></p>
@@ -114,22 +124,32 @@ $programme = fn(array $p) => implode(' · ', array_map(fn($x) => trim(($x['compo
   <p class="aide">Le contrôle et la comparaison sont faits par le programme, pas par l'IA. Les dates sont celles du document : une date qui semble fausse est signalée, pas corrigée.</p>
 </div>
 
-<?php if (!$par_nature): ?><div class="carte"><p><span class="puce puce--ok">rien à valider</span> L'extrait dit ce que dit l'agenda.</p></div><?php endif; ?>
+<?php if (!$par_nature): ?><div class="carte"><p><span class="puce puce--ok">rien à valider</span> L'extrait dit ce que dit l'agenda.</p></div>
+<?php elseif (!$en_attente): ?><div class="carte" id="a-trancher"><p><span class="puce puce--ok">tout est décidé</span> Chaque ligne de cet extrait a reçu sa décision : il n'y a plus rien à valider ici.</p></div><?php endif; ?>
 
-<form method="post" id="bloc">
+<form method="post" id="bloc" data-lot="lignes[]">
 <?= champ_csrf() ?>
 <?php /* la touche Entrée dans un champ déclenche le premier bouton du formulaire : celui-ci ne fait rien */ ?>
 <button type="submit" name="bloc" value="" class="sr" tabindex="-1" aria-hidden="true">Ne rien faire</button>
-<?php foreach ($ordre_natures as $nature): if (empty($par_nature[$nature])) continue; ?>
+<?php foreach (['attente' => $a_trancher, 'decidees' => $decidees] as $groupe => $du_groupe): if (!$du_groupe) continue; $cases = $groupe === 'attente'; ?>
+<?php if ($cases): ?>
+<div id="a-trancher" class="import-groupe">
+  <div class="titre titre--section"><h2>À trancher <span class="discret">(<?= count($en_attente) ?>)</span></h2>
+    <span class="titre__suite"><?= e(pluriel(count($en_attente), 'ligne attend', 'lignes attendent')) ?> votre décision. Chacune se valide ou se refuse sur sa ligne ; pour en traiter plusieurs d'un coup, cochez-les.</span></div>
+<?php else: ?>
+<details class="carte import-groupe" id="decidees"<?= $en_attente ? '' : ' open' ?>>
+  <summary><?= e(pluriel($nb_decidees, 'ligne déjà décidée', 'lignes déjà décidées')) ?> : <?= e(pluriel($nb_validees, 'validée', 'validées')) ?>, <?= e(pluriel($nb_refusees, 'refusée', 'refusées')) ?></summary>
+<?php endif; ?>
+<?php foreach ($ordre_natures as $nature): if (empty($du_groupe[$nature])) continue; ?>
 <section class="mois mois--import">
-  <h2><?= e($intertitres[$nature]) ?> <span class="discret">(<?= count($par_nature[$nature]) ?>)</span></h2>
-  <?php if (isset($aides_natures[$nature])): ?><p class="aide aide--haut"><?= e($aides_natures[$nature]) ?></p><?php endif; ?>
+  <h3 class="import-groupe__nature"><?= e($intertitres[$nature]) ?> <span class="discret">(<?= count($du_groupe[$nature]) ?>)</span></h3>
+  <?php if ($cases && isset($aides_natures[$nature])): ?><p class="aide aide--haut"><?= e($aides_natures[$nature]) ?></p><?php endif; ?>
   <div class="defile"><table class="tableau">
-    <thead><tr><th><span class="sr">Cocher</span></th><th>Date</th><th>Engagement</th><th>Lieu</th><th>Contrôle</th><th>Décision</th></tr></thead>
+    <thead><tr><?php if ($cases): ?><th><span class="sr">Cocher</span></th><?php endif; ?><th>Date</th><th>Engagement</th><th>Lieu</th><th>Contrôle</th><th>Décision</th></tr></thead>
     <tbody>
-    <?php foreach ($par_nature[$nature] as $l): $p = $l['propose']; $attente = $l['decision'] === 'en_attente'; $lid = (int) $l['id']; ?>
-      <tr<?= $attente ? '' : ' class="passee"' ?>>
-        <td><?php if ($attente): ?><input type="checkbox" name="lignes[]" value="<?= $lid ?>" id="l-<?= $lid ?>" aria-label="Cocher la ligne du <?= e(date_fr($p['date'] ?? '')) ?>"><?php endif; ?></td>
+    <?php foreach ($du_groupe[$nature] as $l): $p = $l['propose']; $attente = $l['decision'] === 'en_attente'; $lid = (int) $l['id']; ?>
+      <tr id="ligne-<?= $lid ?>" data-decision="<?= e($l['decision']) ?>">
+        <?php if ($cases): ?><td><input type="checkbox" name="lignes[]" value="<?= $lid ?>" id="l-<?= $lid ?>" aria-label="Cocher la ligne du <?= e(date_fr($p['date'] ?? '')) ?>"></td><?php endif; ?>
         <td class="date"><strong><?= e(date_fr($p['date'] ?? '')) ?></strong><?= !empty($p['heure']) ? '<br>' . e(heure_fr($p['heure'])) : '' ?></td>
         <th scope="row">
           <?= e(($p['titre'] ?? '') !== '' ? $p['titre'] : ($p['ensemble'] ?? '')) ?>
@@ -144,9 +164,9 @@ $programme = fn(array $p) => implode(' · ', array_map(fn($x) => trim(($x['compo
           <?php if ($nature === 'modifiee'): ?>
             <div class="journal__diff"><?php foreach ($p['champs'] ?? [] as $k): ?><div><span class="discret"><?= e($champs_fr[$k] ?? $k) ?> :</span> <span class="avant"><?= e(($l['avant'][$k] ?? '') !== '' && $l['avant'][$k] !== null ? ($k === 'heure' ? heure_fr($l['avant'][$k]) : $l['avant'][$k]) : '(vide)') ?></span> <span class="apres"><?= e($k === 'heure' ? heure_fr($p[$k]) : $p[$k]) ?></span></div><?php endforeach; ?></div>
           <?php elseif ($nature === 'disparue'): ?>
-            <span class="discret">Dans l'agenda (<?= e(mb_strtolower(STATUTS[$l['avant']['statut'] ?? 'connue'] ?? '')) ?>), absente de l'extrait. Refuser la garde ; valider l'annule.</span>
+            <span class="discret">Dans l'agenda, absente de l'extrait. Refuser la garde ; valider l'annule.</span>
           <?php elseif ($nature === 'annulee'): ?>
-            <span class="discret">Dans l'agenda (<?= e(mb_strtolower(STATUTS[$l['avant']['statut'] ?? 'connue'] ?? '')) ?>).</span><?php if (($p['motif'] ?? '') !== ''): ?><br>Le document dit : « <?= e($p['motif']) ?> »<?php endif; ?>
+            <span class="discret">Dans l'agenda.</span><?php if (($p['motif'] ?? '') !== ''): ?><br>Le document dit : « <?= e($p['motif']) ?> »<?php endif; ?>
           <?php else: ?>
             <?= e(implode(', ', array_filter([$p['ville'] ?? '', $p['pays'] ?? ''], 'strlen'))) ?><?= ($p['salle'] ?? '') !== '' ? '<br><span class="discret">' . e($p['salle']) . '</span>' : '' ?>
           <?php endif; ?>
@@ -190,14 +210,19 @@ $programme = fn(array $p) => implode(' · ', array_map(fn($x) => trim(($x['compo
   </table></div>
 </section>
 <?php endforeach; ?>
-
-<?php if ($en_attente): ?>
-<div class="carte actions actions--bas" style="margin:0 0 1.2rem">
-  <button type="submit" name="bloc" value="valider" class="bouton bouton--plein">Valider les lignes cochées</button>
-  <button type="submit" name="bloc" value="refuser" class="bouton">Refuser les lignes cochées</button>
-  <span class="aide"><?= e(pluriel(count($en_attente), 'ligne attend', 'lignes attendent')) ?> une décision. Un cas douteux se tranche avant d'être validé.</span>
+<?php if ($cases): ?>
+  <div class="carte actions actions--bas actions--hors-carte" id="lot-import">
+    <button type="button" class="bouton bouton--petit" data-cocher="lignes[]">Tout cocher</button>
+    <span class="aide" data-lot-compte="f" aria-live="polite">rien de coché</span>
+    <button type="submit" name="bloc" value="valider" class="bouton bouton--plein" data-lot-bouton>Valider les lignes cochées</button>
+    <button type="submit" name="bloc" value="refuser" class="bouton" data-lot-bouton>Refuser les lignes cochées</button>
+    <?php if (!empty($a_trancher['douteuse'])): ?><span class="aide">Un cas douteux se tranche (liste « C'est… ») avant d'être validé.</span><?php endif; ?>
+  </div>
 </div>
+<?php else: ?>
+</details>
 <?php endif; ?>
+<?php endforeach; ?>
 </form>
 
 <?php $validees = array_filter($lignes, fn($l) => $l['decision'] === 'validee' && in_array($l['nature'], ['nouvelle', 'modifiee', 'programme', 'douteuse'], true)); ?>

@@ -241,15 +241,9 @@ function lien_envoyer(string $email): void
     if ($recents >= 3) return;
     $artiste = ($c['role'] === 'artiste');
     $lien = lien_creer((int) $c['id'], $artiste ? 'connexion' : 'mot_de_passe');
-    $nom = reglage('sous_titre');
-    $sujet = $artiste ? 'Votre lien de connexion à Pupitre' : 'Pupitre : choisir votre mot de passe';
-    $texte = "Bonjour " . $c['nom'] . ",\n\n"
-        . ($artiste ? "Voici votre lien de connexion à Pupitre" : "Voici le lien pour choisir votre mot de passe Pupitre")
-        . ($nom !== '' ? " ($nom)" : '') . " :\n\n$lien\n\n"
-        . "Il est valable quinze minutes et ne sert qu'une fois.\nSi vous n'avez rien demandé, ignorez ce message.\n";
-    envoyer_mail($c['email'], $c['nom'], $sujet, $texte, [
-        'titre' => $artiste ? 'Votre lien de connexion' : 'Choisir votre mot de passe',
-        'bouton' => [$artiste ? 'Entrer dans Pupitre' : 'Choisir mon mot de passe', $lien],
+    $t = mail_textes($artiste ? 'connexion' : 'mot_de_passe', ['nom' => $c['nom'], 'pupitre' => reglage('sous_titre'), 'lien' => $lien]);
+    envoyer_mail($c['email'], $c['nom'], $t['sujet'], $t['texte'], [
+        'titre' => $t['titre'], 'bouton' => [$t['bouton'], $lien],
         'nature' => 'connexion', 'objet' => ['comptes', (int) $c['id']], 'secret' => true,
     ]);
 }

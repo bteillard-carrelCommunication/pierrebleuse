@@ -72,19 +72,25 @@ if (est_post() && recu('action') === 'metricool') {
     }
 }
 if (est_post() && recu('action') === 'mailjet_lettre') {
-    // l'envoi d'une lettre par Mailjet : arrêté, vers la liste de test, ou aussi vers les abonnés ; la liste de test
-    $avant = ['envoi' => mailjet_envoi(), 'liste_test' => reglage('mailjet_liste_test')];
-    $apres = ['envoi' => isset(MAILJET_ENVOIS[recu('mailjet_envoi')]) ? recu('mailjet_envoi') : '', 'liste_test' => preg_replace('/\D/', '', recu('mailjet_liste_test'))];
+    // le mode des mails (réel, test) ; l'envoi d'une lettre par Mailjet : arrêté, vers la liste de test, ou aussi vers les abonnés ; la liste de test
+    $avant = ['mode' => mails_mode(), 'envoi' => mailjet_envoi(), 'liste_test' => reglage('mailjet_liste_test')];
+    $apres = ['mode' => recu('mails_mode') === 'test' ? 'test' : 'reel', 'envoi' => isset(MAILJET_ENVOIS[recu('mailjet_envoi')]) ? recu('mailjet_envoi') : '', 'liste_test' => preg_replace('/\D/', '', recu('mailjet_liste_test'))];
+    if ($apres['mode'] === 'test' && $apres['liste_test'] === '') $erreurs[] = 'Pour passer en mode test, choisissez d\'abord la liste de test.';
     $liste_abonnes = preg_replace('/\D/', '', (string) env('MAILJET_LISTE_ID'));
     if ($apres['envoi'] !== '' && $apres['liste_test'] === '') $erreurs[] = 'Pour ouvrir l\'envoi, choisissez d\'abord la liste de test.';
     if ($apres['liste_test'] !== '' && $apres['liste_test'] === $liste_abonnes) $erreurs[] = 'La liste de test doit être une autre liste que celle des abonnés.';
     if ($apres['envoi'] === 'reel' && $liste_abonnes === '') $erreurs[] = 'La liste des abonnés n\'est pas réglée (MAILJET_LISTE_ID dans pupitre/.env) : l\'envoi aux abonnés ne peut pas être ouvert.';
     if (!$erreurs) {
+        reglage_ecrire('mails_mode', $apres['mode']);
         reglage_ecrire('mailjet_envoi', $apres['envoi']);
         reglage_ecrire('mailjet_liste_test', $apres['liste_test']);
-        reglage_ecrire('mailjet_liste_test_nom', mb_substr((string) (is_array($_POST['noms_listes'] ?? null) ? ($_POST['noms_listes'][$apres['liste_test']] ?? '') : ''), 0, 120));
-        journaliser('modification', 'reglages', null, 'Réglages : envoi de la lettre par Mailjet', $avant, $apres);
-        message('ok', $apres['envoi'] === '' ? 'Envoi par Mailjet arrêté : la lettre se télécharge, comme avant.' : ($apres['envoi'] === 'test' ? 'Envoi ouvert vers la liste de test seulement.' : 'Envoi ouvert, y compris vers la liste des abonnés.'));
+        $nom_liste = (string) (is_array($_POST['noms_listes'] ?? null) ? ($_POST['noms_listes'][$apres['liste_test']] ?? '') : '');
+        reglage_ecrire('mailjet_liste_test_nom', mb_substr($nom_liste !== '' ? $nom_liste : ($apres['liste_test'] === $avant['liste_test'] ? reglage('mailjet_liste_test_nom') : ''), 0, 120));
+        journaliser('modification', 'reglages', null, 'Réglages : mails (mode, envoi de la lettre par Mailjet)', $avant, $apres);
+        $dit_envoi = $apres['envoi'] === '' ? 'Envoi de la lettre par Mailjet arrêté : elle se télécharge, comme avant.' : ($apres['envoi'] === 'test' ? 'Envoi de la lettre ouvert vers la liste de test seulement.' : ($apres['mode'] === 'test' ? 'Envoi de la lettre ouvert ; en mode test, elle ne part qu\'à la liste de test.' : 'Envoi de la lettre ouvert, y compris vers la liste des abonnés.'));
+        message('ok', ($apres['mode'] !== $avant['mode']
+            ? ($apres['mode'] === 'test' ? 'Mails en mode test : l\'objet de chaque mail porte « [test] », la lettre ne part qu\'à la liste de test, les inscriptions du site y entrent. ' : 'Mails revenus au mode réel : plus de « [test] », les inscriptions du site entrent dans la liste des abonnés. ')
+            : '') . $dit_envoi);
         rediriger(url('reglages') . '#mailjet-lettre');
     }
 }
@@ -167,19 +173,25 @@ $analyse = analyse_possible();
     ?>
     <form method="post" class="carte" id="mailjet-lettre">
       <?= champ_csrf() ?><input type="hidden" name="action" value="mailjet_lettre">
-      <div class="carte__tete"><h2>Lettre : envoi par Mailjet</h2><?= mailjet_envoi() === '' ? '<span class="puce">arrêté</span>' : (mailjet_envoi() === 'test' ? '<span class="puce puce--alerte">liste de test seulement</span>' : '<span class="puce puce--ok">ouvert</span>') ?></div>
+      <?php $mj_mode = est_post() && recu('action') === 'mailjet_lettre' ? (recu('mails_mode') === 'test' ? 'test' : 'reel') : mails_mode(); ?>
+      <div class="carte__tete"><h2>Mails et lettre : Mailjet</h2><?= mails_mode() === 'test' ? '<span class="puce puce--alerte">mode test</span>' : '<span class="puce puce--ok">mode réel</span>' ?></div>
       <?php if (!$mj_pret): ?>
         <p class="message message--alerte">Mailjet n'est pas relié : renseignez <code>MAILJET_CLE</code>, <code>MAILJET_SECRET</code> et <code>MAIL_EXPEDITEUR</code> dans <code>pupitre/.env</code>.</p>
       <?php elseif ($mj_erreur !== ''): ?><p class="message message--alerte"><?= e($mj_erreur) ?></p><?php endif; ?>
-      <p class="aide aide--haut">Par défaut, une lettre se compose dans Pupitre, se télécharge et s'envoie depuis Mailjet. Ouvert, l'envoi se fait depuis la fiche de la lettre : un essai, puis la programmation ou l'envoi, toujours sur un bouton, jamais tout seul. Commencez par une liste de test (créez-la dans Mailjet, avec vos propres adresses).</p>
-      <?= champ_choix('mailjet_envoi', 'Envoi depuis Pupitre', MAILJET_ENVOIS, est_post() && recu('action') === 'mailjet_lettre' ? recu('mailjet_envoi') : mailjet_envoi()) ?>
+      <p class="aide aide--haut">Deux listes de contacts dans Mailjet : celle des abonnés, et une liste de test qui ne contient que des adresses de l'équipe. Le mode dit laquelle sert.</p>
       <?php if ($mj_choix): ?>
         <?= champ_choix('mailjet_liste_test', 'Liste de test', $mj_choix, est_post() && recu('action') === 'mailjet_lettre' ? recu('mailjet_liste_test') : $mj_test, ['vide' => '— aucune —', 'aide' => 'Une liste de Mailjet qui ne contient que des adresses de l\'équipe.']) ?>
         <?php foreach ($mj_listes as $x): ?><input type="hidden" name="noms_listes[<?= e($x['id']) ?>]" value="<?= e($x['nom']) ?>"><?php endforeach; ?>
       <?php else: ?>
         <?= champ('mailjet_liste_test', 'Liste de test (son numéro dans Mailjet)', est_post() && recu('action') === 'mailjet_lettre' ? recu('mailjet_liste_test') : $mj_test, ['max' => 12, 'classe' => 'champ--court', 'aide' => 'Mailjet › Contacts › la liste › son identifiant.']) ?>
       <?php endif; ?>
-      <p class="aide">Liste des abonnés (celle où entrent les inscrits du site, <code>MAILJET_LISTE_ID</code>) : <?= $mj_abonnes === '' ? 'non réglée' : e($mj_nom_abonnes !== '' ? $mj_nom_abonnes : 'n° ' . $mj_abonnes) ?>.</p>
+      <p class="aide">Liste des abonnés (<code>MAILJET_LISTE_ID</code> dans <code>pupitre/.env</code>) : <?= $mj_abonnes === '' ? 'non réglée' : e(($mj_nom_abonnes !== '' ? $mj_nom_abonnes . ' · ' : '') . 'n° ' . $mj_abonnes) ?>.</p>
+      <fieldset class="champ"><legend>Mode actif</legend>
+        <div class="champ--case"><input type="radio" id="mj-mode-reel" name="mails_mode" value="reel"<?= $mj_mode === 'reel' ? ' checked' : '' ?>><label for="mj-mode-reel">Réel : les mails partent tels quels, les inscriptions du site entrent dans la liste des abonnés</label></div>
+        <div class="champ--case"><input type="radio" id="mj-mode-test" name="mails_mode" value="test"<?= $mj_mode === 'test' ? ' checked' : '' ?>><label for="mj-mode-test">Test : l'objet de chaque mail porte « [test] », la lettre ne part qu'à la liste de test, les inscriptions du site entrent dans la liste de test</label></div>
+      </fieldset>
+      <?= champ_choix('mailjet_envoi', 'Envoi de la lettre depuis Pupitre', MAILJET_ENVOIS, est_post() && recu('action') === 'mailjet_lettre' ? recu('mailjet_envoi') : mailjet_envoi(), ['aide' => 'Arrêté, la lettre se compose dans Pupitre, se télécharge et s\'envoie depuis Mailjet. Ouvert, elle part de sa fiche : un essai, puis la programmation ou l\'envoi, toujours sur un bouton, jamais tout seul. Une lettre envoyée à la liste de test porte « [test] » dans son objet.']) ?>
+      <p class="aide">Basculer ne déplace aucune adresse. En mode test, les mails de Pupitre (lien de connexion, aperçu à valider, point de l'équipe…) arrivent toujours à leurs destinataires : seul leur objet change.</p>
       <div class="actions"><button type="submit" class="bouton bouton--plein">Enregistrer</button></div>
     </form>
     <form method="post" class="carte" id="metricool">
@@ -202,7 +214,7 @@ $analyse = analyse_possible();
       <?php endif; ?>
       <fieldset class="champ"><legend>Mode actif</legend>
         <div class="champ--case"><input type="radio" id="mc-reel" name="mode" value="reel"<?= $mc_mode === 'reel' ? ' checked' : '' ?>><label for="mc-reel">Vrais comptes : Pupitre lit les comptes de l'artiste (et y programme, si l'écriture est ouverte vers eux)</label></div>
-        <div class="champ--case"><input type="radio" id="mc-test" name="mode" value="test"<?= $mc_mode === 'test' ? ' checked' : '' ?>><label for="mc-test">Comptes de test : tout passe par la marque de test, le temps d'un essai</label></div>
+        <div class="champ--case"><input type="radio" id="mc-test" name="mode" value="test"<?= $mc_mode === 'test' ? ' checked' : '' ?>><label for="mc-test">Comptes de test : tout passe par la marque de test, le temps d'un essai ; « #test » est ajouté à la fin des publications envoyées</label></div>
       </fieldset>
       <?= champ_choix('ecriture', 'Écriture vers Metricool', METRICOOL_ECRITURES, metricool_ecriture(), ['aide' => 'Arrêtée, Pupitre ne fait que lire. Ouverte, la fiche d\'une action propose « Programmer dans Metricool » et « Envoyer en brouillon » (Instagram, Facebook, LinkedIn) : toujours un bouton, jamais un envoi automatique. Commencez par les comptes de test.']) ?>
       <p class="aide">Basculer ne supprime rien : les publications relevées restent rangées avec leur marque, et l'écran « Résultats des publications » ne montre que celles du mode actif. Un bandeau rappelle le mode test tant qu'il est actif.</p>
@@ -216,6 +228,7 @@ $analyse = analyse_possible();
         <li><span class="item__titre">IA</span><span><?= ia_configuree() ? '<span class="puce puce--ok">clé renseignée</span> modèle ' . e(ia_modele()) : '<span class="puce puce--alerte">clé absente</span> ANTHROPIC_API_KEY dans pupitre/.env' ?></span></li>
         <li><span class="item__titre">Boîte aux lettres</span><span><?= imap_configure() ? '<span class="puce puce--ok">reliée</span> ' . e(env('IMAP_UTILISATEUR')) : '<span class="puce puce--alerte">non reliée</span> IMAP_HOTE, IMAP_UTILISATEUR, IMAP_MOT_DE_PASSE dans pupitre/.env : les retours de mail ne sont pas suivis' ?></span></li>
         <li><span class="item__titre">Metricool</span><span><?= metricool_configure() ? '<span class="puce puce--ok">jeton renseigné</span>' : '<span class="puce puce--alerte">non relié</span> METRICOOL_JETON et METRICOOL_UTILISATEUR dans pupitre/.env' ?></span></li>
+        <li><span class="item__titre">Google Analytics</span><span><?= ga_configure() ? '<span class="puce puce--ok">relié</span> propriété ' . e(env('GA_PROPRIETE')) : '<span class="puce puce--alerte">non relié</span> ' . e(ga_manque()) . ' Voir <a href="' . e(url('statistiques')) . '">Statistiques du site</a>' ?></span></li>
         <li><span class="item__titre">Mails</span><span><?= env('MAILJET_CLE') !== '' && env('MAILJET_SECRET') !== '' && env('MAIL_EXPEDITEUR') !== '' ? '<span class="puce puce--ok">Mailjet configuré</span>' : '<span class="puce puce--alerte">Mailjet non configuré</span> les messages sont écrits dans stockage/journaux/mails.log' ?></span></li>
         <li><span class="item__titre">Analyse des bandes-son</span><span><?= $analyse === '' ? '<span class="puce puce--ok">possible</span> ' . e(analyse_versions() ?: 'python3 et ffmpeg trouvés') : '<span class="puce puce--alerte">impossible ici</span> ' . e($analyse) ?></span></li>
         <li><span class="item__titre">Tâches de fond</span><span><?= php_cli() !== '' ? '<span class="puce puce--ok">lancement possible</span>' : '<span class="puce puce--alerte">PHP en ligne de commande introuvable</span> renseignez PHP_CLI' ?><br><span class="discret">Cron : toutes les cinq minutes, <code><?= e((php_cli() ?: 'php') . ' ' . RACINE . '/cron/taches.php') ?></code></span></span></li>

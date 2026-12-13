@@ -50,6 +50,7 @@
                            GET) fait de même à chaque critère : ce qui le suit dans son conteneur est remplacé
      data-lot              formulaire d'actions en masse : ses cases à cocher (reliées par l'attribut form, du nom donné)
                            disent combien sont cochées ([data-lot-compte]) et ses boutons attendent une sélection
+                           (tous, ou les seuls [data-lot-bouton] quand le formulaire porte aussi des boutons par ligne)
      data-tableau          tableau dont les en-têtes trient (th[data-tri] : texte, nombre, date) et filtrent
                            (th[data-filtre] : liste, texte) ; [data-tableau-chercher="#id"] cherche dans toutes les
                            colonnes, [data-tableau-bilan="#id"] dit combien de lignes restent. Valeur d'une cellule :
@@ -116,6 +117,27 @@
     temoin('pupitre_menu', ouvertes.join('.'));
   }
   Array.prototype.forEach.call(document.querySelectorAll('[data-section]'), function (d) { d.addEventListener('toggle', retenirSections); });
+
+  /* Le menu reste où on l'a laissé : sa position de défilement est retenue pour la session et reprise à la page suivante
+     (gabarits/entete.php la repose avant le premier affichage). L'entrée de la page en cours reste toujours en vue. */
+  var menuNav = document.querySelector('.menu');
+  if (menuNav) {
+    var cleMenu = 'pupitre-menu-defilement';
+    var retenirMenu = function () { try { window.sessionStorage.setItem(cleMenu, String(Math.round(menuNav.scrollTop))); } catch (x) { /* stockage indisponible */ } };
+    try {
+      var hautMenu = parseInt(window.sessionStorage.getItem(cleMenu) || '', 10);
+      if (hautMenu > 0 && Math.abs(menuNav.scrollTop - hautMenu) > 1) menuNav.scrollTop = hautMenu;
+    } catch (x) { /* stockage indisponible */ }
+    var courantMenu = menuNav.querySelector('[aria-current="page"]');
+    if (courantMenu) {
+      var rc = courantMenu.getBoundingClientRect(), rm = menuNav.getBoundingClientRect();
+      if (rc.height && (rc.top < rm.top || rc.bottom > rm.bottom)) menuNav.scrollTop += rc.top - rm.top - (rm.height - rc.height) / 2;
+    }
+    var attenteMenu = 0;
+    menuNav.addEventListener('scroll', function () { window.clearTimeout(attenteMenu); attenteMenu = window.setTimeout(retenirMenu, 120); }, { passive: true });
+    menuNav.addEventListener('click', retenirMenu, true);
+    window.addEventListener('pagehide', retenirMenu);
+  }
 
   /* ---------- Fenêtres flottantes : une seule ouverte à la fois ---------- */
   function fermerFlottants(sauf) {
@@ -453,8 +475,14 @@
   function majLot(form) {
     var cases = casesDe(form, form.getAttribute('data-lot'));
     var n = cases.filter(function (c) { return c.checked; }).length;
-    Array.prototype.forEach.call(form.querySelectorAll('[data-lot-compte]'), function (x) { x.textContent = n ? n + (n > 1 ? ' cochés' : ' coché') : 'rien de coché'; });
-    Array.prototype.forEach.call(form.querySelectorAll('button[type="submit"]'), function (b) { b.disabled = !n; });
+    Array.prototype.forEach.call(form.querySelectorAll('[data-lot-compte]'), function (x) {
+      var e = x.getAttribute('data-lot-compte') === 'f' ? 'e' : '';
+      x.textContent = n ? n + (n > 1 ? ' coché' + e + 's' : ' coché' + e) : 'rien de coché';
+    });
+    /* [data-lot-bouton] : seuls ces boutons attendent une sélection (un formulaire qui porte aussi des boutons par ligne) */
+    var boutons = form.querySelectorAll('[data-lot-bouton]');
+    if (!boutons.length) boutons = form.querySelectorAll('button[type="submit"]');
+    Array.prototype.forEach.call(boutons, function (b) { b.disabled = !n; });
     var tout = form.querySelector('[data-cocher]');
     if (tout) { tout.textContent = (cases.length && n === cases.length) ? 'Tout décocher' : 'Tout cocher'; tout.disabled = !cases.length; }
   }

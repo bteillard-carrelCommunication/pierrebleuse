@@ -543,8 +543,8 @@ def partie_connexions(c):
         # ---- mails : jamais vers une adresse d'essai ; le gabarit de la charte
         verifier(phpx('echo (int) mail_adresse_essai("x@essai.pupitre.test"), (int) mail_adresse_essai("y@example.com"), (int) mail_adresse_essai("contact@pierrebleuse.com");') == '110', 'une adresse d\'essai est reconnue : rien ne lui est jamais envoyé')
         gabarit = phpx('echo mail_gabarit("Titre d\'essai", "Bonjour,\\n\\nUn texte.\\n\\nhttps://exemple.test/lien", ["bouton" => ["Ouvrir", "https://exemple.test/lien"]]);')
-        verifier('logo-email-inverse.png' in gabarit and 'background:#FF8B3D' in gabarit and 'color:#12263F' in gabarit and gabarit.count('https://exemple.test/lien') == 1,
-                 'le mail suit la charte : bandeau marine et logo, bouton mandarine à texte marine')
+        verifier('Mail powered by Pupitre for' in gabarit and 'carrel-communication.com' in gabarit and "'Inria Serif'" in gabarit and 'logo-email-inverse.png' not in gabarit and gabarit.count('https://exemple.test/lien') == 1,
+                 'le mail suit la charte du site : en-tête à sa couleur, ses polices, pied commun (Pupitre, Carrel Communication)')
         ids = json.loads(phpx('echo json_encode(["Chœur" => compte_identifiant("instagram", "https://www.instagram.com/choeur_elements/?hl=fr"), "num" => compte_identifiant("facebook", "https://www.facebook.com/100063708931727")]);'))
         verifier(ids == {'Chœur': '@choeur_elements', 'num': ''}, 'l\'identifiant d\'un compte se déduit de son adresse (et un compte désigné par un numéro n\'en a pas)')
     finally:

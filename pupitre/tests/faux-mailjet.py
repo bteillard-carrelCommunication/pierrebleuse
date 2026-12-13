@@ -4,7 +4,8 @@
     python3 pupitre/tests/faux-mailjet.py <port> <fichier d'état>
 
 Sert, sur 127.0.0.1, ce qu'emploie inclus/mailjet_campagne.php : les listes de contacts, la création d'un brouillon de
-campagne, son contenu, l'essai, la programmation, l'annulation, l'envoi, l'état. Authentification Basic « cle-essai:secret-essai ».
+campagne, son contenu, l'essai, la programmation, l'annulation, l'envoi, l'état ; et ce qu'emploie inclus/lettre.php : l'entrée
+et la sortie d'une adresse dans une liste (« managecontact », notées dans <fichier d'état>.contacts). Authentification Basic « cle-essai:secret-essai ».
 L'état (brouillons créés, contenus, essais) est écrit dans <fichier d'état> à chaque changement : l'essai le relit.
 <fichier d'état>.consignes (JSON, facultatif) force un refus : {"refus": {"creer": 400, "envoyer": 400}, "message": "…"}.
 """
@@ -60,6 +61,17 @@ class Web(BaseHTTPRequestHandler):
         dire = lambda quoi: self.rendre(refus[quoi], {'ErrorMessage': c.get('message', 'refus forcé')})
         if methode == 'GET' and chemin == '/v3/REST/contactslist':
             return self.rendre(200, {'Count': len(LISTES), 'Data': LISTES, 'Total': len(LISTES)})
+        mc = re.match(r'^/v3/REST/contactslist/(\d+)/managecontact$', chemin)
+        if methode == 'POST' and mc:
+            try:
+                with open(ETAT + '.contacts', encoding='utf-8') as f:
+                    gestes = json.load(f)
+            except (OSError, ValueError):
+                gestes = []
+            gestes.append({'liste': mc.group(1), 'email': corps.get('Email'), 'action': corps.get('Action')})
+            with open(ETAT + '.contacts', 'w', encoding='utf-8') as f:
+                json.dump(gestes, f)
+            return self.rendre(201, {'Count': 1, 'Data': [{'ContactID': 4242, 'Email': corps.get('Email'), 'Action': corps.get('Action')}], 'Total': 1})
         if methode == 'POST' and chemin == '/v3/REST/campaigndraft':
             if 'creer' in refus:
                 return dire('creer')

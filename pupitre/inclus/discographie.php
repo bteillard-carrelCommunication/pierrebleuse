@@ -89,7 +89,7 @@ function disque_sortie(array $d): ?array
 {
     $titre = normaliser(preg_replace('/\*/', '', (string) $d['titre']));
     if ($titre === '') return null;
-    foreach (bd_lignes("SELECT c.id, c.titre_en, (SELECT r.date FROM representations r WHERE r.concert_id = c.id ORDER BY r.date LIMIT 1) AS date,
+    foreach (bd_lignes("SELECT c.id, c.titre_en, c.publication, (SELECT r.date FROM representations r WHERE r.concert_id = c.id ORDER BY r.date LIMIT 1) AS date,
             (SELECT r.statut FROM representations r WHERE r.concert_id = c.id ORDER BY r.date LIMIT 1) AS statut FROM concerts c WHERE c.type = 'disque'") as $c) {
         if (normaliser((string) $c['titre_en']) === $titre) return $c;
     }

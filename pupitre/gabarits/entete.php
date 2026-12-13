@@ -97,6 +97,9 @@ $icones_message = ['ok' => 'ok', 'alerte' => 'alerte', 'erreur' => 'erreur'];
     <?php endforeach; ?>
     </ul>
   </nav>
+  <?php /* le menu reprend, avant le premier affichage, la position où on l'a laissé (retenue par ressources/js/pupitre.js) : pas de retour en haut
+           à chaque page. Un fichier à part, chargé ici même : la politique de sécurité de Pupitre refuse les scripts écrits dans la page. */ ?>
+  <script src="<?= e($base) ?>/ressources/js/menu-position.js?v=<?= e(VERSION_PUPITRE) ?>-<?= (int) @filemtime(RACINE . '/ressources/js/menu-position.js') ?>"></script>
   <p class="lateral__pied">Pupitre <?= e(VERSION_PUPITRE) ?><?php if (peut('aide')): ?> · <a href="<?= e(url('aide')) ?>"<?= $page_courante === 'aide' ? ' aria-current="page"' : '' ?>>Mode d'emploi</a> · <a href="<?= e(url('versions')) ?>"<?= $page_courante === 'versions' ? ' aria-current="page"' : '' ?>>Nouveautés</a><?php endif; ?></p>
 </aside>
 <?php endif; ?>

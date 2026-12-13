@@ -1,0 +1,5 @@
+# Les polices du site servent aussi aux mails de Pupitre (inclus/mail.php) : une messagerie ne charge une police
+# d'un autre domaine que si le serveur l'y autorise. Sans effet si mod_headers est absent.
+<IfModule mod_headers.c>
+  Header set Access-Control-Allow-Origin "*"
+</IfModule>
