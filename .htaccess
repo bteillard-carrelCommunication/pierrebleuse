@@ -10,3 +10,19 @@ Options -Indexes
 <IfModule mod_headers.c>
   Header always set X-Robots-Tag "noindex, nofollow" env=!DOMAINE_PUBLIC
 </IfModule>
+
+# --- Anciennes adresses du site WordPress : redirections permanentes (301), pour que le référencement suive ---
+# mod_alias (RedirectMatch) et non mod_rewrite : mêmes droits que la directive « Header » ci-dessus, déjà admise par ce
+# serveur, et aucune dépendance à FollowSymLinks. Sans mod_alias, ce bloc est ignoré : rien ne casse.
+# Le serveur reçoit les adresses avec ou sans le préfixe /pierrebleuse (nginx devant Apache) : les deux formes sont
+# prévues, et seules les adresses de la racine du site sont visées (assets/media/, par exemple, n'est pas touché).
+# Les adresses d'arrivée sont écrites en entier : toujours le domaine public, en https.
+<IfModule mod_alias.c>
+  RedirectMatch 301 "^(/pierrebleuse)?/upcoming-concerts/?$"   "https://pierrebleuse.com/#agenda"
+  RedirectMatch 301 "^(/pierrebleuse)?/concert-archives/?$"    "https://pierrebleuse.com/concerts.html"
+  RedirectMatch 301 "^(/pierrebleuse)?/event(/.*)?$"           "https://pierrebleuse.com/concerts.html"
+  RedirectMatch 301 "^(/pierrebleuse)?/media/?$"               "https://pierrebleuse.com/#telechargement"
+  RedirectMatch 301 "^(/pierrebleuse)?/privacy-policy/?$"      "https://pierrebleuse.com/confidentialite.html"
+  RedirectMatch 301 "^(/pierrebleuse)?/legal-notices/?$"       "https://pierrebleuse.com/mentions-legales.html"
+  RedirectMatch 301 "^(/pierrebleuse)?/wp-sitemap[^/]*\.xml$"  "https://pierrebleuse.com/sitemap.xml"
+</IfModule>

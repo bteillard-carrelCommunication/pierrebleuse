@@ -256,7 +256,7 @@ Valable tant que `A_REPOSER/` existe. Aucune sauvegarde de base n'est nécessair
             texte = f.read_text(encoding='utf-8', errors='ignore')
             if any(x.search(texte) for x in fp.MOTIFS_SECRETS):
                 probleme.append(f'secret possible : {rel}')
-    for rel in ('pupitre/deploiement.php', 'pupitre/deploy/_manifeste.php'):
+    for rel in ['pupitre/deploiement.php', 'pupitre/deploy/_manifeste.php'] + [r for r in fichiers if r.endswith('.php')]:
         r = subprocess.run([fp.PHP, '-l', str(a_deposer / rel)], capture_output=True, text=True)
         if r.returncode != 0:
             probleme.append(f'syntaxe PHP : {rel}')

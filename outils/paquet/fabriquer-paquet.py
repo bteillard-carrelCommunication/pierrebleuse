@@ -64,7 +64,7 @@ ENVS = {
 # ---- ce qui part, ce qui reste ------------------------------------------------------------------
 SITE_PAGES = ['index.html', 'concerts.html', 'presse.html', 'mentions-legales.html', 'confidentialite.html', 'credits.html']
 PAGES_OUTILS = ['diagnostic.html']                   # servies au public mais hors site : jamais réécrites par Pupitre, pas de contrôle de contenu
-SITE_DOSSIERS = ['css', 'js', 'data', 'assets']
+SITE_DOSSIERS = ['css', 'js', 'data', 'assets', 'upcoming-concerts']   # upcoming-concerts/ : ancienne adresse WordPress, redirigée (15/12/2026)
 EXCLUS_SITE = {
     'data/presse-exemples.js': 'faux articles de la maquette (ne sont plus chargés par le site)',
     'assets/presse/exemples': 'faux logos de la maquette (ne sont plus chargés par le site)',
