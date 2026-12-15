@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Calque_1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 66.6 66.6">
+  <!-- Generator: Adobe Illustrator 31.0.1, SVG Export Plug-In . SVG Version: 2.1.5 Build 8)  -->
+  <defs>
+    <style>
+      .st0 {
+        fill: #fff;
+      }
+
+      .st1 {
+        fill: none;
+        stroke: #f1ece4;
+        stroke-opacity: .8;
+      }
+    </style>
+  </defs>
+  <circle class="st1" cx="33.3" cy="33.3" r="32.8"/>
+  <path class="st0" d="M29.1,28.8v9l8.4-4.5L29.1,28.8Z"/>
+</svg>
