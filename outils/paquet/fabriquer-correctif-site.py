@@ -317,6 +317,7 @@ version `{version_en_ligne}`. Si une publication a eu lieu depuis le {maintenant
 3. **FileZilla échouera sur {len(refuses)} page(s), en rouge : c'est attendu.** Ces pages ont été réécrites par la publication en ligne,
    elles appartiennent à PHP et le compte FTP ne peut pas les écraser : {', '.join(f'`{r}`' for r in refuses) or '_aucune_'}. Ne rien
    supprimer, ne pas insister : l'étape 2 les met en place. Tant que l'étape 2 n'est pas faite, le site reste exactement comme avant.
+   Si FileZilla n'échoue pas, les pages sont déjà en place : l'étape 2 le dira (« présents et identiques », pas de bouton).
 
 ### Étape 2 — Page de contrôle : mettre en place les pages
 
