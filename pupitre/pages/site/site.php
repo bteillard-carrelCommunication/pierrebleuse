@@ -18,7 +18,9 @@ if (est_post()) {
                 . ($r['pages_version'] ? ' (' . pluriel($r['pages_version'], 'page n\'a reçu', 'pages n\'ont reçu') . ' que le nouveau numéro de version)' : '')
                 . ($r['medias'] ? ', ' . pluriel($r['medias'], 'média copié', 'médias copiés') : '')
                 . ($r['representations'] ? ', ' . pluriel($r['representations'], 'représentation passée à « publiée »', 'représentations passées à « publiée »') : '')
-                . '. Version des scripts : ' . $r['version'] . '. ' . publication_suite());
+                . '. Version des scripts : ' . $r['version'] . '. '
+                . (isset($r['indexnow']) ? ($r['indexnow']['envoye'] ? 'IndexNow prévenu : ' . pluriel($r['indexnow']['adresses'], 'adresse', 'adresses') . '. ' : 'IndexNow : ' . $r['indexnow']['detail'] . '. ') : '')
+                . publication_suite());
         } elseif (recu('action') === 'version') {
             $r = publier(true);
             message('ok', 'Version des scripts et des feuilles de style renouvelée : ' . $r['version'] . '. Les navigateurs rechargeront ces fichiers. ' . publication_suite());

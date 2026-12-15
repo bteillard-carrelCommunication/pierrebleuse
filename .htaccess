@@ -25,4 +25,24 @@ Options -Indexes
   RedirectMatch 301 "^(/pierrebleuse)?/privacy-policy/?$"      "https://pierrebleuse.com/confidentialite.html"
   RedirectMatch 301 "^(/pierrebleuse)?/legal-notices/?$"       "https://pierrebleuse.com/mentions-legales.html"
   RedirectMatch 301 "^(/pierrebleuse)?/wp-sitemap[^/]*\.xml$"  "https://pierrebleuse.com/sitemap.xml"
+  # les dossiers des pages détaillées (Pupitre, 15/12/2026) n'ont pas de page d'index : vers la liste des concerts, vers la discographie
+  RedirectMatch 301 "^(/pierrebleuse)?/concerts/?$"             "https://pierrebleuse.com/concerts.html"
+  RedirectMatch 301 "^(/pierrebleuse)?/albums/?$"               "https://pierrebleuse.com/#disques"
+</IfModule>
+
+# --- Cache du navigateur et HSTS (15/12/2026) ---
+# Feuilles de style, scripts et polices sont versionnés (?v=, renouvelé à chaque publication) : un an. Images, sons et vidéos :
+# trente jours. Pages, plan du site, données et textes : toujours revalidés, pour que ce que Pupitre publie paraisse aussitôt.
+# HSTS : le site n'est servi qu'en https (nginx devant Apache) ; six mois, sur le seul domaine public, sans ses sous-domaines.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(css|js|woff2?|ttf|otf)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <FilesMatch "\.(png|jpe?g|gif|svg|webp|avif|ico|mp3|m4a|ogg|mp4|webm)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+  <FilesMatch "\.(html|xml|json|txt)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  Header always set Strict-Transport-Security "max-age=15552000" env=DOMAINE_PUBLIC
 </IfModule>

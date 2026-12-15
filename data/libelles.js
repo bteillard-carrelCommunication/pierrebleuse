@@ -617,5 +617,25 @@ window.LIBELLES = {
   "lecteur.autre": {
     "en": "Play another track",
     "fr": "Écouter un autre titre"
+  },
+  "meta.description.concerts": {
+    "en": "All the concerts conducted by Pierre Bleuse: upcoming dates and past seasons, with venues, orchestras, programmes and press reviews.",
+    "fr": "Tous les concerts dirigés par Pierre Bleuse : dates à venir et saisons passées, avec les salles, les orchestres, les programmes et les critiques."
+  },
+  "meta.description.presse": {
+    "en": "Press reviews of conductor Pierre Bleuse: articles, quotes and interviews from the international press.",
+    "fr": "Revue de presse du chef d'orchestre Pierre Bleuse : articles, citations et entretiens de la presse internationale."
+  },
+  "meta.description.mentions-legales": {
+    "en": "Legal notice of the official website of conductor Pierre Bleuse.",
+    "fr": "Mentions légales du site officiel du chef d'orchestre Pierre Bleuse."
+  },
+  "meta.description.confidentialite": {
+    "en": "Privacy policy of the official website of conductor Pierre Bleuse.",
+    "fr": "Politique de confidentialité du site officiel du chef d'orchestre Pierre Bleuse."
+  },
+  "meta.description.credits": {
+    "en": "Credits of the official website of conductor Pierre Bleuse: photographs, videos, design and development.",
+    "fr": "Crédits du site officiel du chef d'orchestre Pierre Bleuse : photographies, vidéos, conception et réalisation."
   }
 };

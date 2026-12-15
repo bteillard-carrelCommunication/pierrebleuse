@@ -18,6 +18,11 @@ const REGLAGES = [
     'saison_fin'    => '',               // AAAA-MM-JJ ; vide : 31 août suivant
     'fond'          => '#000000',        // couleur de fond générale du site (variable CSS --bg)
     'fond_initial'  => '#000000',        // la couleur d'origine, que « Restaurer » remet
+    'pages_detaillees' => '0',           // « 1 » : une page par concert et par disque, écrite à la publication (inclus/site/referencement.php)
+    'indexnow'      => '0',              // « 1 » : chaque publication signale à IndexNow les pages qui changent (inclus/site/referencement.php)
+    'indexnow_cle'  => '',               // la clé IndexNow, tirée à la première demande ; publiée à la racine du site (<clé>.txt)
+    'identite_wikidata' => '',           // l'entrée Wikidata de l'artiste (Q…), citée dans les données structurées de l'accueil
+    'identite_liens' => '',              // ses autres pages de référence (Wikipédia, agence, MusicBrainz…), une adresse par ligne
 ];
 
 function reglages_tous(): array

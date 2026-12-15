@@ -55,7 +55,8 @@ window.AGENDA_DONNEES = {
         }
       ],
       "tempsFort": false,
-      "lien": ""
+      "lien": "",
+      "page": "concerts/2026-10-15-malmo.html"
     },
     {
       "id": "2026-10-23-porto",
@@ -109,7 +110,8 @@ window.AGENDA_DONNEES = {
         "fr": "Débuts avec l'orchestre"
       },
       "tempsFort": false,
-      "lien": ""
+      "lien": "",
+      "page": "concerts/2026-10-23-porto.html"
     },
     {
       "id": "2026-10-29-bucarest",
@@ -172,7 +174,8 @@ window.AGENDA_DONNEES = {
         }
       ],
       "tempsFort": false,
-      "lien": ""
+      "lien": "",
+      "page": "concerts/2026-10-29-bucarest.html"
     },
     {
       "id": "2026-11-06-ravel-abroad",
@@ -247,7 +250,8 @@ window.AGENDA_DONNEES = {
         }
       ],
       "tempsFort": false,
-      "lien": ""
+      "lien": "",
+      "page": "concerts/2026-11-07-bale.html"
     },
     {
       "id": "2026-11-14-eic-friends",
@@ -325,7 +329,8 @@ window.AGENDA_DONNEES = {
         }
       ],
       "tempsFort": false,
-      "lien": ""
+      "lien": "",
+      "page": "concerts/2026-11-14-eic-friends.html"
     },
     {
       "id": "2026-11-19-odense",
@@ -381,7 +386,8 @@ window.AGENDA_DONNEES = {
         }
       ],
       "tempsFort": true,
-      "lien": ""
+      "lien": "",
+      "page": "concerts/2026-11-19-odense.html"
     },
     {
       "id": "2026-11-27-madrid",
@@ -434,7 +440,8 @@ window.AGENDA_DONNEES = {
         }
       ],
       "tempsFort": false,
-      "lien": ""
+      "lien": "",
+      "page": "concerts/2026-11-27-madrid.html"
     },
     {
       "id": "2026-12-03-in-between-trance",
@@ -468,7 +475,8 @@ window.AGENDA_DONNEES = {
         }
       ],
       "tempsFort": false,
-      "lien": ""
+      "lien": "",
+      "page": "concerts/2026-12-03-in-between-trance.html"
     },
     {
       "id": "2026-12-18-valladolid",
@@ -517,7 +525,8 @@ window.AGENDA_DONNEES = {
         }
       ],
       "tempsFort": false,
-      "lien": ""
+      "lien": "",
+      "page": "concerts/2026-12-18-valladolid.html"
     },
     {
       "id": "2027-01-13-eic-50",
@@ -572,7 +581,8 @@ window.AGENDA_DONNEES = {
         "fr": "Les 50 ans de l'Ensemble intercontemporain, en partenariat avec l'Ircam"
       },
       "tempsFort": true,
-      "lien": ""
+      "lien": "",
+      "page": "concerts/2027-01-13-eic-50.html"
     },
     {
       "id": "2027-02-05-presences",
@@ -620,7 +630,8 @@ window.AGENDA_DONNEES = {
         "fr": "Concert enregistré par France Musique"
       },
       "tempsFort": false,
-      "lien": ""
+      "lien": "",
+      "page": "concerts/2027-02-05-presences.html"
     },
     {
       "id": "2027-03-13-red-fox",
@@ -684,7 +695,8 @@ window.AGENDA_DONNEES = {
         "fr": "Débuts au Dutch National Opera"
       },
       "tempsFort": true,
-      "lien": ""
+      "lien": "",
+      "page": "concerts/2027-03-13-red-fox.html"
     },
     {
       "id": "2027-03-26-lamentations",
@@ -736,7 +748,8 @@ window.AGENDA_DONNEES = {
         }
       ],
       "tempsFort": false,
-      "lien": ""
+      "lien": "",
+      "page": "concerts/2027-03-26-lamentations.html"
     },
     {
       "id": "2027-04-11-tournee-sumino",
@@ -822,7 +835,8 @@ window.AGENDA_DONNEES = {
         "fr": "Programme variable selon les villes"
       },
       "tempsFort": true,
-      "lien": ""
+      "lien": "",
+      "page": "concerts/2027-04-11-tournee-sumino.html"
     },
     {
       "id": "2027-04-23-dialogues-des-ombres",
@@ -877,7 +891,8 @@ window.AGENDA_DONNEES = {
         }
       ],
       "tempsFort": false,
-      "lien": ""
+      "lien": "",
+      "page": "concerts/2027-04-23-dialogues-des-ombres.html"
     },
     {
       "id": "2027-04-28-goteborg",
@@ -933,7 +948,8 @@ window.AGENDA_DONNEES = {
       },
       "tempsFort": false,
       "lien": "https://www.gso.se/en/programme/concerts/mahlers-5a/",
-      "lienNature": "organisateur"
+      "lienNature": "organisateur",
+      "page": "concerts/2027-04-28-goteborg.html"
     },
     {
       "id": "2027-05-16-scala",
@@ -997,7 +1013,8 @@ window.AGENDA_DONNEES = {
       },
       "tempsFort": true,
       "lien": "https://www.teatroallascala.org/en/season/2026-2027/concerts/visiting-italian-musical-institutions/homage-to-luciana-pestalozza-and-claudio-abbado-36-festival-milano-musica.html",
-      "lienNature": "organisateur"
+      "lienNature": "organisateur",
+      "page": "concerts/2027-05-16-scala.html"
     }
   ]
 };

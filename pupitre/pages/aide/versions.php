@@ -13,6 +13,24 @@
 defined('PUPITRE') or exit;
 
 const NOTES_DE_VERSION = [
+    '1.10' => [
+        'date' => '2026-12-15',
+        'titre' => 'Référencement : en-tête de chaque page, pages détaillées des concerts et des disques, plan du site, IndexNow',
+        'evolutions' => [
+            'Site : chaque page porte sa propre description, son adresse officielle (canonique) et ses balises de partage. Un lien partagé sur les réseaux ou dans une messagerie montre le bon titre, le bon texte et l\'image de partage du site (assets/img/partage.jpg). L\'accueil décrit aussi l\'artiste et le site aux moteurs (nom, fonction, comptes, entrée Wikidata).',
+            'Site internet › Blocs › « Titre du site, description et menu » : une description par page (concerts, presse, pages légales), en anglais et en français. L\'accueil garde sa description générale.',
+            'Site, pages Concerts et Presse : la liste complète des concerts et des articles est écrite dans la page, lisible sans JavaScript, par les moteurs de recherche et les assistants d\'IA. Avec JavaScript, rien ne change : le tableau la remplace.',
+            'Réglages, nouvelle carte « Référencement » : la case « Pages détaillées des concerts et des disques », arrêtée par défaut. Cochée, chaque publication écrit une page par concert publié (concerts/….html) et par disque (albums/….html), en anglais et en français.',
+            'Site, pages détaillées : chaque page reprend la charte du site et dit l\'essentiel : dates, salle, orchestre, programme, solistes, présentation, billetterie, critiques de presse liées. Un fil d\'Ariane (Accueil › Concerts › le concert) et « Back to home » ramènent à la section de l\'accueil. Les moteurs y lisent une description structurée du concert ou du disque, les critiques attribuées à leur média et à leur auteur, et le fil d\'Ariane.',
+            'Site : rien ne change dans la navigation. Un concert se déplie toujours sur place ; seul le petit lien du bas de sa fiche (« Concert page ») mène à sa page. Le panneau d\'un disque gagne un lien « About this album ».',
+            'Site : un concert retiré garde son adresse ; sa page dit qu\'il n\'est plus présenté et renvoie à l\'accueil, sans être proposée aux moteurs de recherche.',
+            'Site : le plan du site (sitemap.xml), lu par les moteurs, est réécrit à chaque publication : un index et une partie par genre (pages, concerts, disques). Chaque adresse porte la date de sa dernière modification et, en commentaire, le titre de la page.',
+            'Réglages › Référencement : « Prévenir IndexNow à chaque publication », arrêté par défaut. Ouvert, Pupitre publie une clé à la racine du site et signale à IndexNow (Bing, et par lui ChatGPT et Copilot) les pages dont le contenu change. Rien ne part depuis un poste de développement.',
+            'Réglages › Référencement : l\'entrée Wikidata de l\'artiste et ses autres pages de référence (Wikipédia, agence…), citées dans les données structurées de l\'accueil.',
+            'Site, serveur : les feuilles de style, scripts et polices restent un an dans le cache du navigateur (ils sont versionnés), les images trente jours ; les pages sont toujours revalidées. Le site se déclare « https seulement » (HSTS). Les adresses concerts/ et albums/ seules renvoient à la liste des concerts et à la discographie.',
+        ],
+        'corrections' => [],
+    ],
     '1.9' => [
         'date' => '2026-12-13',
         'titre' => 'Concerts : un seul statut ; mails à la charte du site, mode test des mails ; statistiques du site',

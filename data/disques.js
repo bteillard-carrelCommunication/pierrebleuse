@@ -43,7 +43,8 @@ window.DISQUES = [
     ],
     "articles": [
       "fanfare"
-    ]
+    ],
+    "page": "albums/ravel-abroad.html"
   },
   {
     "id": "unsuk-chin",
@@ -55,7 +56,8 @@ window.DISQUES = [
     "commander": [],
     "articles": [
       "the-guardian"
-    ]
+    ],
+    "page": "albums/unsuk-chin.html"
   },
   {
     "id": "viola-concertos",
@@ -67,7 +69,8 @@ window.DISQUES = [
       "fr": "Rafaell Altino, Orchestre symphonique d'Odense"
     },
     "ecouter": [],
-    "commander": []
+    "commander": [],
+    "page": "albums/viola-concertos.html"
   },
   {
     "id": "ligeti",
@@ -91,6 +94,7 @@ window.DISQUES = [
       }
     ],
     "ecouter": [],
-    "commander": []
+    "commander": [],
+    "page": "albums/ligeti.html"
   }
 ];

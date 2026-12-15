@@ -7,3 +7,10 @@ pupitre/stockage/*
 
 # aperçus du site avant publication : des copies temporaires, générées par Pupitre
 /apercu/
+
+# écrits par Pupitre à la publication (inclus/site/referencement.php) : les pages détaillées des concerts et des disques,
+# les parties du plan du site (sitemap.xml, l'index, reste suivi), le fichier de la clé IndexNow (<clé>.txt)
+/concerts/
+/albums/
+/sitemap-*.xml
+/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].txt

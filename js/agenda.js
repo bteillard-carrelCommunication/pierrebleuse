@@ -711,7 +711,10 @@
     if (ev.ensemble) s += '<p class="fiche__ensemble">' + h(ev.ensemble) + '</p>';
     var externe = lienExterne(ev);
     if (externe && (!ev.passe || ev.type === 'disque')) s += '<p class="concert-fiche__lien">' + sortant(externe.url, h(C.t(ev.type === 'disque' ? 'disques.page' : externe.cle)), 'lien') + '</p>';
-    if (options.permalien) s += '<p class="concert-fiche__page"><a class="lien" href="' + C.echapper(adresseFiche(ev)) + '">' + h(C.t('agenda.page')) + '</a></p>';
+    /* la page détaillée du concert, quand Pupitre l'écrit (« page » dans data/agenda.js) ; sinon, sur l'accueil, sa ligne
+       dans la page des concerts. Le clic sur le concert, lui, déplie toujours cette fiche sur place. */
+    if (src && src.page) s += '<p class="concert-fiche__page"><a class="lien" href="' + C.echapper(src.page) + '">' + h(C.t('agenda.fiche')) + '</a></p>';
+    else if (options.permalien) s += '<p class="concert-fiche__page"><a class="lien" href="' + C.echapper(adresseFiche(ev)) + '">' + h(C.t('agenda.page')) + '</a></p>';
     s += '</div><div class="concert-fiche__colonne">';
     var prog = src.programme || [];
     if (prog.length) {

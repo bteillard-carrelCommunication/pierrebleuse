@@ -1170,6 +1170,38 @@ html.js-timeout .visuel--lumiere:not(.lumiere-prete) img.visuel__media { filter:
 .legal dt { padding-top: .3rem; font-size: .66rem; letter-spacing: .18em; text-transform: uppercase; line-height: 1.5; color: var(--muted); }
 .legal__maj { margin-top: 3.6rem; font-size: .76rem; color: var(--muted); }
 @media (max-width: 720px) { .legal dl { display: block; } .legal dd { margin-bottom: .9rem; } }
+
+/* Pages détaillées d'un concert ou d'un disque (concert-….html, album-….html), écrites par Pupitre sur le modèle des
+   pages légales : seulement ce qui leur est propre. Aucune autre page ne porte ces classes. */
+.fiche-page .section__tete { margin-bottom: 2.8rem; }
+.fiche-page .section__titre { overflow-wrap: break-word; hyphens: auto; }
+@media (max-width: 720px) { .fiche-page .section__titre { font-size: clamp(1.9rem, 9vw, 2.6rem); } }
+.fiche-page__genre { margin-bottom: 1rem; font-size: .7rem; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+.legal .fiche-page__dates li { padding-left: 0; }
+.legal .fiche-page__dates li::before { content: none; }
+.fiche-page dl + h2, .fiche-page ul + h2, .fiche-page p + h2 { margin-top: 3.2rem; }
+.fiche-page__pochette img { display: block; width: min(100%, 22rem); height: auto; margin: 0 0 2rem; }
+.fiche-page__sous-titre { font-style: italic; }
+.fiche-page__mentions { margin-top: 1.6rem; font-size: .8rem; color: var(--muted); }
+.fiche-page__lien, .fiche-page__plateformes { margin-top: 1.4rem; }
+.legal .fiche-page__critiques li { padding-left: 0; }
+.legal .fiche-page__critiques li::before { content: none; }
+.legal .fiche-page__critiques li + li { margin-top: 2rem; }
+.fiche-page__critiques blockquote { font-size: 1.05rem; line-height: 1.5; font-style: italic; }
+.fiche-page__traduction { margin-top: .4rem; color: var(--muted); }
+.fiche-page__signature { margin-top: .5rem; font-size: .76rem; color: var(--muted); }
+/* le fil d'Ariane des pages détaillées (Accueil › Concerts › le concert), 15/12/2026 */
+.fil-ariane { margin-bottom: 1.6rem; font-size: .72rem; line-height: 1.5; letter-spacing: .04em; color: var(--muted); }
+.fil-ariane ol { display: flex; flex-wrap: wrap; gap: .2rem .55rem; list-style: none; margin: 0; padding: 0; }
+.legal .fil-ariane li { margin: 0; padding-left: 0; }
+.legal .fil-ariane li::before { content: none; }
+.legal .fil-ariane li + li::before { content: '›'; position: static; width: auto; height: auto; margin-right: .55rem; border-radius: 0; background: none; color: var(--muted); }
+.fil-ariane a { color: inherit; text-decoration: none; }
+.fil-ariane a:hover, .fil-ariane a:focus-visible { text-decoration: underline; }
+.fil-ariane [aria-current="page"] { color: rgba(241, 236, 228, .9); }
+/* les listes statiques de concerts.html et presse.html (sans JavaScript, et pour les moteurs) : le dessin de la liste simple de l'accueil, plus une ligne de détail */
+.ligne__detail { display: block; margin-top: .15rem; font-size: .78rem; line-height: 1.5; color: var(--muted); }
+.agenda__simple--tous .ligne__titre a { color: inherit; }
 /* ce qui reste à fournir avant la mise en ligne : repérable d'un coup d'œil */
 .a-completer { background: none; color: var(--alerte); border-bottom: 1px dotted currentColor; }
 

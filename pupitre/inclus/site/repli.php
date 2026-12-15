@@ -269,6 +269,67 @@ function repli_agenda(array $agenda, string $langue): array
  * Vignettes des albums, premier niveau : année et label, titre, descriptif, distinctions mises en
  * avant. Le panneau détaillé (« En savoir plus ») demande JavaScript : il n'est pas dans le repli.
  */
+/**
+ * concerts.html sans JavaScript (15/12/2026) : tous les concerts publiés, du plus récent au plus ancien, sur le dessin de
+ * la liste simple de l'accueil ; le titre mène à la page du concert quand elle existe (« page », inclus/site/referencement.php).
+ * Une seconde ligne dit l'orchestre, la salle et les compositeurs. js/agenda.js remplace tout cela par le tableau.
+ */
+function repli_concerts_tous(array $agenda, string $langue): array
+{
+    $evts = array_values(array_filter($agenda['evenements'] ?? [], fn($e) => !empty($e['representations'])));
+    if (!$evts) return [];
+    $premiere = fn($e) => min(array_column($e['representations'], 'date'));
+    usort($evts, fn($a, $b) => $premiere($b) <=> $premiere($a));
+    $l = ['<ol class="agenda__simple agenda__simple--tous">'];
+    foreach ($evts as $e) {
+        $dates = array_column($e['representations'], 'date');
+        sort($dates);
+        $villes = [];
+        $salle = '';
+        foreach ($e['representations'] as $r) {
+            $v = site_choisir($r['ville'] ?? ($e['ville'] ?? ''), $langue);
+            if ($v !== '' && !in_array($v, $villes, true)) $villes[] = $v;
+            if ($salle === '') $salle = site_choisir($r['salle'] ?? ($e['salle'] ?? ''), $langue);
+        }
+        $ou = ($e['type'] ?? '') === 'disque' ? site_libelle('disque', $langue) : implode(', ', $villes);
+        $titre = site_html(site_choisir($e['titre'] ?? '', $langue));
+        if (!empty($e['page'])) $titre = '<a href="' . site_attribut((string) $e['page']) . '">' . $titre . '</a>';
+        $compositeurs = [];
+        foreach ($e['programme'] ?? [] as $p) {
+            $c = site_choisir($p['compositeur'] ?? '', $langue);
+            if ($c !== '' && !in_array($c, $compositeurs, true)) $compositeurs[] = $c;
+        }
+        $detail = array_filter([site_choisir($e['ensemble'] ?? '', $langue), count($villes) <= 1 ? $salle : '', implode(', ', array_slice($compositeurs, 0, 6))], 'strlen');
+        $l[] = '  <li class="ligne"><span class="ligne__quand">' . site_html(site_plage($dates[0], end($dates), $langue)) . '</span> '
+            . '<span class="ligne__ville">' . site_html($ou) . '</span> '
+            . '<span class="ligne__titre">' . $titre . ($detail ? '<span class="ligne__detail">' . site_html(implode(' · ', $detail)) . '</span>' : '') . '</span></li>';
+    }
+    $l[] = '</ol>';
+    return $l;
+}
+
+/**
+ * presse.html sans JavaScript (15/12/2026) : tous les articles publiés, dans l'ordre de la collection, sur le même dessin :
+ * date, média, titre, puis la citation principale, l'auteur et le lien vers l'article. js/sections.js remplace tout cela.
+ */
+function repli_articles_tous(array $articles, string $langue): array
+{
+    if (!$articles) return [];
+    $l = ['<ol class="agenda__simple agenda__simple--tous">'];
+    foreach ($articles as $a) {
+        $c = article_citation($a);
+        $detail = [];
+        if ($c && (string) $c['texte'] !== '') $detail[] = '<q lang="' . site_attribut(($c['langue'] ?? '') ?: $langue) . '">' . site_html((string) $c['texte']) . '</q>';
+        if ((string) ($a['auteur'] ?? '') !== '') $detail[] = site_html((string) $a['auteur']);
+        if (!empty($a['lien'])) $detail[] = site_lien((string) $a['lien'], site_html(site_libelle('lire', $langue)), 'lien');
+        $l[] = '  <li class="ligne"><span class="ligne__quand">' . site_html(site_date_article((string) ($a['date'] ?? ''), $langue)) . '</span> '
+            . '<span class="ligne__ville">' . site_html((string) ($a['media'] ?? '')) . '</span> '
+            . '<span class="ligne__titre">' . site_html(site_choisir($a['titre'] ?? '', $langue)) . ($detail ? '<span class="ligne__detail">' . implode(' · ', $detail) . '</span>' : '') . '</span></li>';
+    }
+    $l[] = '</ol>';
+    return $l;
+}
+
 function repli_disques(array $disques, string $langue): array
 {
     $l = [];
@@ -574,6 +635,9 @@ function repli_zones(array $exports, ?string $langue = null): array
         'AGENDA' => repli_agenda($d['AGENDA_DONNEES'] ?? [], $langue),
         'DISQUES' => repli_disques($d['DISQUES'] ?? [], $langue),
         'PRESSE' => repli_presse($d['PRESSE'] ?? [], $langue),
+        // concerts.html et presse.html : la collection entière, lisible sans JavaScript (et par les moteurs) ; le script la remplace
+        'CONCERTS' => repli_concerts_tous($d['AGENDA_DONNEES'] ?? [], $langue),
+        'ARTICLES' => repli_articles_tous($d['PRESSE'] ?? [], $langue),
         'PARCOURS-FONCTIONS' => repli_fonctions($d['PARCOURS']['fonctions'] ?? [], $langue),
         'PARCOURS-COLLABORATIONS' => repli_collaborations($d['PARCOURS']['collaborations'] ?? [], $langue),
         'ORCHESTRES' => repli_orchestres($d['ORCHESTRES'] ?? [], $langue),
@@ -679,7 +743,11 @@ function repli_statique(string $page, string $langue): string
 /** Pages HTML de la racine qui ne sont PAS des pages du site : des outils, que Pupitre ne réécrit jamais. */
 const SITE_PAGES_OUTILS = ['diagnostic.html'];
 
-/** Les pages du site que Pupitre réécrit : toutes les pages HTML de la racine, sauf les outils (diagnostic.html). */
+/**
+ * Les pages du site que Pupitre réécrit par zones : toutes les pages HTML de la racine, sauf les outils (diagnostic.html).
+ * Les pages détaillées (concerts/….html, albums/….html), que Pupitre écrit en entier, sont dans leurs dossiers
+ * (inclus/site/referencement.php).
+ */
 function site_pages(string $racine): array
 {
     $pages = glob($racine . '/*.html') ?: [];

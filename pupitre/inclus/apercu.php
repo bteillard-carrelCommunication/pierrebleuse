@@ -30,6 +30,7 @@ const APERCU_DUREES = [1 => '24 heures', 3 => '3 jours', 7 => '7 jours', 15 => '
 const DECISIONS_APERCU = ['attente' => ['En attente', 'puce--alerte'], 'validee' => ['Validé', 'puce--ok'], 'corrections' => ['Corrections demandées', 'puce--erreur']];
 /** Ce dont parle un fichier du site, pour dire en clair ce qu'un aperçu présente. */
 const APERCU_RUBRIQUES = [
+    'sitemap.xml' => 'Plan du site', 'sitemap-pages.xml' => 'Plan du site', 'sitemap-concerts.xml' => 'Plan du site', 'sitemap-albums.xml' => 'Plan du site',
     'data/agenda.js' => 'Agenda des concerts', 'data/agenda.json' => 'Agenda des concerts', 'data/presse.js' => 'Revue de presse', 'data/disques.js' => 'Discographie',
     'data/textes.js' => 'Textes des pages', 'data/libelles.js' => 'Intitulés de l\'interface', 'data/visuels.js' => 'Visuels', 'data/playlist.js' => 'Playlist',
     'data/parcours.js' => 'Parcours', 'data/orchestres.js' => 'Orchestres et carte du monde', 'data/telechargements.js' => 'Téléchargements', 'data/contacts.js' => 'Contacts',
@@ -225,6 +226,10 @@ function apercu_creer(string $titre, string $note, int $jours): array
             $contenu = (string) $f['apres'];
             if (str_ends_with($chemin, '.html')) {
                 $contenu = apercu_chemins($contenu, 'html', $nouveaux);
+                // une page détaillée (concerts/, albums/) est un dossier plus bas : ses « ../assets/ » remontent d'un cran de plus
+                if (str_contains($chemin, '/')) {
+                    $contenu = preg_replace_callback('#(?<=["\'(=\s,`])\.\./(assets/[^"\'\s)<>`]*)#', fn($m) => (isset($nouveaux[preg_replace('/[?\#].*$/', '', $m[1])]) ? '../nouveautes/' : '../../../') . $m[1], $contenu);
+                }
                 // jamais indexée, et son bandeau avant la fin du corps
                 if (!preg_match('/<meta name="robots"/i', $contenu)) $contenu = preg_replace('/<head([^>]*)>/i', '<head$1>' . "\n  " . '<meta name="robots" content="noindex, nofollow">', $contenu, 1);
                 $i = strripos($contenu, '</body>');

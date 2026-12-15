@@ -1,11 +1,20 @@
 <!doctype html>
-<html lang="en" data-titre="presse.tous">
+<html lang="en" data-titre="presse.tous" data-description="meta.description.presse">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>All articles · Pierre Bleuse</title>
   <!-- DESCRIPTION-STATIQUE:DEBUT (repli sans JavaScript, généré par Pupitre, ne pas modifier à la main) -->
-  <meta name="description" content="Official website of conductor Pierre Bleuse: concert schedule, biography, recordings, press, contacts.">
+  <meta name="description" content="Press reviews of conductor Pierre Bleuse: articles, quotes and interviews from the international press.">
+  <link rel="canonical" href="https://pierrebleuse.com/presse.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Pierre Bleuse">
+  <meta property="og:title" content="All articles · Pierre Bleuse">
+  <meta property="og:description" content="Press reviews of conductor Pierre Bleuse: articles, quotes and interviews from the international press.">
+  <meta property="og:url" content="https://pierrebleuse.com/presse.html">
+  <meta property="og:image" content="https://pierrebleuse.com/assets/img/partage.jpg">
+  <meta property="og:locale" content="en_GB">
+  <meta name="twitter:card" content="summary_large_image">
   <!-- DESCRIPTION-STATIQUE:FIN -->
   <link rel="icon" type="image/png" href="assets/img/favicon/favicon-96x96.png" sizes="96x96">
   <link rel="icon" type="image/svg+xml" href="assets/img/favicon/favicon.svg">
@@ -14,15 +23,15 @@
   <meta name="apple-mobile-web-app-title" content="PierreBleuse">
   <link rel="manifest" href="assets/img/favicon/site.webmanifest">
 
-  <link rel="stylesheet" href="css/polices.css?v=20261212a">
+  <link rel="stylesheet" href="css/polices.css?v=20261215d">
 
-  <link rel="stylesheet" href="css/etourneaux.css?v=20261212a">
-  <link rel="stylesheet" href="css/site.css?v=20261212a">
-  <link rel="stylesheet" href="css/reglages.css?v=20261212a">
-  <script src="data/site.js?v=20261212a"></script>
-  <script src="data/libelles.js?v=20261212a"></script>
-  <script src="data/textes.js?v=20261212a"></script>
-  <script src="js/contenu.js?v=20261212a"></script>
+  <link rel="stylesheet" href="css/etourneaux.css?v=20261215d">
+  <link rel="stylesheet" href="css/site.css?v=20261215d">
+  <link rel="stylesheet" href="css/reglages.css?v=20261215d">
+  <script src="data/site.js?v=20261215d"></script>
+  <script src="data/libelles.js?v=20261215d"></script>
+  <script src="data/textes.js?v=20261215d"></script>
+  <script src="js/contenu.js?v=20261215d"></script>
 </head>
 <body>
 
@@ -56,9 +65,17 @@
         <header class="section__tete">
           <h1 class="section__titre" data-t="presse.tous">All articles</h1>
         </header>
-        <!-- Rempli par js/sections.js à partir de data/presse.js -->
+        <!-- Rempli par js/sections.js à partir de data/presse.js. Sans JavaScript, et pour les moteurs de recherche : la liste
+             de tous les articles, écrite par Pupitre à la publication (zone ARTICLES) ; le script la remplace. -->
         <div data-articles data-rendu>
-          <noscript><p class="texte">Le tableau des articles demande JavaScript. Les articles figurent aussi sur la <a href="./#presse">page d'accueil</a>.</p></noscript>
+          <!-- ARTICLES-STATIQUE:DEBUT (repli sans JavaScript, généré par Pupitre, ne pas modifier à la main) -->
+          <ol class="agenda__simple agenda__simple--tous">
+            <li class="ligne"><span class="ligne__quand">29 August 2026</span> <span class="ligne__ville">Fanfare</span> <span class="ligne__titre">On <i>Ravel Abroad</i><span class="ligne__detail"><q lang="en">“A simply astonishing disc.”</q> · Colin Clarke · <a class="lien" href="https://www.ourrecordings.com/reviews/fantastic-first-review-a-5-stars-in-fanfare" target="_blank" rel="noopener">Read the article</a></span></span></li>
+            <li class="ligne"><span class="ligne__quand">22 June 2024</span> <span class="ligne__ville">Le Monde</span> <span class="ligne__titre">Profile<span class="ligne__detail"><q lang="fr">«&nbsp;manifesté le plus vite sa différence&nbsp;»</q> · Pierre Gervasoni · <a class="lien" href="https://www.lemonde.fr/culture/article/2024/06/22/pierre-bleuse-directeur-musical-de-l-ensemble-intercontemporain-veut-faire-entendre-tout-ce-qui-se-passe-sur-la-planete_6242263_3246.html" target="_blank" rel="noopener">Read the article</a></span></span></li>
+            <li class="ligne"><span class="ligne__quand">13 February 2026</span> <span class="ligne__ville">The Guardian</span> <span class="ligne__titre">Review of the <i>Unsuk Chin</i> album<span class="ligne__detail"><q lang="en">“rock-solid technique and a deal of panache”</q> · Fiona Maddocks · <a class="lien" href="https://www.theguardian.com/music/2026/feb/13/ensemble-intercontemporain-unsuk-chin-album-review-pierre-bleuse-samuel-favre-dimitri-vassilakis-gougalon-double-concerto" target="_blank" rel="noopener">Read the article</a></span></span></li>
+            <li class="ligne"><span class="ligne__quand">June 2024</span> <span class="ligne__ville">Gramophone</span> <span class="ligne__titre">Review of the <i>Ligeti</i> album<span class="ligne__detail">Richard Whitehouse · <a class="lien" href="https://gramophone.co.uk/review/ligeti-concertos-and-chamber-music-bleuse" target="_blank" rel="noopener">Read the article</a></span></span></li>
+          </ol>
+          <!-- ARTICLES-STATIQUE:FIN -->
         </div>
       </div>
     </div>
@@ -69,10 +86,10 @@
   </footer>
 
   <!-- La même collection que l'accueil (data/presse.js), et de quoi nommer les concerts et les albums associés -->
-  <script src="data/presse.js?v=20261212a"></script>
-  <script src="data/agenda.js?v=20261212a"></script>
-  <script src="data/disques.js?v=20261212a"></script>
-  <script src="js/sections.js?v=20261212a"></script>
+  <script src="data/presse.js?v=20261215d"></script>
+  <script src="data/agenda.js?v=20261215d"></script>
+  <script src="data/disques.js?v=20261215d"></script>
+  <script src="js/sections.js?v=20261215d"></script>
   <script>
     try { window.SiteContenu.appliquer(document); }
     catch (e) { document.documentElement.classList.remove('i18n-attente'); console.error(e); }

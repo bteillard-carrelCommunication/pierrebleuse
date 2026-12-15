@@ -16,6 +16,7 @@ require __DIR__ . '/../inclus/config.php';
 require RACINE . '/inclus/fonctions.php';
 require RACINE . '/inclus/site/export.php';
 require RACINE . '/inclus/site/repli.php';
+require RACINE . '/inclus/site/referencement.php';  // l'en-tête de chaque page (zone DESCRIPTION) : description, canonique, partage, données structurées
 require RACINE . '/inclus/pages_site.php';      // repli_zones() y prend les zones des pages de texte (aucune ici : sans base, elles restent telles quelles)
 
 $racine = realpath($argv[1] ?? RACINE . '/..');
@@ -27,11 +28,12 @@ foreach (FICHIERS_DU_SITE as $chemin => [$variable]) {
 // si les faux articles de maquette sont chargés, le repli garde les vrais : rien à changer ici
 
 $zones = repli_zones($exports);
+$base = referencement_base($racine);            // l'adresse publique que robots.txt donne au plan du site : celle des adresses canoniques
 $ok = true;
 foreach (site_pages($racine) as $nom) {
     $page = file_get_contents($racine . '/' . $nom);
     $trouves = [];
-    $nouvelle = repli_appliquer($page, $zones, $trouves);
+    $nouvelle = repli_appliquer($page, ['DESCRIPTION' => referencement_tete($nom, $page, $exports, $base, $racine)] + $zones, $trouves);
     $identique = ($nouvelle === $page);
     $ok = $ok && $identique;
     printf("%-24s %2d zones  %s\n", $nom, count($trouves), $identique ? 'identique' : 'DIFFÉRENTE');

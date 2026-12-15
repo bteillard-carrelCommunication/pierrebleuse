@@ -49,6 +49,24 @@ if (est_post() && recu('action') === 'reglages') {
         rediriger(url('reglages'));
     }
 }
+if (est_post() && recu('action') === 'referencement') {
+    // ce que Pupitre écrit pour les moteurs (inclus/site/referencement.php) : pages détaillées, IndexNow, identité de l'artiste
+    $cles = ['pages_detaillees', 'indexnow', 'identite_wikidata', 'identite_liens'];
+    $avant = array_combine($cles, array_map('reglage', $cles));
+    $apres = ['pages_detaillees' => recu('pages_detaillees') === '1' ? '1' : '0', 'indexnow' => recu('indexnow') === '1' ? '1' : '0',
+        'identite_wikidata' => trim(recu('identite_wikidata')), 'identite_liens' => trim(str_replace("\r", '', recu('identite_liens')))];
+    if ($apres['identite_wikidata'] !== '' && !preg_match('/^Q\d+$/', $apres['identite_wikidata'])) $erreurs[] = 'L\'entrée Wikidata s\'écrit Q suivi de chiffres (Q24936302).';
+    foreach (array_filter(array_map('trim', explode("\n", $apres['identite_liens']))) as $u) {
+        if (!adresse_valide($u)) $erreurs[] = 'Adresse illisible parmi les pages de référence : ' . $u;
+    }
+    if (!$erreurs) {
+        foreach ($apres as $k => $v) reglage_ecrire($k, $v);
+        if ($apres['indexnow'] === '1') indexnow_cle();          // la clé est tirée dès l'ouverture : la publication la pose à la racine du site
+        journaliser('modification', 'reglages', null, 'Réglages : référencement', $avant, $apres);
+        message('ok', 'Réglages du référencement enregistrés.' . ($apres['pages_detaillees'] !== $avant['pages_detaillees'] || $apres['indexnow'] !== $avant['indexnow'] ? ' Publiez le site pour qu\'ils prennent effet.' : ''));
+        rediriger(url('reglages') . '#referencement');
+    }
+}
 if (est_post() && recu('action') === 'metricool') {
     // les deux marques (vrais comptes, comptes de test) et le mode actif
     $avant = ['reelle' => reglage('metricool_marque_reelle'), 'test' => reglage('metricool_marque_test'), 'mode' => metricool_mode(), 'ecriture' => metricool_ecriture()];
@@ -131,6 +149,25 @@ $analyse = analyse_possible();
       <?= champ('site_racine', 'Racine du site à alimenter', recu('site_racine') ?: $r['site_racine'], ['aide' => 'Dossier du site, relatif à pupitre/ ou absolu. Aujourd\'hui : ' . (site_racine() ?: 'introuvable')]) ?>
       <?= champ('site_adresse', 'Adresse du site', est_post() ? recu('site_adresse') : $r['site_adresse'], ['type' => 'url', 'indication' => 'https://…', 'aide' => 'Pour les liens « voir sur le site ». Vide : ' . site_adresse()]) ?>
       <?= champ('citations_duree', 'Citations de l\'ouverture du site : durée d\'affichage (secondes)', est_post() ? recu('citations_duree') : (string) citations_duree(), ['type' => 'number', 'max' => 2, 'classe' => 'champ--court', 'aide' => 'L\'ouverture fait tourner la phrase de l\'artiste (Site internet › Blocs › Ouverture, où une case la montre ou la masque), si elle existe et si elle est montrée, puis la citation principale de chaque article de presse publié « à la une ». De 3 à 30 secondes ; 5 à 10 conviennent. Le site suit à la prochaine publication.']) ?>
+      <div class="actions"><button type="submit" class="bouton bouton--plein">Enregistrer</button></div>
+    </form>
+
+    <form method="post" class="carte" id="referencement">
+      <?= champ_csrf() ?><input type="hidden" name="action" value="referencement">
+      <h2>Référencement</h2>
+      <p class="aide">À chaque publication, Pupitre écrit déjà pour les moteurs de recherche la description et l'adresse officielle de chaque page, ses balises de partage, les listes complètes des concerts et des articles et le plan du site (sitemap.xml). Ici, ce qui s'ouvre ou se règle en plus.</p>
+      <?php $ref = est_post() && recu('action') === 'referencement'; $pd = $ref ? recu('pages_detaillees') === '1' : fiches_actives(); $in = $ref ? recu('indexnow') === '1' : indexnow_actif(); ?>
+      <div class="champ">
+        <div class="champ--case"><input type="checkbox" id="pages-detaillees" name="pages_detaillees" value="1"<?= $pd ? ' checked' : '' ?>><label for="pages-detaillees">Pages détaillées des concerts et des disques</label></div>
+        <p class="aide">Une page par concert publié (concerts/….html) et par disque (albums/….html), en anglais et en français, listée dans le plan du site. Sur le site, la fiche dépliée d'un concert ou d'un disque y mène par un lien discret ; le clic sur un concert déplie toujours sa fiche sur place. Décochée : la publication suivante retire ces liens, les pages déjà écrites disent qu'elles ne sont plus présentées et sortent du plan.</p>
+      </div>
+      <div class="champ">
+        <div class="champ--case"><input type="checkbox" id="indexnow" name="indexnow" value="1"<?= $in ? ' checked' : '' ?>><label for="indexnow">Prévenir IndexNow à chaque publication</label></div>
+        <p class="aide">IndexNow prévient Bing (et, par son index, ChatGPT et Copilot) des pages qui changent, en quelques minutes au lieu de jours. Pupitre publie sa clé à la racine du site<?= preg_match('/^[0-9a-f]{32}$/', reglage('indexnow_cle')) ? ' (' . e(reglage('indexnow_cle')) . '.txt)' : '' ?> et signale les pages dont le contenu change. Rien ne part depuis un poste de développement.</p>
+      </div>
+      <?= champ('identite_wikidata', 'Entrée Wikidata de l\'artiste', $ref ? recu('identite_wikidata') : $r['identite_wikidata'], ['indication' => 'Q…', 'classe' => 'champ--court', 'aide' => 'Citée dans les données structurées de l\'accueil : elle relie le site à l\'artiste tel que les moteurs le connaissent déjà.']) ?>
+      <?= champ_texte('identite_liens', 'Autres pages de référence de l\'artiste', $ref ? recu('identite_liens') : $r['identite_liens'], ['lignes' => 4, 'aide' => 'Une adresse par ligne (Wikipédia, agence, MusicBrainz, Discogs…). Les comptes sociaux du site y sont déjà. Toutes paraissent dans les données structurées de l\'accueil.']) ?>
+      <p class="aide">L'image de partage (réseaux sociaux, messageries) est le fichier <code><?= e(PARTAGE_IMAGE) ?></code> du site<?= is_file(site_racine() . '/' . PARTAGE_IMAGE) ? '' : ' — absent aujourd\'hui : les partages n\'ont pas d\'image' ?>. La description de chaque page se saisit dans Site internet › Blocs › « Titre du site, description et menu ».</p>
       <div class="actions"><button type="submit" class="bouton bouton--plein">Enregistrer</button></div>
     </form>
 

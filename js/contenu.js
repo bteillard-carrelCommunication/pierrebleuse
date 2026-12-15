@@ -131,6 +131,7 @@
     'agenda.billetterie': ['Billetterie', 'Tickets'],
     'agenda.organisateur': ['Site de l\'organisateur', 'Organiser\'s website'],
     'agenda.page': ['Voir sur la page des concerts', 'See on the concerts page'],
+    'agenda.fiche': ['Page du concert', 'Concert page'],
     'agenda.plus': ['En savoir plus', 'Find out more'],
     'agenda.disque': ['Disque', 'Recording'],
     'agenda.vide': ['Les prochaines dates seront annoncées ici.', 'Upcoming dates will be announced here.'],
@@ -190,6 +191,7 @@
     'disques.distinctions': ['Distinctions', 'Awards'],
     'disques.critiques': ['La critique', 'Reviews'],
     'disques.page': ['Page de l\'album', 'Album page'],
+    'disques.fiche': ['Fiche de l\'album', 'About this album'],
     'disques.sortie': ['Sortie', 'Released'],
     'disques.image': ['Image {n} sur {total}', 'Image {n} of {total}'],
     'disques.image.suivante': ['Image suivante', 'Next image'],
@@ -428,11 +430,22 @@
       n.hidden = (n.getAttribute('data-langue-bloc') !== langueBloc);
     });
 
-    /* Titre de la page : <html data-titre="clé"> sur les pages secondaires. */
-    var cleTitre = racineDoc.getAttribute('data-titre');
-    document.title = cleTitre && T[cleTitre] ? brut(t(cleTitre)) + ' · Pierre Bleuse' : brut(t('meta.titre'));
+    /* Titre et description de la page : <html data-titre="clé"> sur les pages secondaires, et <html data-description="clé">
+       pour une description propre à la page (meta.description.concerts…), sinon la description générale. Les pages
+       détaillées d'un concert ou d'un disque (écrites par Pupitre, <html data-page-propre>) portent leur titre et leur
+       description dans chaque langue : data-titre-<langue>, data-description-<langue>. */
     var desc = document.querySelector('meta[name="description"]');
-    if (desc && T['meta.description']) desc.setAttribute('content', brut(t('meta.description')));
+    if (racineDoc.hasAttribute('data-page-propre')) {
+      var propre = function (nom) { return racineDoc.getAttribute(nom + '-' + langue) || racineDoc.getAttribute(nom + '-' + DEFAUT) || ''; };
+      if (propre('data-titre')) document.title = propre('data-titre');
+      if (desc && propre('data-description')) desc.setAttribute('content', propre('data-description'));
+    } else {
+      var cleTitre = racineDoc.getAttribute('data-titre');
+      document.title = cleTitre && T[cleTitre] ? brut(t(cleTitre)) + ' · Pierre Bleuse' : brut(t('meta.titre'));
+      var cleDesc = racineDoc.getAttribute('data-description');
+      if (desc && cleDesc && T[cleDesc]) desc.setAttribute('content', brut(t(cleDesc)));
+      else if (desc && T['meta.description']) desc.setAttribute('content', brut(t('meta.description')));
+    }
 
     /* Bascule de langue : des liens qui rechargent la page dans une autre
        langue, en gardant les autres paramètres (?date=, ?reduit=…). */
@@ -465,7 +478,7 @@
     var accueil = !!document.querySelector('[data-ouverture]');
     (racine || document).querySelectorAll('a[href]').forEach(function (a) {
       var href = a.getAttribute('href');
-      if (accueil && /^(concerts|presse)\.html([?#]|$)/i.test(href) && !a.hasAttribute('data-concert')) { nouvelOnglet(a); return; }
+      if (accueil && /^((concerts|presse)\.html|(concerts|albums)\/[a-z0-9-]+\.html)([?#]|$)/i.test(href) && !a.hasAttribute('data-concert')) { nouvelOnglet(a); return; }
       if (!/^https?:\/\//i.test(href)) return;
       try { if (new URL(href, window.location.href).host === window.location.host) return; } catch (e) { return; }
       nouvelOnglet(a);

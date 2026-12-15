@@ -58,8 +58,13 @@ TEXTE = ('.html', '.css', '.js', '.json', '.txt', '.xml', '.svg', '.webmanifest'
 
 
 def donnee_publiee(rel):
-    """Ce que la publication écrit et qui n'est pas une page : jamais déposé, celui du serveur fait autorité."""
-    return rel == 'css/reglages.css' or (rel.startswith('data/') and rel.endswith(('.js', '.json')))
+    """Ce que la publication écrit en entier : jamais déposé, celui du serveur fait autorité. Depuis le 15/12/2026, le plan
+    du site (sitemap.xml et ses parties sitemap-*.xml), les pages détaillées (concerts/….html, albums/….html) et le fichier
+    de la clé IndexNow (<clé>.txt) en sont : Pupitre les écrit en ligne."""
+    return (rel == 'css/reglages.css' or (rel.startswith('data/') and rel.endswith(('.js', '.json')))
+            or re.match(r'^sitemap[\w-]*\.xml$', rel) is not None
+            or re.match(r'^(concerts|albums)/[a-z0-9][a-z0-9-]*\.html$', rel) is not None
+            or re.match(r'^[0-9a-f]{32}\.txt$', rel) is not None)
 
 
 def lignes_changees(avant, apres):

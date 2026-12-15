@@ -97,6 +97,13 @@ function export_site(): array
         'lettre' => ['inscription' => adresse_pupitre() . '/inscription.php'],
         // l'ouverture fait tourner la phrase de l'artiste et les citations des articles « à la une » : une toutes les N secondes
         'citations' => ['duree' => citations_duree(), 'phrase' => citation_phrase_active()],
+        // l'identité de l'artiste pour les moteurs (inclus/site/referencement.php) : son nom, son entrée Wikidata, ses autres
+        // pages de référence (une adresse par ligne dans le réglage) ; les comptes sociaux viennent de data/reseaux.js
+        'identite' => [
+            'nom' => reglage('artiste_nom'),
+            'wikidata' => preg_match('/^Q\d+$/', trim(reglage('identite_wikidata'))) ? trim(reglage('identite_wikidata')) : '',
+            'liens' => array_values(array_filter(array_map('trim', preg_split('/\R/', reglage('identite_liens'))), fn($u) => preg_match('#^https?://#i', $u))),
+        ],
     ];
 }
 
@@ -593,6 +600,8 @@ function site_exports(): array
     $e['@pages'] = export_pages();
     // le jour de la dernière mise en ligne, que ces pages citent par {{date}} : celui de la version publiée (?v=AAAAMMJJx des pages)
     $e['@maj'] = site_jour_publie();
+    // les pages détaillées des concerts et des disques, quand le réglage les ouvre : leurs données disent où elles sont
+    fiches_marquer($e);
     return $e;
 }
 

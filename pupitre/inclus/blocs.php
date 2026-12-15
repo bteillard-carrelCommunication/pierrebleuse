@@ -99,7 +99,8 @@ function blocs_description(): array
             'nom' => 'Titre du site, description et menu',
             'intro' => 'Ce qui vaut pour toutes les pages : le titre de l\'onglet, la description lue par les moteurs de recherche, les entrées du menu.',
             'textes' => ['description'],
-            'libelles' => ['meta.titre', 'nav.menu', 'nav.agenda', 'nav.disques', 'nav.parcours', 'nav.presse', 'nav.telechargement', 'nav.contact', 'page.retour', 'page.haut',
+            'libelles' => ['meta.titre', 'meta.description.concerts', 'meta.description.presse', 'meta.description.mentions-legales', 'meta.description.confidentialite', 'meta.description.credits',
+                'nav.menu', 'nav.agenda', 'nav.disques', 'nav.parcours', 'nav.presse', 'nav.telechargement', 'nav.contact', 'page.retour', 'page.haut',
                 'video.lire', 'video.pause', 'video.precedente', 'video.suivante', 'video.position', 'yt.texte', 'yt.bouton'],
         ],
         'ouverture' => [

@@ -514,6 +514,8 @@
     }
     s += liensPlateformes('disques.streaming', d.ecouter, 'note') + liensPlateformes('disques.commander', d.commander, 'sac');
     if (d.lien) s += '<p class="album__page">' + sortant(d.lien, h(C.t('disques.page')), 'lien') + '</p>';
+    /* la page détaillée de l'album, quand Pupitre l'écrit (« page » dans data/disques.js) */
+    if (d.page) s += '<p class="album__page album__fiche"><a class="lien" href="' + C.echapper(d.page) + '">' + h(C.t('disques.fiche')) + '</a></p>';
     var droite = s;
     var colonnes = [gauche, droite].filter(Boolean);
     return tete + (colonnes.length ? '<div class="album__colonnes' + (colonnes.length === 1 ? ' album__colonnes--une' : '') + '">' +

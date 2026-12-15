@@ -126,10 +126,20 @@ function publication_etat(): array
     $fichiers = [];
     foreach (site_fichiers($exports) as $chemin => $contenu) $fichiers[$chemin] = $contenu;
     $zones = repli_zones($exports);
+    // référencement (inclus/site/referencement.php) : l'en-tête de chaque page (description propre à la page, adresse
+    // canonique, partage, données structurées de l'accueil) remplace la zone DESCRIPTION commune
+    $jour = date('Y-m-d');
+    $base = referencement_base($racine);
     foreach (site_pages($racine) as $page) {
         $actuelle = file_get_contents($racine . '/' . $page);
-        $fichiers[$page] = repli_appliquer($actuelle, $zones);
+        $fichiers[$page] = repli_appliquer($actuelle, ['DESCRIPTION' => referencement_tete($page, $actuelle, $exports, $base, $racine)] + $zones);
     }
+    // les pages détaillées des concerts et des disques, bâties sur les pages qui précèdent ; le plan du site vient après,
+    // quand on sait quelles pages changent
+    $fiches = fiches_fichiers($exports, $fichiers, $racine, $base, reglage('artiste_nom'));
+    foreach ($fiches['fichiers'] as $chemin => $contenu) $fichiers[$chemin] = $contenu;
+    // IndexNow : le fichier de la clé, à la racine du site
+    if (indexnow_actif()) $fichiers[indexnow_fichier()] = indexnow_cle() . "\n";
     $etat = [];
     $ecarts = 0;
     foreach ($fichiers as $chemin => $apres) {
@@ -140,6 +150,18 @@ function publication_etat(): array
         else $e = 'modifie';
         if ($e === 'nouveau' || $e === 'modifie') $ecarts++;
         $etat[$chemin] = ['etat' => $e, 'avant' => $avant, 'apres' => $apres];
+    }
+    // le plan du site (un index et ses parties) : les pages ouvertes aux moteurs, chacune datée de son dernier changement
+    // de contenu ; le plan entier compte pour un seul écart
+    if ($base !== '') {
+        $change = false;
+        foreach (sitemaps_fichiers($etat, $racine, $base, $fiches['indexables'], $jour) as $chemin => $apres) {
+            $avant = is_file($racine . '/' . $chemin) ? file_get_contents($racine . '/' . $chemin) : null;
+            $e = $avant === null ? 'nouveau' : ($avant === $apres ? 'identique' : 'modifie');
+            $change = $change || $e !== 'identique';
+            $etat[$chemin] = ['etat' => $e, 'avant' => $avant, 'apres' => $apres];
+        }
+        if ($change) $ecarts++;
     }
     $medias = publication_medias($racine);
     return ['racine' => $racine, 'fichiers' => $etat, 'medias' => $medias, 'ecarts' => $ecarts + count($medias)];
@@ -250,7 +272,8 @@ function publier(bool $version_seule = false): array
 
     // le numéro de version des scripts et des feuilles de style, dans toutes les pages : c'est lui qui fait
     // recharger aux navigateurs un fichier modifié (une donnée, css/reglages.css), sans attendre la fin de leur cache
-    $pages = site_pages($racine);
+    // les pages détaillées (concerts/….html, albums/….html) reçoivent le numéro de version comme les autres
+    $pages = array_merge(site_pages($racine), array_values(array_filter(array_keys($etat['fichiers']), 'fiche_est_page')));
     $version = '';
     foreach ($pages as $page) $version = max($version, version_actuelle($etat['fichiers'][$page]['apres'] ?? ''));
     $nouvelle = version_suivante($version);
@@ -281,9 +304,22 @@ function publier(bool $version_seule = false): array
 
     $lot = ecrire_lot($racine, $a_ecrire, $sauvegarde);
 
+    // IndexNow (inclus/site/referencement.php) : les pages dont le contenu change ; si une donnée change, toutes les pages
+    // du site, qui la montrent. Un échec n'empêche rien : il est noté au journal des fichiers.
+    $indexnow = null;
+    if (indexnow_actif()) {
+        $base = referencement_base($racine);
+        $adresses = [];
+        $donnees_changees = (bool) array_filter($contenus, fn($p) => str_starts_with($p, 'data/'));
+        foreach ($pages as $page) {
+            if ($donnees_changees || in_array($page, $contenus, true)) $adresses[] = $base . ($page === 'index.html' ? '' : $page);
+        }
+        $indexnow = indexnow_signaler($adresses, $base);
+    }
+
     // la base suit : les représentations annoncées sont désormais publiées
     $c = compte();
-    return bd_transaction(function () use ($lot, $medias_copies, $dossier, $sauvegarde, $nouvelle, $c, $etat, $contenus, $pages) {
+    return bd_transaction(function () use ($lot, $medias_copies, $dossier, $sauvegarde, $nouvelle, $c, $etat, $contenus, $pages, $indexnow) {
         $reps = array_map('intval', bd_colonne("SELECT id FROM representations WHERE statut = 'annoncee'"));
         if ($reps) bd_requete("UPDATE representations SET statut = 'publiee' WHERE statut = 'annoncee'");
         foreach ($etat['medias'] as $source => $cible) {
@@ -304,6 +340,7 @@ function publier(bool $version_seule = false): array
         // « fichiers » : tout ce qui a été écrit ; « contenus » : ce dont le contenu a changé ; « pages_version » : les pages qui n'ont reçu que le numéro de version
         $resume = ['fichiers' => count($lot['remplaces']) + count($lot['crees']), 'contenus' => count($contenus), 'pages_version' => count(array_diff($pages, $contenus)),
             'medias' => count($medias_copies), 'representations' => count($reps), 'version' => $nouvelle];
+        if ($indexnow !== null) $resume['indexnow'] = $indexnow;
         journaliser('publication', 'site', $id, 'Publication du ' . date('d/m/Y à H:i'), null, $resume);
         return $resume;
     });
@@ -338,7 +375,9 @@ function publication_revenir(): array
     $retour = dossier(STOCKAGE . '/publications/' . date('Ymd-His') . '-retour');
     ecrire_lot($racine, $a_remettre, $retour);
     foreach ($manifeste['crees'] ?? [] as $chemin) {
-        if (preg_match('#^(data/[\w.-]+|css/reglages\.css|[\w.-]+\.html)$#', $chemin) && is_file($racine . '/' . $chemin)) {
+        // ce que la publication peut créer : données, feuille des réglages, pages (à la racine, ou détaillées dans concerts/ et
+        // albums/), le plan du site et ses parties, le fichier de la clé IndexNow
+        if (preg_match('#^(data/[\w.-]+|css/reglages\.css|[\w.-]+\.html|(concerts|albums)/[\w.-]+\.html|sitemap[\w-]*\.xml|[0-9a-f]{32}\.txt)$#', $chemin) && is_file($racine . '/' . $chemin)) {
             dossier(dirname($retour . '/' . $chemin));
             @copy($racine . '/' . $chemin, $retour . '/' . $chemin);
             @unlink($racine . '/' . $chemin);

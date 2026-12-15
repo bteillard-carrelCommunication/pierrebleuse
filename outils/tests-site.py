@@ -34,7 +34,12 @@ Parties :
   diagnostic  diagnostic.html : rapport produit, palier estimé ;
   lettre      le formulaire de la lettre est actif et envoie à Pupitre ; une adresse d'essai (.test) reçoit la
               réponse JSON « ok » (Pupitre : migrations 018 et 019 passées ; aucun mail ne part pour un domaine
-              d'essai) ; le champ piège porte son nouveau nom.
+              d'essai) ; le champ piège porte son nouveau nom ;
+  referencement  ce que Pupitre écrit pour les moteurs (15/12/2026) : sitemap.xml en index + parties, chaque adresse
+              existe et porte son titre en commentaire ; en-tête de l'accueil (description, canonique, partage, données
+              structurées) ; concerts.html et presse.html avec leur liste statique (lisible sans JavaScript, remplacée
+              par le tableau avec) ; une page de concert et une page de disque (chemins ../, fil d'Ariane, « Back to
+              home » vers la section de l'accueil, MusicEvent / MusicAlbum, canonique, titre et fil selon la langue).
 
 Les gestes sont de vrais événements (coordonnées, molette). Limite connue : dans Chrome headless sans sortie audio,
 un média NON muet est « en lecture » sans que son horloge avance (elle avance dès qu'il est muet). Les contrôles du son
@@ -107,7 +112,8 @@ def partie_agenda():
             c.pomper(1.2)
             verifier('agenda : le panneau du concert s\'ouvre', c.js("!!document.querySelector('.panneau .concert-fiche')"))
             verifier('agenda : le bouton dit qu\'il est ouvert (aria-expanded)', c.js("document.querySelector('.fiche__plus[data-concert]').getAttribute('aria-expanded') === 'true'"))
-            verifier('agenda : le panneau porte le lien vers la page des concerts', c.js("!!document.querySelector('.panneau .concert-fiche__page a[href^=\"concerts.html#c-\"]')"))
+            # avec les pages détaillées (réglage de Pupitre), le lien mène à la page du concert (concerts/….html) ; sinon, à sa ligne dans concerts.html
+            verifier('agenda : le panneau porte le lien vers la page du concert (ou la page des concerts)', c.js("!!document.querySelector('.panneau .concert-fiche__page a[href^=\"concerts/\"], .panneau .concert-fiche__page a[href^=\"concerts.html#c-\"]')"))
             verifier('agenda : on n\'a pas quitté la page', c.js('location.href') == adresse, c.js('location.href'))
             p = c.js("(function () { var p = document.querySelector('.panneau'), k = document.querySelector('.panneau__corps'); if (!p || !k) return null; var a = getComputedStyle(p), b = getComputedStyle(k); return { maxP: a.maxHeight, ovP: a.overflowY, maxK: b.maxHeight, ovK: b.overflowY, interne: k.scrollHeight - k.clientHeight, lenis: p.hasAttribute('data-lenis-prevent') || k.hasAttribute('data-lenis-prevent') }; })()")
             verifier('agenda : le panneau s\'ouvre dans la page, sans défilement à l\'intérieur', bool(p) and p['maxP'] == 'none' and p['maxK'] == 'none' and p['ovP'] == 'visible' and p['ovK'] == 'visible' and p['interne'] <= 1 and not p['lenis'], p)
@@ -678,9 +684,93 @@ def partie_lettre():
         verifier('lettre : une adresse invalide est refusée', '"code":"invalide"' in mauvaise.replace(' ', ''), mauvaise[:200])
 
 
+def partie_referencement():
+    """Ce que Pupitre écrit pour les moteurs (15/12/2026) : plan du site en parties, en-têtes, pages détaillées, listes statiques."""
+    import re
+    import urllib.request
+    from xml.etree import ElementTree
+    ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
+
+    def lire(chemin):
+        with urllib.request.urlopen(SITE + chemin, timeout=10) as r:
+            return r.read().decode('utf-8'), r.headers
+
+    index, _ = lire('sitemap.xml')
+    racine = ElementTree.fromstring(index)
+    verifier('sitemap.xml : un index de plans', racine.tag == '{%s}sitemapindex' % ns['s'], racine.tag)
+    parties = [e.text for e in racine.findall('s:sitemap/s:loc', ns)]
+    verifier('sitemap.xml : la partie des pages et celle des concerts y sont', any(p.endswith('/sitemap-pages.xml') for p in parties) and any(p.endswith('/sitemap-concerts.xml') for p in parties), parties)
+    base = parties[0].rsplit('/', 1)[0] + '/' if parties else ''
+    adresses, titres = [], 0
+    for p in parties:
+        xml, _ = lire(p.split('/')[-1])
+        u = ElementTree.fromstring(xml)
+        locs = [e.text for e in u.findall('s:url/s:loc', ns)]
+        verifier('%s : des adresses, toutes sous la même racine, toutes datées' % p.split('/')[-1], len(locs) > 0 and all(l.startswith(base) for l in locs) and len(u.findall('s:url/s:lastmod', ns)) == len(locs), locs[:3])
+        titres += len(re.findall(r'</url> <!-- .+ -->', xml))
+        adresses += locs
+    verifier('plan : chaque adresse est suivie du titre de sa page, en commentaire', titres == len(adresses), (titres, len(adresses)))
+    manquantes = [a for a in adresses if not os.path.exists(os.path.join(RACINE, a[len(base):] or 'index.html'))]
+    verifier('plan : chaque adresse correspond à un fichier du site', not manquantes, manquantes[:5])
+    concerts = [a for a in adresses if '/concerts/' in a]
+    albums = [a for a in adresses if '/albums/' in a]
+    verifier('plan : des pages de concerts (concerts/….html) et de disques (albums/….html)', bool(concerts) and bool(albums), (len(concerts), len(albums)), informatif=True)
+    accueil, _ = lire('index.html')
+    verifier('accueil : description, canonique, og:title, og:image, données structurées d\'identité', all(x in accueil for x in ('<meta name="description"', '<link rel="canonical" href="%s">' % base, '<meta property="og:title"', '<meta property="og:image"', '"@type":"Person"', '"ProfilePage"')))
+    concerts_html, _ = lire('concerts.html')
+    verifier('concerts.html : une description propre à la page et la liste statique des concerts', 'data-description="meta.description.concerts"' in concerts_html and concerts_html.count('agenda__simple--tous') >= 1 and len(re.findall(r'<li class="ligne">', concerts_html)) >= 3)
+    presse_html, _ = lire('presse.html')
+    verifier('presse.html : la liste statique des articles, avec leurs liens', 'agenda__simple--tous' in presse_html and 'ligne__detail' in presse_html)
+
+    if concerts:
+        chemin = concerts[0][len(base):]
+        with Chrome() as c:
+            c.ouvrir(SITE + chemin + '?lang=en', attente=2.5)
+            verifier('page de concert : aucune erreur de console', not erreurs(c), erreurs(c))
+            verifier('page de concert : les feuilles de style et scripts sont chargés depuis la racine (../)', c.js("getComputedStyle(document.body).fontFamily !== '' && !!document.querySelector('link[href^=\"../css/site.css\"]') && performance.getEntriesByType('resource').every(function (r) { return r.name.indexOf(location.origin) === 0 || r.name.indexOf('data:') === 0; })"))
+            # un fil par bloc de langue : on lit celui qui est affiché
+            fil_js = "(function () { var n = Array.prototype.filter.call(document.querySelectorAll('.fil-ariane'), function (x) { return x.getBoundingClientRect().height > 0; })[0]; if (!n) return null; var li = n.querySelectorAll('li'); return { fils: document.querySelectorAll('.fil-ariane').length, etapes: li.length, premier: li[0] && li[0].querySelector('a') && li[0].querySelector('a').getAttribute('href'), accueil: li[0] && li[0].textContent.trim(), dernier: li[li.length - 1] && li[li.length - 1].getAttribute('aria-current') }; })()"
+            fil = c.js(fil_js)
+            verifier('page de concert : un fil d\'Ariane visible en trois étapes, Accueil → Concerts → la page', bool(fil) and fil['etapes'] == 3 and fil['premier'] == '../' and fil['accueil'] == 'Home' and fil['dernier'] == 'page', fil)
+            retour = c.js("(function () { var a = document.querySelector('.page__retour a'); return a ? a.getAttribute('href') : null; })()")
+            verifier('page de concert : « Back to home » revient à l\'agenda de l\'accueil', retour == '../#agenda', retour)
+            ld = c.js("Array.prototype.map.call(document.querySelectorAll('script[type=\"application/ld+json\"]'), function (s) { try { var d = JSON.parse(s.textContent); return (d['@graph'] || [d]).map(function (x) { return x['@type']; }); } catch (e) { return ['INVALIDE']; } })")
+            verifier('page de concert : données structurées MusicEvent + BreadcrumbList, lisibles', bool(ld) and 'MusicEvent' in ld[0] and 'BreadcrumbList' in ld[0], ld)
+            verifier('page de concert : canonique sur sa propre adresse', c.js("(document.querySelector('link[rel=canonical]') || {}).href") == concerts[0])
+            titre_en = c.js('document.title')
+            c.ouvrir(SITE + chemin + '?lang=fr', attente=2.5)
+            verifier('page de concert : le titre change avec la langue', c.js('document.title') != titre_en and c.js('document.documentElement.lang') == 'fr', (titre_en, c.js('document.title')))
+            fil = c.js(fil_js)
+            verifier('page de concert (fr) : le fil d\'Ariane affiché est en français', bool(fil) and fil['accueil'] == 'Accueil', fil)
+            # le clic sur « Back to home » arrive bien sur l'agenda de l'accueil
+            c.cliquer_sel('.page__retour a')
+            c.pomper(3)
+            verifier('page de concert : le retour mène à l\'accueil, section agenda', c.js('location.pathname').endswith('/') and c.js('location.hash') == '#agenda' and c.js('window.scrollY') > 200, (c.js('location.href'), c.js('window.scrollY')))
+    if albums:
+        with Chrome() as c:
+            c.ouvrir(SITE + albums[0][len(base):] + '?lang=en', attente=2.5)
+            verifier('page de disque : aucune erreur de console', not erreurs(c), erreurs(c))
+            verifier('page de disque : « Back to home » revient à la discographie', c.js("(document.querySelector('.page__retour a') || {}).getAttribute('href')") == '../#disques')
+            ld = c.js("Array.prototype.map.call(document.querySelectorAll('script[type=\"application/ld+json\"]'), function (s) { try { var d = JSON.parse(s.textContent); return (d['@graph'] || [d]).map(function (x) { return x['@type']; }); } catch (e) { return ['INVALIDE']; } })")
+            verifier('page de disque : données structurées MusicAlbum + BreadcrumbList', bool(ld) and 'MusicAlbum' in ld[0] and 'BreadcrumbList' in ld[0], ld)
+    # sans JavaScript : la liste statique de concerts.html est lisible ; avec : le tableau l'a remplacée
+    with Chrome() as c:
+        c.cmd('Emulation.setScriptExecutionDisabled', value=True)
+        c.ouvrir(SITE + 'concerts.html', attente=1.5)
+        # les scripts de la page ne s'exécutent pas ; Runtime.evaluate (le pilote) lit le DOM tel que le HTML l'a posé
+        n = c.js("document.querySelectorAll('.agenda__simple--tous .ligne').length", attendre_promesse=False)
+        verifier('concerts.html sans JavaScript : la liste statique des concerts est dans la page', isinstance(n, int) and n >= 3, n)
+        v = c.js("(function () { var e = document.querySelector('.agenda__simple--tous'); return e ? getComputedStyle(e).visibility + '/' + getComputedStyle(e).display + '/' + Math.round(e.getBoundingClientRect().height) : 'absent'; })()", attendre_promesse=False) or ''
+        verifier('concerts.html sans JavaScript : la liste est visible', bool(v) and not v.startswith('hidden') and '/none/' not in v and not v.endswith('/0'), v)
+        verifier('concerts.html sans JavaScript : aucun script n\'a tourné (le tableau n\'est pas construit)', not c.js("!!document.querySelector('[data-concerts] table, [data-concerts] .tableau')", attendre_promesse=False))
+    with Chrome() as c:
+        c.ouvrir(SITE + 'concerts.html?lang=en', attente=2.5)
+        verifier('concerts.html avec JavaScript : le tableau a remplacé la liste statique', c.js("!document.querySelector('.agenda__simple--tous') && !!document.querySelector('[data-concerts] table, [data-concerts] .tableau')"))
+
+
 PARTIES = {'accueil': partie_accueil, 'agenda': partie_agenda, 'musique': partie_musique, 'defilement': partie_defilement, 'videos': partie_videos,
            'volume': partie_volume, 'debug': partie_debug, 'citations': partie_citations, 'allege': partie_allege,
-           'pages': partie_pages, 'diagnostic': partie_diagnostic, 'lettre': partie_lettre}
+           'pages': partie_pages, 'diagnostic': partie_diagnostic, 'lettre': partie_lettre, 'referencement': partie_referencement}
 
 if __name__ == '__main__':
     voulues = [a for a in sys.argv[1:] if a in PARTIES] or list(PARTIES)

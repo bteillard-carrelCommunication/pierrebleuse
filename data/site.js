@@ -40,5 +40,10 @@ window.SITE = {
   "citations": {
     "duree": 7,
     "phrase": true
+  },
+  "identite": {
+    "nom": "Pierre Bleuse",
+    "wikidata": "Q24936302",
+    "liens": []
   }
 };
