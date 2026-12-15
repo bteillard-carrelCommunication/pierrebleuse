@@ -19,6 +19,7 @@ require RACINE . '/inclus/reglages.php';        // sans base : les valeurs par d
 require RACINE . '/inclus/site/export.php';
 require RACINE . '/inclus/site/repli.php';
 require RACINE . '/inclus/site/referencement.php';
+require RACINE . '/inclus/site/mesure.php';          // la mesure d'audience (zone MESURE) : balise Google du réglage, ou rien
 require RACINE . '/inclus/pages_site.php';
 
 $ok = $ko = 0;
@@ -127,6 +128,32 @@ $verifier(!indexnow_actif(), 'IndexNow est arrêté par défaut');
 $r = indexnow_signaler(['https://exemple.test/', 'https://exemple.test/concerts.html', 'https://exemple.test/'], $base);
 $verifier($r['envoye'] === false && $r['adresses'] === 2 && $r['detail'] === 'IndexNow arrêté', 'arrêté : rien ne part, les adresses sont comptées sans doublon', $r);
 $verifier(preg_match('/^[0-9a-f]{32}\.txt$/', 'abcdef0123456789abcdef0123456789.txt') === 1, 'le fichier de la clé a la forme attendue (<32 hexadécimaux>.txt)');
+
+echo "5. La mesure d'audience (zone MESURE)\n";
+$verifier(mesure_tete($base) === [], 'réglage vide (le défaut) : la zone ne reçoit rien, le site ne charge aucune balise');
+$verifier(mesure_id('gtm-phk5czqv') === 'GTM-PHK5CZQV' && mesure_id(' G-AB12CD34EF ') === 'G-AB12CD34EF', 'l\'identifiant est admis en majuscules, blancs retirés (GTM-… ou G-…)');
+foreach (['GTM-', 'UA-12345-1', 'G-ABC', 'AW-123456789', 'GTM-PHK5CZQV<script>', 'gtm.js?id=GTM-PHK5CZQV', 'GTM-PHK5 CZQV'] as $faux) {
+    $verifier(mesure_id($faux) === '' && mesure_tete($base, $faux) === [], 'un identifiant irrecevable est ignoré : ' . $faux);
+}
+$verifier(mesure_hote('https://www.exemple.test/') === 'exemple.test' && mesure_hote('https://exemple.test/site/') === 'exemple.test' && mesure_hote('') === '', 'l\'hôte public, sans www');
+$gtm = implode("\n", mesure_tete($base, 'GTM-PHK5CZQV'));
+$verifier(str_contains($gtm, "s.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-PHK5CZQV'") && str_contains($gtm, 's.async = true') && str_contains($gtm, "gtag('js', new Date())") && !str_contains($gtm, "gtag('config'"), 'un conteneur Tag Manager : gtm.js, dataLayer et gtag(\'js\') ; pas de « config » (les balises se règlent dans Tag Manager)', $gtm);
+$verifier(str_contains($gtm, '/(^|\\.)exemple\\.test$/i.test(location.hostname)') && str_contains($gtm, 'return;'), 'la balise ne vaut que depuis l\'hôte du site public, avec ou sans www : ailleurs, rien', $gtm);
+$verifier(str_starts_with($gtm, '<script>') && str_ends_with($gtm, '</script>') && !str_contains($gtm, 'src="https://www.googletagmanager.com'), 'le script est en ligne dans la page, la balise ajoutée par lui (aucun <script src> direct)', $gtm);
+$verifier(str_contains($gtm, "window.pbMesure = { id: 'GTM-PHK5CZQV', charger: function () {") && str_contains($gtm, 'if (charge) return; charge = true;'), 'le script ne charge rien de lui-même : il pose window.pbMesure, dont charger() ne charge la balise qu\'une fois, à l\'appel de js/consentement.js (après accord du visiteur)', $gtm);
+$verifier(strpos($gtm, 'charger: function') < strpos($gtm, "s.src = 'https://www.googletagmanager.com") && strpos($gtm, "gtag('js'") > strpos($gtm, 'charger: function'), 'le chargement et gtag(\'js\') sont dans charger(), pas avant', $gtm);
+$ga = implode("\n", mesure_tete($base, 'G-AB12CD34EF'));
+$verifier(str_contains($ga, "gtag/js?id=G-AB12CD34EF") && str_contains($ga, "gtag('config', 'G-AB12CD34EF')") && strpos($ga, "gtag('config'") > strpos($ga, 'charger: function'), 'une propriété Analytics 4 : gtag/js et gtag(\'config\', G-…), dans charger()', $ga);
+$verifier(mesure_tete('', 'GTM-PHK5CZQV') === [], 'sans adresse publique du site : rien n\'est écrit (on ne saurait pas où la balise a le droit de se charger)');
+$avec = "<html>\n<head>\n  <!-- DESCRIPTION-STATIQUE:DEBUT -->\n  <meta name=\"description\" content=\"x\">\n  <!-- DESCRIPTION-STATIQUE:FIN -->\n  <!-- MESURE-STATIQUE:DEBUT (mesure d'audience) -->\n  <!-- MESURE-STATIQUE:FIN -->\n</head>\n<body></body>\n</html>\n";
+$sans = "<html>\n<head>\n  <!-- DESCRIPTION-STATIQUE:DEBUT -->\n  <!-- DESCRIPTION-STATIQUE:FIN -->\n</head>\n<body></body>\n</html>\n";
+$trouves = [];
+$ecrit = repli_appliquer($avec, ['MESURE' => mesure_tete($base, 'GTM-PHK5CZQV')], $trouves);
+$verifier($trouves === ['MESURE'] && substr_count($ecrit, 'googletagmanager.com/gtm.js') === 1 && preg_match('#MESURE-STATIQUE:DEBUT \(mesure d\'audience\) -->\n  <script>\n#', $ecrit) === 1 && str_contains($ecrit, "  </script>\n  <!-- MESURE-STATIQUE:FIN -->"), 'la zone MESURE d\'une page reçoit la balise, au retrait de la page, repères gardés', $ecrit);
+$verifier(str_contains($ecrit, '<meta name="description" content="x">'), 'la zone DESCRIPTION voisine n\'est pas touchée');
+$vide = repli_appliquer($ecrit, ['MESURE' => []]);
+$verifier(!str_contains($vide, 'googletagmanager') && str_contains($vide, "<!-- MESURE-STATIQUE:DEBUT (mesure d'audience) -->\n  <!-- MESURE-STATIQUE:FIN -->"), 'réglage vidé : la publication suivante retire la balise, la zone redevient vide');
+$verifier(repli_appliquer($sans, ['MESURE' => mesure_tete($base, 'GTM-PHK5CZQV')]) === $sans, 'une page sans zone MESURE (diagnostic.html, les outils) ne reçoit rien');
 
 echo "\n$ok contrôles passés, $ko échoués\n";
 exit($ko ? 1 : 0);

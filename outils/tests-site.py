@@ -39,7 +39,13 @@ Parties :
               existe et porte son titre en commentaire ; en-tête de l'accueil (description, canonique, partage, données
               structurées) ; concerts.html et presse.html avec leur liste statique (lisible sans JavaScript, remplacée
               par le tableau avec) ; une page de concert et une page de disque (chemins ../, fil d'Ariane, « Back to
-              home » vers la section de l'accueil, MusicEvent / MusicAlbum, canonique, titre et fil selon la langue).
+              home » vers la section de l'accueil, MusicEvent / MusicAlbum, canonique, titre et fil selon la langue) ;
+  consentement  le bandeau de consentement à la mesure d'audience (15/12/2026) : hôte public simulé (pierrebleuse.com
+              résolu vers le serveur d'essai, googletagmanager.com vers 127.0.0.1 : rien ne part vers Google), zone
+              MESURE d'essai injectée (Pupitre, mesure_tete, id GTM-ESSAI001) ; bandeau en bas à droite, rien chargé
+              avant le choix, « No » retenu, choix de plus de six mois reposé, « Yes » charge la balise (demande partie,
+              refusée) puis se charge d'office aux pages suivantes, #consentement rouvre le bandeau depuis la page
+              Confidentialité, téléphone (sous la barre, toucher), rien hors de l'hôte public.
 
 Les gestes sont de vrais événements (coordonnées, molette). Limite connue : dans Chrome headless sans sortie audio,
 un média NON muet est « en lecture » sans que son horloge avance (elle avance dès qu'il est muet). Les contrôles du son
@@ -768,9 +774,100 @@ def partie_referencement():
         verifier('concerts.html avec JavaScript : le tableau a remplacé la liste statique', c.js("!document.querySelector('.agenda__simple--tous') && !!document.querySelector('[data-concerts] table, [data-concerts] .tableau')"))
 
 
+def partie_consentement():
+    """Le bandeau de consentement à la mesure d'audience (15/12/2026, js/consentement.js). L'hôte public est simulé
+    (pierrebleuse.com résolu vers le serveur d'essai) et googletagmanager.com vers 127.0.0.1 : rien ne part vers Google,
+    la balise demandée se heurte à un refus de connexion, ce qui prouve qu'elle l'a été. La zone MESURE des pages du
+    dépôt est vide : le script qu'y écrirait la publication (mesure_tete, id d'essai) est injecté avant chaque page."""
+    import subprocess
+    from urllib.parse import urlsplit, urlunsplit
+    from cdp import php_cli
+    u = urlsplit(SITE)
+    hote = u.hostname or 'localhost'
+    public = urlunsplit((u.scheme, 'pierrebleuse.com' + (':%d' % u.port if u.port else ''), u.path, '', ''))
+    regles = ['--host-resolver-rules=MAP pierrebleuse.com %s, MAP www.googletagmanager.com 127.0.0.1' % ('127.0.0.1' if hote == 'localhost' else hote)]
+    r = subprocess.run([php_cli(), '-r', 'require "%s/pupitre/inclus/amorce.php"; echo implode("\\n", array_slice(mesure_tete("https://pierrebleuse.com/", "GTM-ESSAI001"), 1, -1));' % RACINE],
+                       capture_output=True, text=True, cwd=RACINE)
+    zone = r.stdout if r.returncode == 0 else ''
+    verifier('la zone MESURE d\'essai se calcule (mesure_tete, Pupitre)', 'window.pbMesure' in zone, (r.returncode, r.stderr[-300:]))
+    if 'window.pbMesure' not in zone: return
+    ETAT = """(function () { var b = document.querySelector('.consentement'); var r = b && !b.hidden ? b.getBoundingClientRect() : null;
+      return { present: !!b, visible: !!(b && !b.hidden && r && r.width > 0), rect: r ? [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)] : null,
+        texte: b ? b.textContent.replace(/\\u00a0/g, ' ').trim() : '', savoir: b && b.querySelector('.consentement__savoir') ? b.querySelector('.consentement__savoir').getAttribute('href') : null,
+        etat: window.pbConsentement ? window.pbConsentement.etat() : 'pas de script', actif: window.pbConsentement ? window.pbConsentement.actif : null,
+        balise: !!document.querySelector('script[src*="googletagmanager.com"]'), dataLayer: Array.isArray(window.dataLayer) ? window.dataLayer.length : null,
+        retourHaut: (function () { var e = document.querySelector('.retour-haut'); return e ? getComputedStyle(e).bottom : null; })(), vw: innerWidth, vh: innerHeight }; })()"""
+    def balise_demandee(c): return any('googletagmanager' in e or 'ERR_CONNECTION_REFUSED' in e for e in c.erreurs)
+    def autres_erreurs(c): return [e for e in c.erreurs if 'googletagmanager' not in e and 'ERR_CONNECTION_REFUSED' not in e]
+
+    with Chrome(extra=regles) as c:
+        c.cmd('Page.addScriptToEvaluateOnNewDocument', source=zone)
+        c.ouvrir(public + 'index.html?muet=1&lang=en', attente=3.0)
+        e = c.js(ETAT)
+        verifier('hôte public : le bandeau est posé, visible, en bas à droite', e['actif'] is True and e['visible'] and e['rect'][2] <= e['vw'] and e['rect'][3] <= e['vh'] and e['rect'][0] > e['vw'] / 2 and e['rect'][1] > e['vh'] * 0.8, e)
+        verifier('bandeau : la question, Yes, No, Learn more (vers confidentialite.html#consentement)', e['texte'].startswith('Allow audience measurement (Google Analytics)?') and 'Yes' in e['texte'] and 'Learn more' in e['texte'] and e['savoir'] == 'confidentialite.html#consentement', e)
+        hint = c.js("(function(){var h=document.querySelector('.hint'); if(!h) return null; var r=h.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)];})()")
+        verifier('bandeau : ne recouvre pas le bouton Scroll', hint is None or e['rect'][0] >= hint[1], (hint, e['rect']))
+        verifier('avant tout choix : aucune balise, aucun dataLayer, rien demandé à googletagmanager', not e['balise'] and e['dataLayer'] is None and not balise_demandee(c) and e['etat'] is None, (e, c.erreurs))
+        verifier('bandeau : le retour en haut est monté au-dessus', float((e['retourHaut'] or '0').replace('px', '')) > 40, e['retourHaut'])
+        verifier('bandeau : aucune erreur de console', not c.erreurs, c.erreurs)
+        c.cliquer_sel('[data-consentement="non"]')
+        c.pomper(0.5)
+        e = c.js(ETAT)
+        verifier('« No » : fermé, choix « non » gardé, toujours rien vers Google', not e['visible'] and e['etat'] == 'non' and not e['balise'] and not balise_demandee(c), (e, c.erreurs))
+        c.ouvrir(public + 'concerts.html?lang=en', attente=2.5)
+        e = c.js(ETAT)
+        verifier('page suivante : le refus est retenu, pas de bandeau, pas de balise', not e['present'] and not e['balise'] and e['etat'] == 'non', e)
+        c.js("localStorage.setItem('pb-consentement', 'non|2026-01-01')")
+        c.ouvrir(public + 'presse.html?lang=fr', attente=2.5)
+        e = c.js(ETAT)
+        verifier('un choix de plus de six mois : la question est reposée, en français', e['visible'] and e['etat'] is None and 'Autoriser la mesure d’audience (Google Analytics) ?' in e['texte'] and 'Oui' in e['texte'], e)
+        c.cliquer_sel('[data-consentement="oui"]')
+        c.pomper(1.0)
+        e = c.js(ETAT)
+        verifier('« Yes » : fermé, choix « oui », balise ajoutée au <head>, dataLayer amorcé, demande partie vers googletagmanager', not e['visible'] and e['etat'] == 'oui' and e['balise'] and e['dataLayer'] == 1 and balise_demandee(c), (e, c.erreurs))
+        verifier('« Yes » : le retour en haut reprend sa place', e['retourHaut'] == '24px', e['retourHaut'])
+        c.ouvrir(public + 'index.html?muet=1&lang=en', attente=3.0)
+        e = c.js(ETAT)
+        verifier('page suivante : pas de bandeau, la balise se charge d\'elle-même', not e['present'] and e['balise'] and e['dataLayer'] == 1, e)
+        verifier('aucune autre erreur de console', not autres_erreurs(c), autres_erreurs(c))
+        # changer d'avis depuis la page Confidentialité (ancre #consentement : à l'arrivée, puis par un lien de la page)
+        c.ouvrir(public + 'confidentialite.html?lang=en#consentement', attente=2.5)
+        e = c.js(ETAT)
+        verifier('confidentialite.html#consentement : le bandeau se rouvre malgré le oui gardé, sans lien « Learn more »', e['visible'] and e['etat'] == 'oui' and e['savoir'] is None, e)
+        c.cliquer_sel('[data-consentement="non"]')
+        c.pomper(0.4)
+        lien = c.js("(function () { var a = document.querySelector('a[href=\"#consentement\"]'); if (!a) { document.body.insertAdjacentHTML('beforeend', '<a id=\"essai-consentement\" href=\"#consentement\" style=\"position:fixed;left:20px;top:300px;z-index:99\">x</a>'); return 'pose'; } a.scrollIntoView({ block: 'center' }); return 'page'; })()")
+        c.pomper(0.3)
+        c.cliquer_sel('a[href="#consentement"]')
+        c.pomper(0.5)
+        e = c.js(ETAT)
+        verifier('un clic sur « change my choice » (#consentement) rouvre le bandeau (lien %s)' % ('de la page' if lien == 'page' else 'posé pour l\'essai : la page n\'est pas publiée avec le nouveau texte'), e['visible'], e)
+        verifier('confidentialité : aucune autre erreur de console (la balise, chargée d\'office après le oui, est refusée par 127.0.0.1 : attendu)', not autres_erreurs(c), autres_erreurs(c))
+    with Chrome(taille=(390, 844), dpr=2, tactile=True, extra=regles) as c:
+        c.cmd('Page.addScriptToEvaluateOnNewDocument', source=zone)
+        c.ouvrir(public + 'index.html?muet=1&lang=en', attente=3.5)
+        e = c.js(ETAT)
+        barre = c.js("(function(){var b=document.querySelector('.barre'); if(!b) return null; return Math.round(b.getBoundingClientRect().bottom);})()")
+        verifier('téléphone : bandeau sous la barre du haut, à droite, dans la fenêtre', e['visible'] and e['rect'][2] <= e['vw'] and e['rect'][0] >= 0 and (barre is None or e['rect'][1] >= barre - 2) and e['rect'][3] < e['vh'] * 0.6, (barre, e))
+        verifier('téléphone : aucune erreur de console', not c.erreurs, c.erreurs)
+        p = c.js("(function(){var r=document.querySelector('[data-consentement=\"oui\"]').getBoundingClientRect(); return [r.left+r.width/2, r.top+r.height/2];})()")
+        c.cmd('Input.dispatchTouchEvent', type='touchStart', touchPoints=[{'x': p[0], 'y': p[1]}])
+        c.cmd('Input.dispatchTouchEvent', type='touchEnd', touchPoints=[])
+        c.pomper(0.8)
+        e = c.js(ETAT)
+        verifier('téléphone : un toucher sur « Yes » ferme et charge', not e['visible'] and e['etat'] == 'oui' and e['balise'], e)
+    with Chrome() as c:
+        c.cmd('Page.addScriptToEvaluateOnNewDocument', source=zone)
+        c.ouvrir(SITE + 'index.html?muet=1&lang=en#consentement', attente=3.0)
+        e = c.js(ETAT)
+        verifier('hors de l\'hôte public : pas de pbMesure, script inactif, aucun bandeau même avec #consentement, aucune balise', e['actif'] is False and not e['present'] and not e['balise'] and not c.erreurs, (e, c.erreurs))
+
+
 PARTIES = {'accueil': partie_accueil, 'agenda': partie_agenda, 'musique': partie_musique, 'defilement': partie_defilement, 'videos': partie_videos,
            'volume': partie_volume, 'debug': partie_debug, 'citations': partie_citations, 'allege': partie_allege,
-           'pages': partie_pages, 'diagnostic': partie_diagnostic, 'lettre': partie_lettre, 'referencement': partie_referencement}
+           'pages': partie_pages, 'diagnostic': partie_diagnostic, 'lettre': partie_lettre, 'referencement': partie_referencement,
+           'consentement': partie_consentement}
 
 if __name__ == '__main__':
     voulues = [a for a in sys.argv[1:] if a in PARTIES] or list(PARTIES)

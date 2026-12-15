@@ -131,7 +131,7 @@ AUDIT = r'''(function(){
 
 PAGES_AUDIT = [('bord', {}), ('agenda', {}), ('concert', {'id': 'nouveau'}), ('periodes', {}), ('periode', {'id': 'nouvelle'}), ('espaces', {}), ('blocs', {}), ('bloc', {'cle': 'bio'}), ('visuels', {}), ('presse', {}), ('article', {'id': 'nouveau'}),
                ('disques', {}), ('musiques', {}), ('traductions', {}), ('traductions', {'section': 'concerts'}), ('site', {}), ('parcours', {}), ('orchestres', {}), ('carte', {'nouvelle': '1'}), ('annuaire', {}),
-               ('medias', {}), ('editorial', {}), ('social', {}), ('newsletter', {}), ('communication', {'id': 'nouvelle'}), ('modeles', {}), ('modeles_lettre', {}), ('notifications', {}), ('recherche', {'q': 'paris'}),
+               ('medias', {}), ('nuee', {}), ('editorial', {}), ('social', {}), ('newsletter', {}), ('communication', {'id': 'nouvelle'}), ('modeles', {}), ('modeles_lettre', {}), ('notifications', {}), ('recherche', {'q': 'paris'}),
                ('comptes', {}), ('reglages', {}), ('base', {}), ('journal', {}), ('interface', {}), ('apparence', {}), ('imports', {})]
 
 

@@ -17,6 +17,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://pierrebleuse.com/#site","url":"https://pierrebleuse.com/","name":"Pierre Bleuse","inLanguage":["en","fr"],"publisher":{"@id":"https://pierrebleuse.com/#artiste"}},{"@type":"Person","@id":"https://pierrebleuse.com/#artiste","name":"Pierre Bleuse","jobTitle":"Conductor","url":"https://pierrebleuse.com/","image":"https://pierrebleuse.com/assets/img/partage.jpg","description":"Official website of conductor Pierre Bleuse: concert schedule, biography, recordings, press, contacts.","sameAs":["https://www.instagram.com/pierrebleuse/","https://www.facebook.com/pierre.bleuse","https://www.youtube.com/channel/UCxfxH_vfu5Dpct4smcYSUgQ","https://www.linkedin.com/in/pierre-bleuse-25619671/","https://www.wikidata.org/wiki/Q24936302"]},{"@type":["WebPage","ProfilePage"],"@id":"https://pierrebleuse.com/#accueil","url":"https://pierrebleuse.com/","name":"Pierre Bleuse, conductor","isPartOf":{"@id":"https://pierrebleuse.com/#site"},"mainEntity":{"@id":"https://pierrebleuse.com/#artiste"}}]}</script>
   <!-- DESCRIPTION-STATIQUE:FIN -->
+  <!-- MESURE-STATIQUE:DEBUT (mesure d'audience : la balise Google du réglage « Référencement » de Pupitre, écrite à la publication, ne pas modifier à la main ; zone vide = aucune mesure) -->
+  <!-- MESURE-STATIQUE:FIN -->
   <link rel="icon" type="image/png" href="assets/img/favicon/favicon-96x96.png" sizes="96x96">
   <link rel="icon" type="image/svg+xml" href="assets/img/favicon/favicon.svg">
   <link rel="shortcut icon" href="assets/img/favicon/favicon.ico">
@@ -24,11 +26,11 @@
   <meta name="apple-mobile-web-app-title" content="PierreBleuse">
   <link rel="manifest" href="assets/img/favicon/site.webmanifest">
 
-  <link rel="stylesheet" href="css/polices.css?v=20261215d">
+  <link rel="stylesheet" href="css/polices.css?v=20261216a">
 
-  <link rel="stylesheet" href="css/etourneaux.css?v=20261215d">
-  <link rel="stylesheet" href="css/site.css?v=20261215d">
-  <link rel="stylesheet" href="css/reglages.css?v=20261215d">
+  <link rel="stylesheet" href="css/etourneaux.css?v=20261216a">
+  <link rel="stylesheet" href="css/site.css?v=20261216a">
+  <link rel="stylesheet" href="css/reglages.css?v=20261216a">
 
   <script>
     document.documentElement.classList.add('js');
@@ -40,10 +42,11 @@
   </script>
   <!-- Réglages du site (data/site.js : langues, blocs visibles ; la couleur de fond est dans css/reglages.css), libellés de l'interface (data/libelles.js)
        et textes éditables (data/textes.js), puis langue et dictionnaire : avant tout le reste (pose <html lang>, prépare le menu) -->
-  <script src="data/site.js?v=20261215d"></script>
-  <script src="data/libelles.js?v=20261215d"></script>
-  <script src="data/textes.js?v=20261215d"></script>
-  <script src="js/contenu.js?v=20261215d"></script>
+  <script src="data/site.js?v=20261216a"></script>
+  <script src="data/libelles.js?v=20261216a"></script>
+  <script src="data/textes.js?v=20261216a"></script>
+  <script src="js/contenu.js?v=20261216a"></script>
+  <script src="js/consentement.js?v=20261216a" defer></script>
 </head>
 <body>
 
@@ -462,19 +465,19 @@
   <audio data-audio preload="none"></audio>
 
   <!-- Données, puis rendu synchrone, avant le moteur qui recense les [data-revele] à son chargement -->
-  <script src="data/agenda.js?v=20261215d"></script>
-  <script src="data/playlist.js?v=20261215d"></script>
-  <script src="data/visuels.js?v=20261215d"></script>
-  <script src="data/disques.js?v=20261215d"></script>
-  <script src="data/presse.js?v=20261215d"></script>
-  <script src="data/orchestres.js?v=20261215d"></script>
-  <script src="data/cartes.js?v=20261215d"></script>
-  <script src="data/parcours.js?v=20261215d"></script>
-  <script src="data/telechargements.js?v=20261215d"></script>
-  <script src="data/contacts.js?v=20261215d"></script>
-  <script src="data/reseaux.js?v=20261215d"></script>
-  <script src="js/agenda.js?v=20261215d"></script>
-  <script src="js/sections.js?v=20261215d"></script>
+  <script src="data/agenda.js?v=20261216a"></script>
+  <script src="data/playlist.js?v=20261216a"></script>
+  <script src="data/visuels.js?v=20261216a"></script>
+  <script src="data/disques.js?v=20261216a"></script>
+  <script src="data/presse.js?v=20261216a"></script>
+  <script src="data/orchestres.js?v=20261216a"></script>
+  <script src="data/cartes.js?v=20261216a"></script>
+  <script src="data/parcours.js?v=20261216a"></script>
+  <script src="data/telechargements.js?v=20261216a"></script>
+  <script src="data/contacts.js?v=20261216a"></script>
+  <script src="data/reseaux.js?v=20261216a"></script>
+  <script src="js/agenda.js?v=20261216a"></script>
+  <script src="js/sections.js?v=20261216a"></script>
   <script>
     try { window.SiteContenu.appliquer(document); }
     catch (e) { document.documentElement.classList.remove('i18n-attente'); console.error(e); }
@@ -484,23 +487,23 @@
   </script>
 
   <!-- Bibliothèques : versions figées, servies par le site (js/lib/) -->
-  <script src="js/lib/lenis-1.1.14.min.js?v=20261215d"></script>
-  <script src="js/lib/gsap-3.12.5.min.js?v=20261215d"></script>
+  <script src="js/lib/lenis-1.1.14.min.js?v=20261216a"></script>
+  <script src="js/lib/gsap-3.12.5.min.js?v=20261216a"></script>
 
   <!-- Moteur de la nuée, animations des blocs visuels (registre et modules) et lecteur de musique -->
-  <script src="js/lumiere.js?v=20261215d"></script>
-  <script src="js/animations.js?v=20261215d"></script>
-  <script src="js/parametres.js?v=20261215d"></script>
-  <script src="js/musique.js?v=20261215d"></script>
-  <script src="js/sync.js?v=20261215d"></script>
-  <script src="js/nuee.js?v=20261215d"></script>
+  <script src="js/lumiere.js?v=20261216a"></script>
+  <script src="js/animations.js?v=20261216a"></script>
+  <script src="js/parametres.js?v=20261216a"></script>
+  <script src="js/musique.js?v=20261216a"></script>
+  <script src="js/sync.js?v=20261216a"></script>
+  <script src="js/nuee.js?v=20261216a"></script>
   <!-- Mise au point (pause de l'animation, réglages de la nuée, version allégée) : seulement en mode debug, adresse
        chargée avec ?debug (ou ?debug=1) ou #debug. Hors de ce mode, ni le panneau ni ses liens du pied de page ne
        sont chargés : js/main.js construit les liens, et le script du panneau n'est écrit qu'ici. -->
   <script>
     window.__debug = /(^|[?&])debug(=(?!0(&|$))|&|$)/.test(location.search) || /(^|[#&])debug(=(?!0(&|$))|&|$)/.test(location.hash);
-    if (window.__debug) document.write('<script src="js/reglages.js?v=20261215d"><\/script>');
+    if (window.__debug) document.write('<script src="js/reglages.js?v=20261216a"><\/script>');
   </script>
-  <script src="js/main.js?v=20261215d"></script>
+  <script src="js/main.js?v=20261216a"></script>
 </body>
 </html>

@@ -64,16 +64,17 @@ function erreur_depot(int $code): string
  * Contrôle un fichier reçu : type réel et taille. Rend [type de média, extension, type MIME], ou
  * une chaîne : le message d'erreur. $attendus : types de médias acceptés ici.
  */
-function fichier_controler(string $chemin, string $nom_origine, array $attendus = [])
+function fichier_controler(string $chemin, string $nom_origine, array $attendus = [], array $mimes_en_plus = [])
 {
+    $acceptes = MIMES_ACCEPTES + $mimes_en_plus;          // $mimes_en_plus : types admis ici seulement (même forme que MIMES_ACCEPTES)
     $mime = (string) (new finfo(FILEINFO_MIME_TYPE))->file($chemin);
     $ext = strtolower(pathinfo($nom_origine, PATHINFO_EXTENSION));
     // un .m4a se présente parfois comme une vidéo MP4 sans image, un .docx comme une archive, un .svg comme du texte
     if ($mime === 'video/mp4' && $ext === 'm4a') $mime = 'audio/mp4';
     if ($mime === 'application/zip' && $ext === 'docx') $mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
     if (in_array($mime, ['text/plain', 'text/xml', 'application/xml', 'image/svg'], true) && $ext === 'svg') $mime = 'image/svg+xml';
-    if (!isset(MIMES_ACCEPTES[$mime])) return 'Ce type de fichier n\'est pas accepté (' . $mime . ').';
-    [$type, $extension] = MIMES_ACCEPTES[$mime];
+    if (!isset($acceptes[$mime])) return 'Ce type de fichier n\'est pas accepté (' . $mime . ').';
+    [$type, $extension] = $acceptes[$mime];
     if ($attendus && !in_array($type, $attendus, true)) {
         return 'Ici, on attend ' . implode(' ou ', array_map(fn($t) => mb_strtolower(TYPES_MEDIA[$t]), $attendus)) . '.';
     }
@@ -115,12 +116,23 @@ function media_deposer(array $recu, array $meta = [], array $attendus = [])
 {
     if (($recu['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) return erreur_depot((int) ($recu['error'] ?? UPLOAD_ERR_NO_FILE));
     if (!is_uploaded_file($recu['tmp_name'])) return 'Le fichier n\'a pas pu être reçu.';
-    $controle = fichier_controler($recu['tmp_name'], (string) $recu['name'], $attendus);
+    return media_ranger($recu['tmp_name'], (string) $recu['name'], $meta, $attendus, true);
+}
+
+/**
+ * Range dans la médiathèque un fichier qui est déjà sur le disque : contrôle, renommage, fiche. $televerse : le fichier vient d'un
+ * envoi (move_uploaded_file) ; sinon il est déplacé (un fichier produit ici, par exemple une vidéo convertie par ajax/nuee.php).
+ * $mimes_en_plus : types acceptés ici en plus de MIMES_ACCEPTES. $meta : titre, alt_en, credit, droits. Rend l'identifiant du média,
+ * ou une chaîne : le message d'erreur.
+ */
+function media_ranger(string $chemin, string $nom_origine, array $meta = [], array $attendus = [], bool $televerse = false, array $mimes_en_plus = [])
+{
+    $controle = fichier_controler($chemin, $nom_origine, $attendus, $mimes_en_plus);
     if (is_string($controle)) return $controle;
     [$type, $extension, $mime] = $controle;
-    $nom = date('Ymd') . '-' . bin2hex(random_bytes(4)) . '-' . (slug(pathinfo((string) $recu['name'], PATHINFO_FILENAME), 40) ?: 'fichier') . '.' . $extension;
+    $nom = date('Ymd') . '-' . bin2hex(random_bytes(4)) . '-' . (slug(pathinfo($nom_origine, PATHINFO_FILENAME), 40) ?: 'fichier') . '.' . $extension;
     $cible = dossier(STOCKAGE . '/medias') . '/' . $nom;
-    if (!move_uploaded_file($recu['tmp_name'], $cible)) return 'Le fichier n\'a pas pu être rangé (droits du dossier stockage/medias).';
+    if (!($televerse ? move_uploaded_file($chemin, $cible) : @rename($chemin, $cible))) return 'Le fichier n\'a pas pu être rangé (droits du dossier stockage/medias).';
     @chmod($cible, 0644);
     $largeur = $hauteur = null;
     if ($type === 'image' && $extension !== 'svg' && ($t = @getimagesize($cible))) [$largeur, $hauteur] = [$t[0], $t[1]];
@@ -128,7 +140,8 @@ function media_deposer(array $recu, array $meta = [], array $attendus = [])
     $id = objet_enregistrer('medias', null, [
         'type' => $type,
         'fichier' => $nom,
-        'nom_origine' => mb_substr((string) $recu['name'], 0, 255),
+        'nom_origine' => mb_substr($nom_origine, 0, 255),
+        'titre' => mb_substr(trim((string) ($meta['titre'] ?? '')), 0, 255),
         'mime' => $mime,
         'taille' => (int) filesize($cible),
         'largeur' => $largeur,
@@ -137,7 +150,7 @@ function media_deposer(array $recu, array $meta = [], array $attendus = [])
         'credit' => mb_substr(trim((string) ($meta['credit'] ?? '')), 0, 255),
         'droits' => trim((string) ($meta['droits'] ?? '')),
         'cree_par' => $c['id'] ?? null,
-    ], 'media', (string) $recu['name']);
+    ], 'media', $nom_origine);
     $GLOBALS['medias_perimes'] = true;
     return $id;
 }

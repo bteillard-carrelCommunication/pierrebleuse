@@ -49,6 +49,9 @@ $libelle_barre = function (string $cle, bool $long = false) use ($pas, $s): stri
   </span>
 </div>
 <p class="intro">La fréquentation du site, telle que Google Analytics l'a mesurée. Pupitre lit ces chiffres, il ne mesure rien lui-même et ne dépose aucun traceur : ce qui n'est pas mesuré par Google Analytics n'apparaît pas ici.</p>
+<?php if (mesure_id() === ''): ?>
+<p class="message message--alerte">Le site ne porte pas de balise de mesure : Google Analytics ne compte aucune visite tant qu'elle n'est pas posée. Elle se règle dans Administration › Réglages › Référencement (« Mesure d'audience »), puis se publie avec le site.</p>
+<?php endif; ?>
 
 <?php if ($manque !== ''): ?>
 <div class="carte" id="relier">
@@ -62,7 +65,7 @@ $libelle_barre = function (string $cle, bool $long = false) use ($pas, $s): stri
     <li>Déposez le fichier de clé sur le serveur, de préférence hors du dossier servi par le web ; à défaut dans <code>pupitre/stockage/secrets/</code>, fermé au web par son fichier <code>.htaccess</code> (sous nginx, vérifiez que ce dossier ne se lit pas depuis un navigateur).</li>
     <li>Dans <code>pupitre/.env</code>, renseignez <code>GA_PROPRIETE</code> (le numéro de la propriété : « Administration » › « Détails de la propriété », pas l'identifiant « G-… ») et <code>GA_CLE</code> (le chemin du fichier : absolu, ou depuis <code>pupitre/</code>, par exemple <code>stockage/secrets/ga.json</code>).</li>
   </ol>
-  <p class="aide">La clé ne se saisit pas dans Pupitre et n'y est jamais affichée. Ces étapes relient la lecture des chiffres ; la mesure elle-même suppose que le site porte la balise de Google Analytics.</p>
+  <p class="aide">La clé ne se saisit pas dans Pupitre et n'y est jamais affichée. Ces étapes relient la lecture des chiffres ; la mesure elle-même suppose que le site porte la balise de Google Analytics : Administration › Réglages › Référencement, « Mesure d'audience ».</p>
 </div>
 <?php elseif ($s['erreur'] !== ''): ?>
 <div class="carte">

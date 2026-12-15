@@ -13,6 +13,21 @@
 defined('PUPITRE') or exit;
 
 const NOTES_DE_VERSION = [
+    '1.11' => [
+        'date' => '2026-12-15',
+        'titre' => 'Visuels de la nuée : le vol d\'étourneaux du site en images et en vidéos pour les réseaux',
+        'evolutions' => [
+            'Médiathèque, nouvel écran « Visuels de la nuée » : le vol d\'étourneaux de l\'accueil, dessiné par le moteur du site lui-même avec les réglages en vigueur, se regarde en direct, s\'arrête à l\'instant voulu et se génère en images PNG. Fond au choix : celui du site, noir, blanc (le vol s\'imprime alors en sombre), une couleur, ou sans fond (PNG transparent).',
+            'Visuels de la nuée : les formats des réseaux sont proposés avec le nom du réseau (publication portrait, carré, story, paysage HD, lien partagé, vignette, couvertures et bannières), et une taille libre jusqu\'à 4096 pixels de côté. Le cadrage du vol se règle par deux curseurs (le site : 60 / 40) ; une figure peut être imposée.',
+            'Visuels de la nuée, carrousel : jusqu\'à dix images du même format qui, mises bord à bord, n\'en font qu\'une. Sur Instagram, on glisse de l\'une à l\'autre comme sur un seul panorama.',
+            'Visuels de la nuée, vidéo : le vol s\'enregistre en direct pendant la durée choisie (2 à 60 secondes), au format coché, à partir de l\'instant affiché. Rangée dans la médiathèque, la vidéo est convertie en MP4 H.264 pour les réseaux quand le serveur a ffmpeg ; sinon elle est gardée telle que le navigateur l\'a produite.',
+            'Visuels de la nuée : chaque fichier se télécharge, ou rejoint la médiathèque en un clic, avec le nom et le crédit choisis ; il y sert ensuite comme n\'importe quel média.',
+            'Modèles de publication : un modèle peut prendre pour fond de ses visuels le vol d\'étourneaux du site, à l\'instant choisi, à la place d\'une image ; l\'aperçu du modèle le montre. Le gabarit d\'une publication propose aussi ce fond (« Le vol d\'étourneaux du site ») et son instant.',
+            'Réglages › Référencement, « Mesure d\'audience : balise Google du site public » : l\'identifiant du conteneur Google Tag Manager (GTM-…) ou de la propriété Google Analytics 4 (G-…). À la publication, Pupitre écrit la balise dans l\'en-tête de chaque page du site (zone MESURE) ; elle ne vaut que sur le domaine public du site, jamais depuis l\'adresse technique du serveur ni dans Pupitre. Vide, rien n\'est mesuré. L\'écran Statistiques du site le rappelle tant qu\'aucune balise n\'est réglée.',
+            'Site, consentement : quand une balise est réglée, un tout petit bandeau en bas à droite demande au visiteur s\'il autorise la mesure d\'audience (« Oui », « Non », « En savoir plus »). Rien ne part vers Google avant un oui ; la réponse est gardée six mois dans son navigateur, puis la question est reposée. Ses textes se modifient dans Site internet › Blocs › Pied de page. La page Confidentialité du site dit ce qui est mesuré (données gardées de 2 à 14 mois) et permet de changer d\'avis (« modifier mon choix »).',
+        ],
+        'corrections' => [],
+    ],
     '1.10' => [
         'date' => '2026-12-15',
         'titre' => 'Référencement : en-tête de chaque page, pages détaillées des concerts et des disques, plan du site, IndexNow',

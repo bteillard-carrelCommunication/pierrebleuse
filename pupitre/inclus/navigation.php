@@ -73,7 +73,10 @@ const NAVIGATION = [
         ['Publication', 'site', [], 'site.voir', ['site'], 'publier'],
         ['Statistiques du site', 'statistiques', [], 'site.voir', ['statistiques'], 'mesures'],
     ]],
-    'medias' => ['libelle' => 'Médiathèque', 'icone' => 'medias', 'entree' => ['Médiathèque', 'medias', [], 'medias', ['medias', 'media'], 'medias']],
+    'medias' => ['libelle' => 'Médiathèque', 'icone' => 'medias', 'entrees' => [
+        ['Médiathèque', 'medias', [], 'medias', ['medias', 'media'], 'medias'],
+        ['Visuels de la nuée', 'nuee', [], 'medias', ['nuee'], 'visuels'],
+    ]],
     'administration' => ['libelle' => 'Administration', 'icone' => 'administration', 'entrees' => [
         ['Comptes', 'comptes', [], 'comptes', ['comptes'], 'comptes'],
         ['Réglages', 'reglages', [], 'reglages', ['reglages'], 'reglages'],

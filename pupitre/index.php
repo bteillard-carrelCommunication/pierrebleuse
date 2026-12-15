@@ -37,6 +37,7 @@ const PAGES = [
     'musiques' => ['contenus/musiques.php', 'contenus'],
     'medias' => ['mediatheque/liste.php', 'medias'],
     'media' => ['mediatheque/media.php', 'medias'],
+    'nuee' => ['mediatheque/nuee.php', 'medias'],
     'site' => ['site/site.php', 'site.voir'],
     'statistiques' => ['site/statistiques.php', 'site.voir'],
     'apercus' => ['site/apercus.php', 'site.voir'],

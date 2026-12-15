@@ -1,0 +1,318 @@
+#!/usr/bin/env python3
+"""nuee.py : essai de l'atelier « Visuels de la nuée » (Médiathèque) et du fond « vol d'étourneaux » des modèles de publication,
+dans un vrai navigateur (Chrome headless, outils/cdp.py du site).
+
+    PHP_CLI=/Applications/MAMP/bin/php/php8.4.1/bin/php python3 pupitre/tests/nuee.py
+
+Sur la base locale, migrations passées (029 comprise), Pupitre servi à APP_URL (pupitre/.env). Trois comptes d'essai en .test sont
+créés puis retirés ; les médias et le modèle rangés par l'essai sont supprimés à la fin (le journal garde la trace). Vérifie :
+
+  1. la page : l'entrée du menu « Médiathèque › Visuels de la nuée », le moteur du site chargé par moteur-site.php, WebGL2, l'aperçu
+     dessiné (des points clairs sur le fond du site), le vol qui se déroule, la pause, le curseur d'instant ;
+  2. les images : une image au format coché (1080 × 1350) ; le fond du site, le fond blanc (le vol en encre), sans fond (PNG transparent :
+     alpha variable, couleur remise à pleine lumière), une couleur ; une taille libre ; un carrousel de trois images qui, bord à bord,
+     redonnent l'image entière rendue d'un coup au même instant ;
+  3. le rangement dans la médiathèque (ajax/nuee.php) : des lignes « image » PNG, titrées, mesurées, le fichier dans stockage/medias ;
+  4. la vidéo : deux secondes au format 1280 × 720, enregistrée en direct, rangée et convertie en MP4 H.264 quand ffmpeg est là ;
+  5. le modèle de publication : la case « vol d'étourneaux » montre le curseur d'instant et change l'aperçu ; un modèle d'essai
+     enregistré avec ce fond le garde (fond_nuee, fond_nuee_t) et le remontre ;
+  6. les droits : l'éditeur ouvre l'atelier, l'agent non (403) ; moteur-site.php ne sert que les deux scripts de la nuée.
+"""
+import json, os, secrets, subprocess, sys, time, urllib.parse
+
+RACINE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(RACINE, 'outils'))
+from cdp import Chrome, adresse_site, php_cli  # noqa: E402
+
+PHP = php_cli()
+SITE = adresse_site()
+P = SITE + 'pupitre/'
+MDP = secrets.token_urlsafe(18)
+JETON = 'essai-nuee-' + secrets.token_hex(3)
+echecs = []
+
+
+def comptes(*args, env=None):
+    r = subprocess.run([PHP, os.path.join(RACINE, 'pupitre', 'tests', 'comptes-essai.php'), *args], capture_output=True, text=True, env={**os.environ, **(env or {})})
+    if r.returncode != 0:
+        raise SystemExit('comptes-essai : ' + r.stderr.strip())
+    return r.stdout.strip()
+
+
+def php(code):
+    """Exécute du PHP dans le contexte de Pupitre et rend la sortie."""
+    r = subprocess.run([PHP, '-r', 'require "%s/pupitre/inclus/amorce.php"; %s' % (RACINE, code)], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit('php : ' + r.stderr.strip() + r.stdout.strip())
+    return r.stdout.strip()
+
+
+def verifier(condition, quoi):
+    print(('  ok     ' if condition else '  ÉCHEC  ') + quoi)
+    if not condition:
+        echecs.append(quoi)
+
+
+def page_saine(c, quoi):
+    texte = c.js('document.body ? document.body.innerText : ""') or ''
+    php_ko = any(m in texte for m in ('Warning:', 'Fatal error', 'Notice:', 'Deprecated:', 'Parse error', 'Uncaught'))
+    erreurs = list(c.erreurs)
+    c.erreurs.clear()
+    verifier(not php_ko and not erreurs, quoi + ('' if not (php_ko or erreurs) else ' → ' + (texte[:200] if php_ko else str(erreurs[:2]))))
+
+
+def aller(c, page='', **params):
+    q = urllib.parse.urlencode({'page': page, **params}) if page else ''
+    c.ouvrir(P + 'index.php' + ('?' + q if q else ''), 0.8)
+
+
+def remplir(c, valeurs):
+    c.js('(function(v){for (var n in v){var e=document.querySelector(\'[name="\'+n+\'"]\'); if(!e) throw new Error("champ introuvable : "+n);'
+         ' if (e.type==="checkbox"||e.type==="radio") e.checked=!!v[n]; else e.value=v[n]; e.dispatchEvent(new Event("input",{bubbles:true})); e.dispatchEvent(new Event("change",{bubbles:true}));}})(%s)' % json.dumps(valeurs))
+
+
+def choisir(c, nom, valeur):
+    """Coche la case ou le bouton radio de ce nom qui porte cette valeur (les autres radios se décochent d'eux-mêmes)."""
+    c.js('(function(){var e=document.querySelector(\'[name="%s"][value="%s"]\'); if(!e) throw new Error("introuvable : %s=%s"); e.checked=true;'
+         ' e.dispatchEvent(new Event("input",{bubbles:true})); e.dispatchEvent(new Event("change",{bubbles:true}));})()' % (nom, valeur, nom, valeur))
+
+
+def decocher(c, nom, valeur):
+    c.js('(function(){var e=document.querySelector(\'[name="%s"][value="%s"]\'); if(e){e.checked=false; e.dispatchEvent(new Event("change",{bubbles:true}));}})()' % (nom, valeur))
+
+
+def envoyer(c, selecteur):
+    c.js('window.confirm = function () { return true; }')
+    c.js('(function(){var b=document.querySelector(%s); if(!b) throw new Error("bouton introuvable : " + %s); b.click();})()' % (json.dumps(selecteur), json.dumps(selecteur)))
+    c.pomper(1.2)
+    for _ in range(40):
+        if c.js('document.readyState') == 'complete':
+            break
+        c.pomper(0.2)
+    c.pomper(0.4)
+
+
+def connecter(c, role='pilote'):
+    c.ouvrir(P + 'connexion.php', 0.5)
+    remplir(c, {'email': '%s@essai.pupitre.test' % role, 'mot_de_passe': MDP})
+    envoyer(c, 'form.porte__bloc button[type="submit"]')
+
+
+def cliquer(c, sel):
+    """Amène l'élément dans la fenêtre puis clique à ses coordonnées réelles (un clic hors écran n'atteint rien)."""
+    c.js('(function(){var e=document.querySelector(%s); if(!e) throw new Error("introuvable : " + %s); e.scrollIntoView({block: "center"});})()' % (json.dumps(sel), json.dumps(sel)))
+    c.pomper(0.25)
+    c.cliquer_sel(sel)
+
+
+def deconnecter(c):
+    aller(c)
+    envoyer(c, '.tete__compte button')
+
+
+def attendre(c, expr, delai=10, pas=0.25):
+    """Pompe les événements jusqu'à ce que l'expression soit vraie (ou que le délai passe) ; rend sa valeur."""
+    fin = time.time() + delai
+    while time.time() < fin:
+        v = c.js(expr)
+        if v:
+            return v
+        c.pomper(pas)
+    return c.js(expr)
+
+
+def etat(c):
+    return c.js('(document.querySelector("[data-nuee-etat]") || {}).textContent || ""') or ''
+
+
+# Analyse des pixels d'un canvas : clairs (une composante > 60), sombres, alpha nul, alpha partiel, pixels « pleine lumière » (max = 255 quand alpha > 0),
+# couleur dominante (quantifiée), nombre total.
+PIXELS = '''(function(sel, i){
+  var toiles = document.querySelectorAll(sel), c = toiles[i || 0]; if (!c) return null;
+  var d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, r = {w: c.width, h: c.height, n: d.length / 4, clairs: 0, sombres: 0, a0: 0, aPartiel: 0, pleins: 0, aPos: 0}, comptes = {};
+  for (var k = 0; k < d.length; k += 4) {
+    var m = Math.max(d[k], d[k + 1], d[k + 2]), a = d[k + 3];
+    if (m > 60) r.clairs++; else r.sombres++;
+    if (a === 0) r.a0++; else { r.aPos++; if (a < 255) r.aPartiel++; if (m >= 253) r.pleins++; }
+    var cle = (d[k] >> 4) + ',' + (d[k + 1] >> 4) + ',' + (d[k + 2] >> 4); comptes[cle] = (comptes[cle] || 0) + 1;
+  }
+  var meilleur = null; for (var q in comptes) if (!meilleur || comptes[q] > comptes[meilleur]) meilleur = q;
+  r.dominante = meilleur; r.dominanteN = comptes[meilleur];
+  return r;
+})'''
+
+RESULTATS = '''(function(){ return Array.prototype.map.call(document.querySelectorAll('[data-nuee-liste] .atelier__resultat'), function (f) {
+  var c = f.querySelector('canvas, video'), a = f.querySelector('a.atelier__telecharger');
+  return {tag: c.tagName, w: c.width || c.videoWidth, h: c.height || c.videoHeight, legende: (f.querySelector('figcaption') || {}).textContent, nom: a ? a.getAttribute('download') : '', pret: !!(a && !a.hidden), media: !!f.querySelector('.atelier__media')}; }); })()'''
+
+
+def generer(c, delai=20):
+    cliquer(c, '[data-nuee-generer]')
+    attendre(c, "(function(){var l=document.querySelectorAll('[data-nuee-liste] .atelier__resultat'); return l.length && Array.prototype.every.call(l, function(f){var a=f.querySelector('a.atelier__telecharger'); return a && !a.hidden;});})()", delai)
+    return c.js(RESULTATS) or []
+
+
+def ranger(c, delai=60):
+    cliquer(c, '[data-nuee-ranger]')
+    attendre(c, "/rang|Rien/.test((document.querySelector('[data-nuee-ranger-etat]') || {}).textContent || '')", delai)
+    return c.js('(document.querySelector("[data-nuee-ranger-etat]") || {}).textContent || ""') or ''
+
+
+def main():
+    comptes('creer', env={'ESSAI_MDP': MDP})
+    ffmpeg = php('echo nuee_ffmpeg() !== "" ? "oui" : "non";') == 'oui'
+    fond_site = php('echo nuee_fond_site();')
+    try:
+        with Chrome(taille=(1440, 1000)) as c:
+            connecter(c, 'pilote')
+
+            print('1. La page')
+            aller(c, 'nuee')
+            page_saine(c, 'la page « Visuels de la nuée » s\'ouvre sans erreur')
+            verifier(c.js('document.querySelector("h1") && document.querySelector("h1").textContent.trim()') == 'Visuels de la nuée', 'un titre « Visuels de la nuée »')
+            verifier(c.js('(function(){var a=document.querySelector(".menu a[aria-current=\\"page\\"]"); return a ? a.textContent.trim() : "";})()') == 'Visuels de la nuée', 'le menu : Médiathèque › Visuels de la nuée, entrée active')
+            verifier(c.js('!!(window.H4Parametres && window.Nuee && window.NueeVisuel)'), 'le moteur du site (H4Parametres, Nuee) et nuee-visuel.js sont chargés')
+            verifier(c.js('window.NueeVisuel ? window.NueeVisuel.disponible() : "absent"') == '', 'WebGL2 disponible : la nuée se dessine')
+            verifier(c.js('Array.prototype.some.call(document.scripts, function(s){return /moteur-site\\.php\\?f=nuee\\.js/.test(s.src);})'), 'js/nuee.js vient du dossier du site, par moteur-site.php')
+            c.pomper(1.0)
+            p = c.js(PIXELS + '("[data-nuee-apercu]")')
+            verifier(p and p['clairs'] > 50 and p['sombres'] > p['clairs'], 'l\'aperçu est dessiné : des points clairs sur un fond sombre (%s)' % json.dumps(p and {k: p[k] for k in ('w', 'h', 'clairs', 'sombres')}))
+            verifier(p and abs(p['w'] / p['h'] - 1080 / 1350) < 0.01, 'l\'aperçu a les proportions du premier format coché, 1080 × 1350')
+            t1 = c.js('document.querySelector("[data-nuee-temps]").textContent'); c.pomper(0.8); t2 = c.js('document.querySelector("[data-nuee-temps]").textContent')
+            verifier(t1 != t2, 'le vol se déroule : l\'instant avance (%s → %s)' % (t1, t2))
+            cliquer(c, '[data-nuee-lecture]'); c.pomper(0.3)
+            t3 = c.js('document.querySelector("[data-nuee-temps]").textContent'); c.pomper(0.6); t4 = c.js('document.querySelector("[data-nuee-temps]").textContent')
+            verifier(t3 == t4 and c.js('document.querySelector("[data-nuee-lecture]").getAttribute("aria-pressed")') == 'false', 'la pause arrête le vol')
+            c.js('(function(){var s=document.querySelector("[data-nuee-instant]"); s.value="10"; s.dispatchEvent(new Event("input",{bubbles:true}));})()')
+            verifier(c.js('document.querySelector("[data-nuee-temps]").textContent') == '10,0 s', 'le curseur choisit l\'instant : 10,0 s')
+
+            print('2. Les images')
+            res = generer(c)
+            verifier(len(res) == 1 and res[0]['w'] == 1080 and res[0]['h'] == 1350 and res[0]['pret'], 'une image 1080 × 1350, prête à télécharger (%s)' % json.dumps(res))
+            verifier(res and res[0]['nom'].endswith('-site-1080x1350-t10s.png'), 'nommée d\'après le fond, le format et l\'instant : %s' % (res and res[0]['nom']))
+            p = c.js(PIXELS + '("[data-nuee-liste] canvas")')
+            verifier(p and p['clairs'] > 2000 and p['sombres'] > p['clairs'] and p['a0'] == 0, 'fond du site : opaque, des points clairs sur fond sombre (%s pixels clairs)' % (p and p['clairs']))
+            choisir(c, 'fond', 'blanc'); res = generer(c)
+            p = c.js(PIXELS + '("[data-nuee-liste] canvas")')
+            verifier(p and p['dominante'] == '15,15,15' and p['clairs'] > p['sombres'] and p['dominanteN'] < p['n'], 'fond blanc : le vol s\'imprime en encre (pixels blancs dominants, des pixels assombris : %s sur %s)' % (p and p['n'] - p['dominanteN'], p and p['n']))
+            choisir(c, 'fond', 'transparent'); res = generer(c)
+            p = c.js(PIXELS + '("[data-nuee-liste] canvas")')
+            verifier(p and p['a0'] > 0 and p['aPartiel'] > 0 and p['aPos'] > 0 and p['pleins'] >= 0.99 * p['aPos'], 'sans fond : alpha nul là où rien ne vole, partiel sur les points, couleur remise à pleine lumière (%s)' % json.dumps(p and {k: p[k] for k in ('a0', 'aPartiel', 'aPos', 'pleins')}))
+            verifier(res and '-sans-fond-' in res[0]['nom'], 'le nom dit « sans-fond »')
+            verifier(c.js('document.querySelector("[data-nuee-liste] .atelier__resultat").classList.contains("atelier__resultat--transparent")'), 'l\'aperçu du résultat montre un damier sous la transparence')
+            choisir(c, 'fond', 'hex'); c.js('(function(){var e=document.querySelector(\'[name="fond_hex"]\'); e.value="#1a2a44"; e.dispatchEvent(new Event("input",{bubbles:true}));})()')
+            verifier(c.js('!document.querySelector(\'[name="fond_hex"]\').hidden'), 'le choix « une couleur » montre le sélecteur de couleur')
+            res = generer(c)
+            p = c.js(PIXELS + '("[data-nuee-liste] canvas")')
+            verifier(p and p['dominante'] == '1,2,4' and p['dominanteN'] > 0.5 * p['n'] and p['clairs'] > 0, 'une couleur (#1a2a44) : elle domine, le vol l\'éclaire (dominante %s)' % (p and p['dominante']))
+            choisir(c, 'fond', 'site')
+            decocher(c, 'format', '1080x1350'); choisir(c, 'libre', '1'); remplir(c, {'largeur': '800', 'hauteur': '600'})
+            verifier(c.js('!document.querySelector("[data-si-libre]").hidden'), 'la taille libre montre largeur et hauteur')
+            res = generer(c)
+            verifier(len(res) == 1 and res[0]['w'] == 800 and res[0]['h'] == 600, 'taille libre : une image 800 × 600 (%s)' % json.dumps(res))
+            remplir(c, {'largeur': '9000', 'hauteur': '100'}); res = generer(c)
+            verifier(len(res) == 1 and res[0]['w'] == 4096 and res[0]['h'] == 200, 'taille libre bornée : 9000 × 100 devient 4096 × 200')
+            decocher(c, 'libre', '1'); choisir(c, 'format', '1080x1350')
+            remplir(c, {'carrousel': '3'}); res = generer(c)
+            verifier(len(res) == 3 and all(r['w'] == 1080 and r['h'] == 1350 for r in res), 'carrousel de 3 : trois images 1080 × 1350')
+            verifier(res and [r['nom'] for r in res] == ['%s-site-1080x1350-%d-sur-3-t10s.png' % (res[0]['nom'].split('-site-')[0], k) for k in (1, 2, 3)], 'nommées 1-sur-3, 2-sur-3, 3-sur-3')
+            cont = c.js('''(function(){ var inst = parseFloat(document.querySelector('[data-nuee-instant]').value), fond = document.querySelector('[data-nuee-atelier]').getAttribute('data-fond-site');
+              var full = NueeVisuel.image({largeur: 3240, hauteur: 1350, cadrage: [0.6, 0.4], figure: 'auto', instant: inst, fond: {couleur: fond}});
+              var toiles = document.querySelectorAll('[data-nuee-liste] canvas'), xf = full.getContext('2d'), diff = 0, n = 0, clairs = 0;
+              for (var k = 0; k < 3; k++) { var xk = toiles[k].getContext('2d'); for (var j = 0; j < 60; j++) { var px = Math.floor(Math.random() * 1080), py = Math.floor(Math.random() * 1350);
+                var a = xf.getImageData(k * 1080 + px, py, 1, 1).data, b = xk.getImageData(px, py, 1, 1).data; if (Math.max(a[0], a[1], a[2]) > 60) clairs++;
+                if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > 6) diff++; n++; } }
+              // la jointure : la dernière colonne d'une tranche et la première de la suivante sont voisines dans l'image entière
+              var joints = 0; for (var k = 1; k < 3; k++) { var g = toiles[k - 1].getContext('2d').getImageData(1079, 0, 1, 1350).data, d = toiles[k].getContext('2d').getImageData(0, 0, 1, 1350).data, e = xf.getImageData(k * 1080 - 1, 0, 1, 1350).data, f = xf.getImageData(k * 1080, 0, 1, 1350).data; for (var i = 0; i < g.length; i++) if (g[i] !== e[i] || d[i] !== f[i]) joints++; }
+              return {diff: diff, n: n, clairs: clairs, joints: joints}; })()''')
+            verifier(cont and cont['diff'] <= 0.03 * cont['n'] and cont['joints'] == 0, 'bord à bord, les trois images redonnent l\'image entière rendue d\'un coup au même instant (%s)' % json.dumps(cont))
+
+            print('3. Le rangement dans la médiathèque')
+            remplir(c, {'titre': JETON, 'credit': 'Essai'})
+            texte = ranger(c)
+            verifier('3 fichiers rangés' in texte, 'trois fichiers rangés : « %s »' % texte)
+            res = c.js(RESULTATS)
+            verifier(res and all(r['media'] for r in res), 'chaque résultat renvoie à sa fiche dans la médiathèque')
+            lignes = json.loads(php('echo json_encode(bd_lignes("SELECT id, type, mime, largeur, hauteur, titre, credit, fichier, taille FROM medias WHERE titre = ? ORDER BY id", [%s]));' % json.dumps(JETON)))
+            verifier(len(lignes) == 3 and all(l['type'] == 'image' and l['mime'] == 'image/png' and int(l['largeur']) == 1080 and int(l['hauteur']) == 1350 and l['credit'] == 'Essai' and int(l['taille']) > 1000 for l in lignes), 'en base : trois images PNG 1080 × 1350, titrées et créditées (%s)' % json.dumps([{k: l[k] for k in ('type', 'mime', 'largeur', 'hauteur')} for l in lignes]))
+            verifier(lignes and all(os.path.isfile(os.path.join(RACINE, 'pupitre', 'stockage', 'medias', l['fichier'])) for l in lignes), 'les fichiers sont dans stockage/medias')
+            if lignes:
+                aller(c, 'media', id=lignes[0]['id'])
+                page_saine(c, 'la fiche du média s\'ouvre')
+                verifier(c.js('!!document.querySelector("img.apercu-media")'), 'la fiche montre l\'image')
+                aller(c, 'nuee')
+                cliquer(c, '[data-nuee-lecture]')
+
+            print('4. La vidéo')
+            c.js('(function(){var s=document.querySelector("[data-nuee-instant]"); s.value="30"; s.dispatchEvent(new Event("input",{bubbles:true}));})()')
+            choisir(c, 'genre', 'video')
+            verifier(c.js('!document.querySelector("[data-si-video]").hidden && document.querySelector("[data-si-image]").hidden'), 'en vidéo : la durée apparaît, le carrousel disparaît')
+            verifier(c.js('document.querySelector("[data-nuee-generer-texte]").textContent') == 'Enregistrer la vidéo', 'le bouton dit « Enregistrer la vidéo »')
+            decocher(c, 'format', '1080x1350'); choisir(c, 'format', '1280x720'); remplir(c, {'duree': '2', 'titre': JETON + '-video'})
+            if c.js('!!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream)'):
+                cliquer(c, '[data-nuee-generer]')
+                attendre(c, "/Vidéo enregistrée|échou|interrompu|ne sait pas|aucun format/.test((document.querySelector('[data-nuee-etat]') || {}).textContent || '')", 30)
+                res = c.js(RESULTATS)
+                verifier(len(res) == 1 and res[0]['tag'] == 'VIDEO' and res[0]['pret'] and 'Vidéo enregistrée' in etat(c), 'une vidéo de 2 s enregistrée : « %s »' % etat(c)[:120])
+                verifier(res and res[0]['nom'].split('.')[-1] in ('mp4', 'webm') and '-1280x720-t30s.' in res[0]['nom'], 'nommée au format 1280 × 720 et à l\'instant de départ, .mp4 ou .webm : %s' % (res and res[0]['nom']))
+                verifier(abs(float(c.js('document.querySelector("[data-nuee-instant]").value')) - 32) < 1.0, 'l\'instant a avancé de la durée de la vidéo (30 → ~32 s)')
+                texte = ranger(c, 90)
+                verifier('1 fichier rangé' in texte, 'la vidéo est rangée : « %s »' % texte)
+                v = json.loads(php('echo json_encode(bd_ligne("SELECT id, type, mime, fichier, taille FROM medias WHERE titre = ?", [%s]));' % json.dumps(JETON + '-video')) or 'null')
+                verifier(v and v['type'] == 'video' and int(v['taille']) > 1000, 'en base : une vidéo (%s)' % json.dumps(v))
+                if v:
+                    chemin = os.path.join(RACINE, 'pupitre', 'stockage', 'medias', v['fichier'])
+                    if ffmpeg:
+                        verifier(v['mime'] == 'video/mp4' and v['fichier'].endswith('.mp4'), 'convertie en MP4 par ffmpeg')
+                        sonde = subprocess.run(['/opt/homebrew/bin/ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,pix_fmt,width,height,r_frame_rate', '-of', 'json', chemin], capture_output=True, text=True) if os.path.isfile('/opt/homebrew/bin/ffprobe') else None
+                        flux = json.loads(sonde.stdout)['streams'][0] if sonde and sonde.returncode == 0 else {}
+                        verifier(flux.get('codec_name') == 'h264' and flux.get('pix_fmt') == 'yuv420p' and flux.get('width') == 1280 and flux.get('height') == 720 and flux.get('r_frame_rate') == '30/1', 'H.264 yuv420p 1280 × 720 à 30 i/s (%s)' % json.dumps(flux))
+                    else:
+                        verifier(v['mime'] in ('video/mp4', 'video/webm'), 'sans ffmpeg : gardée telle que le navigateur l\'a produite (%s)' % v['mime'])
+            else:
+                print('  (ce Chrome n\'a pas MediaRecorder : la vidéo n\'est pas essayée)')
+
+            print('5. Le modèle de publication')
+            aller(c, 'modeles', id='nouveau')
+            page_saine(c, 'la page « Nouveau modèle » s\'ouvre')
+            verifier(c.js('!!document.querySelector(\'[name="fond_nuee"]\') && document.querySelector("[data-si-nuee]").hidden'), 'la case « vol d\'étourneaux » est là, le curseur d\'instant caché')
+            attendre(c, '(function(){var c=document.querySelector("canvas.modele-apercu"); if(!c) return false; var d=c.getContext("2d").getImageData(0,0,c.width,c.height).data; for (var i=0;i<d.length;i+=4) if (d[i+3]) return true; return false;})()', 8)
+            avant = c.js(PIXELS + '("canvas.modele-apercu")')
+            choisir(c, 'fond_nuee', '1'); c.pomper(1.0)
+            apres = c.js(PIXELS + '("canvas.modele-apercu")')
+            verifier(c.js('!document.querySelector("[data-si-nuee]").hidden'), 'cochée, la case montre le curseur d\'instant')
+            verifier(avant and apres and apres['clairs'] > avant['clairs'] + 500, 'l\'aperçu du modèle change : le vol apparaît (%s → %s pixels clairs)' % (avant and avant['clairs'], apres and apres['clairs']))
+            remplir(c, {'nom': JETON, 'fond_nuee_t': '33.5'})
+            envoyer(c, '#modele button[type="submit"]')
+            page_saine(c, 'le modèle d\'essai est enregistré')
+            m = json.loads(php('echo json_encode(bd_ligne("SELECT id, fond_nuee, fond_nuee_t FROM modeles_publication WHERE nom = ?", [%s]));' % json.dumps(JETON)) or 'null')
+            verifier(m and int(m['fond_nuee']) == 1 and abs(float(m['fond_nuee_t']) - 33.5) < 0.01, 'en base : fond_nuee = 1, instant 33,5 s (%s)' % json.dumps(m))
+            if m:
+                aller(c, 'modeles', id=m['id'])
+                verifier(c.js('document.querySelector(\'[name="fond_nuee"]\').checked && !document.querySelector("[data-si-nuee]").hidden && parseFloat(document.querySelector(\'[name="fond_nuee_t"]\').value) === 33.5'), 'rouvert, le modèle garde la case cochée et l\'instant 33,5')
+                aller(c, 'modeles')
+                verifier(c.js('Array.prototype.some.call(document.querySelectorAll(".modele__vide"), function(e){return /vol d.étourneaux/.test(e.textContent);})'), 'la liste des modèles dit « Fond : le vol d\'étourneaux du site »')
+
+            print('6. Les droits')
+            deconnecter(c); connecter(c, 'editeur'); aller(c, 'nuee')
+            verifier(c.js('document.querySelector("h1") && document.querySelector("h1").textContent.trim()') == 'Visuels de la nuée', 'l\'éditeur ouvre l\'atelier')
+            verifier(c.js('fetch(%s, {credentials: "same-origin"}).then(function(r){return r.status;})' % json.dumps(P + 'moteur-site.php?f=nuee.js')) == 200, 'moteur-site.php sert js/nuee.js à une personne connectée')
+            verifier(c.js('fetch(%s, {credentials: "same-origin"}).then(function(r){return r.status;})' % json.dumps(P + 'moteur-site.php?f=../index.php')) == 404, 'moteur-site.php refuse tout autre fichier (404)')
+            deconnecter(c); connecter(c, 'agent')
+            verifier(c.js('fetch(%s, {credentials: "same-origin"}).then(function(r){return r.status;})' % json.dumps(P + 'index.php?page=nuee')) == 403, 'l\'agent n\'ouvre pas l\'atelier (403)')
+            verifier(c.js('fetch(%s, {method: "POST", credentials: "same-origin", headers: {"X-CSRF": (document.querySelector("meta[name=csrf]") || {}).content || ""}, body: new FormData()}).then(function(r){return r.status;})' % json.dumps(P + 'ajax/nuee.php')) == 403, 'l\'agent ne range rien par ajax/nuee.php (403)')
+    finally:
+        print(php('foreach (bd_lignes("SELECT id FROM medias WHERE titre LIKE ?", [%s]) as $m) { $e = media_supprimer((int) $m["id"]); echo $e ? "média " . $m["id"] . " : " . $e . "\\n" : ""; }'
+                  ' bd_requete("DELETE FROM modeles_publication WHERE nom = ?", [%s]); echo "nettoyage fait";' % (json.dumps(JETON + '%'), json.dumps(JETON))))
+        comptes('retirer')
+    print()
+    if echecs:
+        print('%d ÉCHEC(S) :' % len(echecs))
+        for e in echecs:
+            print('  - ' + e)
+        sys.exit(1)
+    print('nuee.py : tout passe')
+
+
+if __name__ == '__main__':
+    main()

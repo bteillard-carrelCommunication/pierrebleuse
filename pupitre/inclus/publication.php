@@ -130,9 +130,11 @@ function publication_etat(): array
     // canonique, partage, données structurées de l'accueil) remplace la zone DESCRIPTION commune
     $jour = date('Y-m-d');
     $base = referencement_base($racine);
+    // mesure d'audience (inclus/site/mesure.php) : la balise Google du réglage, ou rien, dans la zone MESURE des pages qui la portent
+    $mesure = mesure_tete($base);
     foreach (site_pages($racine) as $page) {
         $actuelle = file_get_contents($racine . '/' . $page);
-        $fichiers[$page] = repli_appliquer($actuelle, ['DESCRIPTION' => referencement_tete($page, $actuelle, $exports, $base, $racine)] + $zones);
+        $fichiers[$page] = repli_appliquer($actuelle, ['DESCRIPTION' => referencement_tete($page, $actuelle, $exports, $base, $racine), 'MESURE' => $mesure] + $zones);
     }
     // les pages détaillées des concerts et des disques, bâties sur les pages qui précèdent ; le plan du site vient après,
     // quand on sait quelles pages changent

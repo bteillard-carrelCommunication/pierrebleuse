@@ -51,11 +51,13 @@ if (est_post() && recu('action') === 'reglages') {
 }
 if (est_post() && recu('action') === 'referencement') {
     // ce que Pupitre écrit pour les moteurs (inclus/site/referencement.php) : pages détaillées, IndexNow, identité de l'artiste
-    $cles = ['pages_detaillees', 'indexnow', 'identite_wikidata', 'identite_liens'];
+    $cles = ['pages_detaillees', 'indexnow', 'identite_wikidata', 'identite_liens', 'mesure_id'];
     $avant = array_combine($cles, array_map('reglage', $cles));
     $apres = ['pages_detaillees' => recu('pages_detaillees') === '1' ? '1' : '0', 'indexnow' => recu('indexnow') === '1' ? '1' : '0',
-        'identite_wikidata' => trim(recu('identite_wikidata')), 'identite_liens' => trim(str_replace("\r", '', recu('identite_liens')))];
+        'identite_wikidata' => trim(recu('identite_wikidata')), 'identite_liens' => trim(str_replace("\r", '', recu('identite_liens'))),
+        'mesure_id' => strtoupper(trim(recu('mesure_id')))];
     if ($apres['identite_wikidata'] !== '' && !preg_match('/^Q\d+$/', $apres['identite_wikidata'])) $erreurs[] = 'L\'entrée Wikidata s\'écrit Q suivi de chiffres (Q24936302).';
+    if ($apres['mesure_id'] !== '' && !mesure_id_valide($apres['mesure_id'])) $erreurs[] = 'La balise de mesure s\'écrit GTM- suivi de lettres et de chiffres (un conteneur Google Tag Manager), ou G- suivi de lettres et de chiffres (une propriété Google Analytics 4).';
     foreach (array_filter(array_map('trim', explode("\n", $apres['identite_liens']))) as $u) {
         if (!adresse_valide($u)) $erreurs[] = 'Adresse illisible parmi les pages de référence : ' . $u;
     }
@@ -63,7 +65,7 @@ if (est_post() && recu('action') === 'referencement') {
         foreach ($apres as $k => $v) reglage_ecrire($k, $v);
         if ($apres['indexnow'] === '1') indexnow_cle();          // la clé est tirée dès l'ouverture : la publication la pose à la racine du site
         journaliser('modification', 'reglages', null, 'Réglages : référencement', $avant, $apres);
-        message('ok', 'Réglages du référencement enregistrés.' . ($apres['pages_detaillees'] !== $avant['pages_detaillees'] || $apres['indexnow'] !== $avant['indexnow'] ? ' Publiez le site pour qu\'ils prennent effet.' : ''));
+        message('ok', 'Réglages du référencement enregistrés.' . ($apres['pages_detaillees'] !== $avant['pages_detaillees'] || $apres['indexnow'] !== $avant['indexnow'] || $apres['mesure_id'] !== $avant['mesure_id'] ? ' Publiez le site pour qu\'ils prennent effet.' : ''));
         rediriger(url('reglages') . '#referencement');
     }
 }
@@ -167,6 +169,9 @@ $analyse = analyse_possible();
       </div>
       <?= champ('identite_wikidata', 'Entrée Wikidata de l\'artiste', $ref ? recu('identite_wikidata') : $r['identite_wikidata'], ['indication' => 'Q…', 'classe' => 'champ--court', 'aide' => 'Citée dans les données structurées de l\'accueil : elle relie le site à l\'artiste tel que les moteurs le connaissent déjà.']) ?>
       <?= champ_texte('identite_liens', 'Autres pages de référence de l\'artiste', $ref ? recu('identite_liens') : $r['identite_liens'], ['lignes' => 4, 'aide' => 'Une adresse par ligne (Wikipédia, agence, MusicBrainz, Discogs…). Les comptes sociaux du site y sont déjà. Toutes paraissent dans les données structurées de l\'accueil.']) ?>
+      <?php $hote_mesure = mesure_hote(referencement_base(site_racine())); // l'hôte que la publication garde : celui de l'adresse publique du site (robots.txt, adresses canoniques) ?>
+      <?= champ('mesure_id', 'Mesure d\'audience : balise Google du site public', $ref ? recu('mesure_id') : $r['mesure_id'], ['indication' => 'GTM-… ou G-…', 'classe' => 'champ--court',
+          'aide' => 'L\'identifiant du conteneur Google Tag Manager (GTM-…) ou de la propriété Google Analytics 4 (G-…) que Google donne à installer. À la publication, Pupitre écrit la balise dans l\'en-tête de chaque page du site ; elle ne se charge que sur ' . ($hote_mesure !== '' ? e($hote_mesure) : 'l\'adresse du site (réglage « Adresse du site », à renseigner)') . ', jamais depuis l\'adresse technique du serveur ni dans Pupitre. Vide : le site ne mesure rien. Google Analytics dépose des cookies : la page Confidentialité du site (Site internet › Pages légales) doit le dire, et le consentement des visiteurs reste à décider.']) ?>
       <p class="aide">L'image de partage (réseaux sociaux, messageries) est le fichier <code><?= e(PARTAGE_IMAGE) ?></code> du site<?= is_file(site_racine() . '/' . PARTAGE_IMAGE) ? '' : ' — absent aujourd\'hui : les partages n\'ont pas d\'image' ?>. La description de chaque page se saisit dans Site internet › Blocs › « Titre du site, description et menu ».</p>
       <div class="actions"><button type="submit" class="bouton bouton--plein">Enregistrer</button></div>
     </form>

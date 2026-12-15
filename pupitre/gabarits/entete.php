@@ -58,7 +58,10 @@ $icones_message = ['ok' => 'ok', 'alerte' => 'alerte', 'erreur' => 'erreur'];
   <meta name="base" content="<?= e($base) ?>">
   <title><?= e($titre ?? 'Pupitre') ?> · Pupitre<?= $sous_titre !== '' ? ' · ' . e($sous_titre) : '' ?></title>
   <?= marque_tete() ?>
-
+<?php /* scripts propres à une page, posés par elle dans $scripts avant ce gabarit (le moteur de la nuée du site : inclus/nuee.php, nuee_scripts()) */
+foreach (($scripts ?? []) as $script_page): ?>
+  <script src="<?= e($script_page) ?>" defer></script>
+<?php endforeach; ?>
   <script src="<?= e($base) ?>/ressources/js/pupitre.js?v=<?= e(VERSION_PUPITRE) ?>-<?= (int) @filemtime(RACINE . '/ressources/js/pupitre.js') ?>" defer></script>
 </head>
 <body class="<?= $artiste_seul ? 'vue-artiste' : ($compte_courant ? 'avec-menu' : 'sans-menu') ?><?= $menu_reduit ? ' menu-reduit' : '' ?>" data-page="<?= e($page_courante) ?>">

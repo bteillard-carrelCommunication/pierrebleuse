@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Plan du site, écrit par Pupitre à chaque publication (inclus/site/referencement.php) : ne pas modifier à la main. -->
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <sitemap><loc>https://pierrebleuse.com/sitemap-pages.xml</loc><lastmod>2026-12-15</lastmod></sitemap>
+  <sitemap><loc>https://pierrebleuse.com/sitemap-pages.xml</loc><lastmod>2026-12-16</lastmod></sitemap>
   <sitemap><loc>https://pierrebleuse.com/sitemap-concerts.xml</loc><lastmod>2026-12-15</lastmod></sitemap>
   <sitemap><loc>https://pierrebleuse.com/sitemap-albums.xml</loc><lastmod>2026-12-15</lastmod></sitemap>
 </sitemapindex>

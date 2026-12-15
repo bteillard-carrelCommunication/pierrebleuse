@@ -637,5 +637,21 @@ window.LIBELLES = {
   "meta.description.credits": {
     "en": "Credits of the official website of conductor Pierre Bleuse: photographs, videos, design and development.",
     "fr": "Crédits du site officiel du chef d'orchestre Pierre Bleuse : photographies, vidéos, conception et réalisation."
+  },
+  "consentement.texte": {
+    "en": "Allow audience measurement (Google Analytics)?",
+    "fr": "Autoriser la mesure d'audience (Google Analytics) ?"
+  },
+  "consentement.accepter": {
+    "en": "Yes",
+    "fr": "Oui"
+  },
+  "consentement.refuser": {
+    "en": "No",
+    "fr": "Non"
+  },
+  "consentement.savoir": {
+    "en": "Learn more",
+    "fr": "En savoir plus"
   }
 };

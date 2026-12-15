@@ -44,6 +44,8 @@ if (est_post() && recu('action') === 'enregistrer') {
         'canaux' => implode(',', array_values(array_intersect(array_keys($sociaux), is_array($_POST['canaux'] ?? null) ? $_POST['canaux'] : []))),
         'actif' => empty($_POST['actif']) ? 0 : 1,
         'fond_media_id' => recu_entier('fond_media_id') ?: null,
+        'fond_nuee' => empty($_POST['fond_nuee']) ? 0 : 1,
+        'fond_nuee_t' => max(0, min(600, round((float) str_replace(',', '.', recu('fond_nuee_t') ?: '12'), 1))),
     ];
     if ($d['nom'] === '') $erreurs[] = 'Le modèle a besoin d\'un nom.';
     if ($d['fond_media_id'] && !isset(medias_choix(['image'])[$d['fond_media_id']])) $d['fond_media_id'] = null;
@@ -70,6 +72,8 @@ if (est_post() && recu('action') === 'enregistrer') {
 }
 
 $tous = modeles_lister(false);
+$scripts = nuee_scripts();                   // le moteur de la nuée du site, pour l'aperçu d'un modèle à fond « vol d'étourneaux » (inclus/nuee.php)
+$nuee_dispo = (bool) $scripts;
 $images = [];
 foreach (medias_choix(['image']) as $mid => $nom) {
     $x = medias_par_id()[$mid] ?? null;
@@ -87,16 +91,16 @@ foreach (medias_choix(['image']) as $mid => $nom) {
 <?php if (!$m && !$nouveau): ?>
 <p class="intro">Un modèle dit comment Pupitre prépare une publication : ce qu'on demande à l'IA pour le texte, et le visuel à générer, avec l'image de fond que vous fournissez pour lui. « Prévoir » depuis un concert choisit le modèle qui convient à sa date : <strong>Annonce de concert</strong> avant, <strong>Retour sur un concert</strong> après. <strong>Les concerts du mois</strong> présente d'un coup tous les concerts annoncés d'un mois.</p>
 <div class="modeles">
-  <?php foreach ($tous as $x): $fond = modele_fond_adresse($x); ?>
+  <?php foreach ($tous as $x): $nuee = (int) ($x['fond_nuee'] ?? 0) === 1; $fond = $nuee ? '' : modele_fond_adresse($x); ?>
     <a class="modele<?= $x['actif'] ? '' : ' modele--inactif' ?>" href="<?= e(url('modeles', ['id' => $x['id']])) ?>">
-      <span class="modele__image"<?= $fond !== '' ? ' style="background-image:url(\'' . e($fond) . '\')"' : '' ?>><?php if ($fond === ''): ?><span class="modele__vide">Pas encore d'image de fond</span><?php endif; ?></span>
+      <span class="modele__image<?= $nuee ? ' modele__image--nuee' : '' ?>"<?= $fond !== '' ? ' style="background-image:url(\'' . e($fond) . '\')"' : '' ?>><?php if ($fond === ''): ?><span class="modele__vide"><?= $nuee ? 'Fond : le vol d\'étourneaux du site' : 'Pas encore d\'image de fond' ?></span><?php endif; ?></span>
       <span class="modele__nom"><?= e($x['nom']) ?></span>
       <span class="discret"><?= e(DISPOSITIONS[$x['disposition']][0]) ?><?= $x['actif'] ? '' : ' · hors service' ?></span>
     </a>
   <?php endforeach; ?>
 </div>
 <?php else:
-    $f = $m ?? ['nom' => '', 'disposition' => recu('disposition') ?: 'annonce', 'kicker' => '', 'consigne' => '', 'texte_modele' => '', 'voile' => 80, 'couleur_texte' => '#ffffff', 'logo' => 1, 'cadrage_x' => 50, 'cadrage_y' => 30, 'canaux' => '', 'actif' => 1, 'fond_media_id' => null];
+    $f = $m ?? ['nom' => '', 'disposition' => recu('disposition') ?: 'annonce', 'kicker' => '', 'consigne' => '', 'texte_modele' => '', 'voile' => 80, 'couleur_texte' => '#ffffff', 'logo' => 1, 'cadrage_x' => 50, 'cadrage_y' => 30, 'canaux' => '', 'actif' => 1, 'fond_media_id' => null, 'fond_nuee' => 0, 'fond_nuee_t' => 12];
     if (est_post() && $erreurs) $f = array_merge($f, $_POST);
     $v = fn(string $k) => (string) ($f[$k] ?? '');
     $canaux_choisis = array_filter(explode(',', (string) ($f['canaux'] ?? '')));
@@ -119,6 +123,12 @@ foreach (medias_choix(['image']) as $mid => $nom) {
     <select id="fond_media_id" name="fond_media_id"><option value="">— aucune image : fond uni, de la couleur du site —</option>
       <?php foreach ($images as $mid => [$nom, $adresse]): ?><option value="<?= (int) $mid ?>" data-adresse="<?= e($adresse) ?>"<?= (int) $v('fond_media_id') === $mid ? ' selected' : '' ?>><?= e(couper($nom, 70)) ?></option><?php endforeach; ?>
     </select></div>
+  <?php if ($nuee_dispo): ?>
+  <?= champ_case('fond_nuee', 'ou le vol d\'étourneaux du site, dessiné sur la couleur du site', (int) $v('fond_nuee') === 1, ['aide' => 'Le vol de l\'accueil, tel que le site le dessine, arrêté à l\'instant choisi ci-dessous ; les deux curseurs de cadrage le cadrent, le voile s\'y applique. L\'image de fond n\'est alors pas employée.']) ?>
+  <div class="champ" data-si-nuee<?= (int) $v('fond_nuee') === 1 ? '' : ' hidden' ?>><label for="fond_nuee_t">Instant du vol (secondes)</label>
+    <input type="range" id="fond_nuee_t" name="fond_nuee_t" min="0" max="120" step="0.5" value="<?= e($v('fond_nuee_t') !== '' ? $v('fond_nuee_t') : '12') ?>" aria-describedby="fond_nuee_t-aide">
+    <p class="aide" id="fond_nuee_t-aide">Le vol se déroule comme sur le site : chaque instant donne une figure différente, que l'aperçu montre. L'écran « Visuels de la nuée » (Médiathèque) permet de choisir l'instant en voyant le vol se dérouler.</p></div>
+  <?php endif; ?>
   <?= champ('fond_credit', 'Crédit de l\'image déposée', '', ['max' => 255]) ?>
   <?php if ($m && $m['fond_media_id']): ?><?= champ_case('fond_retirer', 'Retirer l\'image de fond de ce modèle', false, ['aide' => 'Le fichier reste dans la médiathèque.']) ?><?php endif; ?>
   <div class="colonnes">

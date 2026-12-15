@@ -192,6 +192,7 @@ function gabarit_donnees(array $a): array
     return [
         'modele' => $m, 'disposition' => $disposition,
         'fond' => $m ? modele_fond_adresse($m) : '', 'credit' => $m && ($f = modele_fond($m)) ? (string) $f['credit'] : '',
+        'fond_nuee' => (int) ($m['fond_nuee'] ?? 0) === 1, 'fond_nuee_t' => (float) ($m['fond_nuee_t'] ?? 12),
         'cadrage' => [(int) ($m['cadrage_x'] ?? 50), (int) ($m['cadrage_y'] ?? 30)], 'voile' => (int) ($m['voile'] ?? 80), 'couleur' => (string) ($m['couleur_texte'] ?? '#ffffff'), 'logo' => (bool) ($m['logo'] ?? 1),
         'kicker' => (string) ($m['kicker'] ?? ''),
         'date' => $disposition === 'mois' ? '' : $x['date'], 'titre' => $x['titre'], 'mention' => $x['ensemble'], 'lieu' => $x['lieu'],

@@ -182,9 +182,10 @@ function blocs_description(): array
             'apercu' => ['CONTACTS' => ''],
         ],
         'pied' => [
-            'intro' => 'Le pied de page : à gauche, les liens vers les pages légales, posés par le site ; à droite, un texte libre.',
+            'intro' => 'Le pied de page : à gauche, les liens vers les pages légales, posés par le site ; à droite, un texte libre. Et le petit bandeau de consentement à la mesure d\'audience (en bas à droite, seulement si une balise Google est réglée dans Réglages › Référencement).',
             'textes' => ['credit'],
-            'libelles' => ['pied.mentions', 'pied.confidentialite', 'pied.credits', 'pied.pause', 'pied.reprise', 'pied.reglages'],
+            'libelles' => ['pied.mentions', 'pied.confidentialite', 'pied.credits', 'pied.pause', 'pied.reprise', 'pied.reglages',
+                'consentement.texte', 'consentement.accepter', 'consentement.refuser', 'consentement.savoir'],
             'apercu' => ['CREDIT' => ''],
         ],
     ];

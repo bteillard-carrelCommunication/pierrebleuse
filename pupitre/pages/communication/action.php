@@ -435,6 +435,7 @@ foreach (STATUTS_COMMUNICATION as $k => $s) $statuts[$k] = $s[$lettre ? 1 : 0];
       <p class="aide">Images (JPEG, PNG, WebP) ou vidéos MP4, une ou plusieurs à la fois. Les fichiers rejoignent la médiathèque ; ils ne partent jamais sur le site.</p>
     </form>
     <?php $attendus = formats_attendus($lot); $g = gabarit_donnees($a); $dispo = $g['disposition'];
+          $scripts = nuee_scripts(); $nuee_dispo = (bool) $scripts;        // le moteur de la nuée du site, pour le fond « vol d'étourneaux » (inclus/nuee.php)
           $fonds = bd_lignes("SELECT * FROM medias WHERE type = 'image' AND url_externe = '' AND mime <> 'image/svg+xml' AND largeur >= 800 ORDER BY id DESC LIMIT 80");
           $auto = $modele_pub && empty($a['visuels_le']) && !$visuels && bd_colonne_existe('communications', 'visuels_le'); ?>
     <details class="gabarit" id="gabarit"<?= $auto ? ' open' : '' ?>>
@@ -455,13 +456,16 @@ foreach (STATUTS_COMMUNICATION as $k => $s) $statuts[$k] = $s[$lettre ? 1 : 0];
         <?php if ($dispo === 'mois'): ?><?= champ_texte('g_lignes', 'Les concerts', $g['lignes'], ['lignes' => 6, 'aide' => 'Un concert par ligne : date | titre | lieu. Les concerts annoncés du mois sont proposés ; corrigez, retirez ou ajoutez des lignes.']) ?><?php endif; ?>
         <div class="champ"><label for="g-image">Image de fond</label>
           <select id="g-image" name="g_image"><option value="">Aucune : fond uni, de la couleur du site</option>
-            <?php if ($g['fond'] !== ''): ?><option value="<?= e($g['fond']) ?>" data-credit="<?= e($g['credit']) ?>" selected>Image du modèle « <?= e($modele_pub['nom']) ?> »</option><?php endif; ?>
+            <?php if ($nuee_dispo): ?><option value="nuee"<?= $g['fond_nuee'] ? ' selected' : '' ?>>Le vol d'étourneaux du site<?= $g['fond_nuee'] && $modele_pub ? ' (fond du modèle « ' . e($modele_pub['nom']) . ' »)' : '' ?></option><?php endif; ?>
+            <?php if ($g['fond'] !== ''): ?><option value="<?= e($g['fond']) ?>" data-credit="<?= e($g['credit']) ?>"<?= $g['fond_nuee'] ? '' : ' selected' ?>>Image du modèle « <?= e($modele_pub['nom']) ?> »</option><?php endif; ?>
             <?php foreach ($fonds as $m): if ($g['fond'] !== '' && media_adresse((int) $m['id']) === $g['fond']) continue; ?><option value="<?= e(media_adresse((int) $m['id'])) ?>" data-credit="<?= e($m['credit']) ?>"><?= e(couper(media_nom($m), 60)) ?></option><?php endforeach; ?>
           </select><p class="aide"><?= $g['voile'] > 0 ? 'Elle est assombrie vers le bas pour que le texte se lise.' : 'Le modèle n\'ajoute aucun voile : l\'image est dessinée telle quelle.' ?></p></div>
         <div class="colonnes">
           <div class="champ"><label for="g-x">Cadrage horizontal</label><input type="range" id="g-x" name="g_x" min="0" max="100" value="<?= (int) $g['cadrage'][0] ?>"></div>
           <div class="champ"><label for="g-y">Cadrage vertical</label><input type="range" id="g-y" name="g_y" min="0" max="100" value="<?= (int) $g['cadrage'][1] ?>"></div>
         </div>
+        <?php if ($nuee_dispo): ?><div class="champ" data-si-nuee<?= $g['fond_nuee'] ? '' : ' hidden' ?>><label for="g-instant">Instant du vol (secondes)</label><input type="range" id="g-instant" name="g_instant" min="0" max="120" step="0.5" value="<?= e((string) $g['fond_nuee_t']) ?>">
+          <p class="aide">Le vol d'étourneaux du site, arrêté à cet instant, sous le texte ; les curseurs de cadrage le cadrent, le voile du modèle s'y applique.</p></div><?php endif; ?>
         <fieldset class="champ"><legend>Formats</legend>
           <ul class="cases">
             <?php foreach ($attendus as $x): ?><li><label><input type="checkbox" name="g_format" value="<?= e($x['cle']) ?>" data-largeur="<?= (int) $x['largeur'] ?>" data-hauteur="<?= (int) $x['hauteur'] ?>" checked> <?= e($x['libelle']) ?> <span class="discret"><?= (int) $x['largeur'] ?> × <?= (int) $x['hauteur'] ?> · <?= e(implode(', ', $x['reseaux'])) ?></span></label></li><?php endforeach; ?>

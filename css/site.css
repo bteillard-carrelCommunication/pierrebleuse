@@ -1229,6 +1229,46 @@ html.js-timeout .visuel--lumiere:not(.lumiere-prete) img.visuel__media { filter:
 @media (prefers-reduced-motion: reduce) { .retour-haut, .haut-visible .retour-haut { transition: none; } }
 
 /* ==========================================================================
+   15/12/2026 · consentement à la mesure d'audience : un tout petit bandeau fixe, en bas à droite,
+   posé par js/consentement.js quand la page porte une balise de mesure (zone MESURE de l'en-tête,
+   hôte public seulement) et que le visiteur n'a pas encore choisi. Le retour en haut monte
+   au-dessus tant qu'il est là (.consentement-visible sur <html>, --consentement-h = sa hauteur).
+   ========================================================================== */
+.consentement {
+  position: fixed; right: var(--bord); bottom: 1.5rem; z-index: 9;      /* sous la barre du haut, devant les sections */
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .25rem .7rem;
+  max-width: min(24rem, calc(100vw - 2 * var(--bord)));
+  margin: 0; padding: .4rem .5rem .4rem .9rem;
+  border: 1px solid rgba(241, 236, 228, .22); border-radius: 1.2rem;
+  background: rgb(var(--bg-rvb) / .88);
+  font-family: var(--sans); font-size: .72rem; line-height: 1.35; color: rgba(241, 236, 228, .8);
+  animation: consentement-arrive .6s ease .8s both;
+}
+.consentement[hidden] { display: none; }
+.consentement__texte { margin: 0; }
+.consentement__choix { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; }
+.consentement__bouton {
+  margin: 0; padding: .1rem .6rem; border: 1px solid rgba(241, 236, 228, .35); border-radius: 999px; background: none;
+  font: inherit; color: rgba(241, 236, 228, .9); cursor: pointer; transition: border-color .3s, color .3s;
+}
+.consentement__bouton:hover, .consentement__bouton:focus-visible { border-color: #fff; color: #fff; }
+.consentement__savoir { margin-left: .2rem; color: rgba(241, 236, 228, .6); text-decoration: underline; text-underline-offset: .15em; transition: color .3s; }
+.consentement__savoir:hover, .consentement__savoir:focus-visible { color: #fff; }
+.consentement-visible .retour-haut { bottom: calc(1.5rem + var(--consentement-h, 2.4rem) + .6rem); }
+.panneau-ouvert .consentement { right: calc(var(--panneau-l) + var(--bord)); }
+@media (max-width: 999px) {                        /* tablette : au-dessus du bouton Scroll, qui tient le bas au centre */
+  .consentement { bottom: 5.4rem; }
+  .consentement-visible .retour-haut { bottom: calc(5.4rem + var(--consentement-h, 2.4rem) + .6rem); }
+}
+@media (max-width: 720px) {                        /* téléphone : sous la barre du haut (le lecteur y est), à droite ; le bas porte la citation et Scroll */
+  .consentement { top: calc(var(--barre-h) + .2rem); bottom: auto; }
+  .consentement-visible .retour-haut { bottom: 1rem; }
+  .panneau-ouvert .consentement, .menu-ouvert .consentement { display: none; }
+}
+@keyframes consentement-arrive { from { opacity: 0; transform: translateY(.4rem); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .consentement { animation: none; } }
+
+/* ==========================================================================
    30/11/2026 · invitation à la musique, vidéo de la nuée (mode allégé), lettre d'information,
    tableau de l'accueil déplié, replis pour les navigateurs d'avant 2021
    ========================================================================== */

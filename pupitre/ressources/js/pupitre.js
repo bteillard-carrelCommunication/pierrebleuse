@@ -1170,10 +1170,14 @@
      Un seul dessin sert partout : le gabarit d'une publication ([data-gabarit]) et l'aperçu d'un modèle ([data-modele-apercu]). Il se fait dans
      un canvas à la taille réelle du format. Selon la disposition du modèle : « annonce » (date, titre, orchestre, lieu d'un concert à venir),
      « retour » (la ligne au-dessus, le titre, la date et le lieu d'un concert passé, un extrait de presse), « mois » (la liste des concerts d'un mois).
-     Fond : la couleur du site, puis l'image du modèle cadrée par deux curseurs, assombrie par un voile ; le texte se pose sur la marge du bas.
-     cfg : fond (couleur), photo, logo (Image ou null), signature, dispo, cadrage [x, y] en %, voile (0 à 1), couleur du texte, afficherLogo, kicker, date,
-     titre, mention, lieu, citation, lignes [[date, titre, lieu], …]. */
+     Fond : la couleur du site, puis l'image du modèle cadrée par deux curseurs, ou le vol d'étourneaux du site (nuee, nueeInstant : dessiné par
+     nuee-visuel.js quand la page l'a chargé), assombris par un voile ; le texte se pose sur la marge du bas.
+     cfg : fond (couleur), photo, nuee (vrai : le vol pour fond), nueeInstant (s), logo (Image ou null), signature, dispo, cadrage [x, y] en %, voile (0 à 1),
+     couleur du texte, afficherLogo, kicker, date, titre, mention, lieu, citation, lignes [[date, titre, lieu], …]. */
   var SERIF = '"Inria Serif", Georgia, serif', SANS = 'Inter, system-ui, sans-serif';
+
+  /* les champs propres au fond « vol d'étourneaux » d'un formulaire ([data-si-nuee]) : montrés quand ce fond est choisi */
+  function montrerNuee(forme, oui) { Array.prototype.forEach.call(forme.querySelectorAll('[data-si-nuee]'), function (e) { e.hidden = !oui; }); }
 
   function rvbDe(hex) {
     var h = String(hex || '#000000').replace('#', '');
@@ -1203,10 +1207,19 @@
     var fonce = function (a) { return 'rgba(' + f[0] + ',' + f[1] + ',' + f[2] + ',' + Math.min(1, a) + ')'; };
     var texte = function (a) { return 'rgba(' + t[0] + ',' + t[1] + ',' + t[2] + ',' + a + ')'; };
     x.fillStyle = cfg.fond; x.fillRect(0, 0, L, H);
+    var fondDessine = false;
+    if (cfg.nuee && window.NueeVisuel) {
+      // le vol d'étourneaux du site (nuee-visuel.js), dessiné comme sur le site sur la couleur de fond, à l'instant choisi, cadré par les deux curseurs
+      fondDessine = window.NueeVisuel.fond(x, L, H, {couleur: cfg.fond, instant: cfg.nueeInstant, cadrage: [(cfg.cadrage[0] || 0) / 100, (cfg.cadrage[1] || 0) / 100]});
+    }
     if (cfg.photo) {
-      // l'image couvre le format, cadrée par les deux curseurs ; un voile de la couleur du site la fond vers le bas, où vient le texte
+      // l'image couvre le format, cadrée par les deux curseurs
       var e = Math.max(L / cfg.photo.naturalWidth, H / cfg.photo.naturalHeight), l = cfg.photo.naturalWidth * e, h = cfg.photo.naturalHeight * e;
       x.drawImage(cfg.photo, (L - l) * (cfg.cadrage[0] || 0) / 100, (H - h) * (cfg.cadrage[1] || 0) / 100, l, h);
+      fondDessine = true;
+    }
+    if (fondDessine) {
+      // un voile de la couleur du site fond l'image, ou le vol, vers le bas, où vient le texte
       var k = cfg.voile / 0.8;
       if (k > 0) {
         var g = x.createLinearGradient(0, 0, 0, H);
@@ -1309,7 +1322,8 @@
     function configurer() {
       var lignes = [], brut = champ('g_lignes');
       if (brut) brut.value.split(/\n/).forEach(function (l) { var p = l.split('|').map(function (s) { return s.trim(); }); if (p.join('')) lignes.push(p); });
-      return {fond: forme.getAttribute('data-fond') || '#0b1a30', photo: photo, logo: logo, signature: forme.getAttribute('data-signature') || '', dispo: forme.getAttribute('data-disposition') || 'annonce',
+      return {fond: forme.getAttribute('data-fond') || '#0b1a30', photo: photo, nuee: valeur('g_image') === 'nuee', nueeInstant: nombre(valeur('g_instant'), 12),
+        logo: logo, signature: forme.getAttribute('data-signature') || '', dispo: forme.getAttribute('data-disposition') || 'annonce',
         cadrage: [nombre(valeur('g_x'), 50), nombre(valeur('g_y'), 30)], voile: nombre(forme.getAttribute('data-voile'), 80) / 100, couleur: forme.getAttribute('data-couleur') || '#ffffff',
         afficherLogo: forme.getAttribute('data-logo-affiche') !== '0', kicker: valeur('g_kicker'), date: valeur('g_date'), titre: valeur('g_titre'), mention: valeur('g_mention'),
         lieu: valeur('g_lieu'), citation: valeur('g_citation'), lignes: lignes};
@@ -1335,6 +1349,14 @@
     /* charge l'image de fond choisie si elle a changé, puis redessine ; son crédit suit le visuel */
     function charger() {
       var voulue = valeur('g_image');
+      montrerNuee(forme, voulue === 'nuee');
+      if (voulue === 'nuee') {                                            // le vol d'étourneaux du site : rien à charger, pas de crédit
+        adressePhoto = voulue; photo = null;
+        if (credit) credit.value = '';
+        var manque = window.NueeVisuel ? window.NueeVisuel.disponible() : 'le moteur de la nuée n\'est pas chargé';
+        dire(manque ? 'Le vol ne peut pas être dessiné ici (' + manque + ') : le fond reste uni.' : '');
+        tout(); suite(); return;
+      }
       if (voulue === adressePhoto) { tout(); return; }
       adressePhoto = voulue;
       var choix = champ('g_image'), option = choix ? choix.options[choix.selectedIndex] : null;
@@ -1392,15 +1414,17 @@
     };
     function champ(n) { return forme.querySelector('[name="' + n + '"]'); }
     function val(n, d) { var e = champ(n); return e ? e.value : d; }
+    function nueeCochee() { var n = champ('fond_nuee'); return !!(n && n.checked); }
     function dessiner() {
       if (!logo && logo !== false) return;
       var dispo = val('disposition', 'annonce'), ex = EXEMPLES[dispo] || EXEMPLES.annonce, logoCoche = champ('logo');
-      var cfg = {fond: boite.getAttribute('data-fond') || '#0b1a30', photo: photo, logo: logo || null, signature: boite.getAttribute('data-signature') || '', dispo: dispo,
+      var cfg = {fond: boite.getAttribute('data-fond') || '#0b1a30', photo: photo, nuee: nueeCochee(), nueeInstant: parseFloat(val('fond_nuee_t', 12)), logo: logo || null, signature: boite.getAttribute('data-signature') || '', dispo: dispo,
         cadrage: [parseFloat(val('cadrage_x', 50)), parseFloat(val('cadrage_y', 30))], voile: parseFloat(val('voile', 80)) / 100, couleur: val('couleur_texte', '#ffffff') || '#ffffff',
         afficherLogo: logoCoche ? logoCoche.checked : true, kicker: val('kicker', ''), date: ex.date || '', titre: ex.titre || '', mention: ex.mention || '', lieu: ex.lieu || '', citation: ex.citation || '', lignes: ex.lignes || []};
       dessinerVisuel(canvas, 1080, 1350, cfg);
     }
     function adresseFond() {
+      if (nueeCochee()) return '';                                         // le vol d'étourneaux pour fond : pas d'image
       var f = champ('fond_fichier');
       if (f && f.files && f.files[0]) { if (objet) URL.revokeObjectURL(objet); objet = URL.createObjectURL(f.files[0]); return objet; }
       var s = champ('fond_media_id');
@@ -1408,6 +1432,7 @@
       return '';
     }
     function charger() {
+      montrerNuee(forme, nueeCochee());
       var voulue = adresseFond();
       if (voulue === adresse) { dessiner(); return; }
       adresse = voulue;

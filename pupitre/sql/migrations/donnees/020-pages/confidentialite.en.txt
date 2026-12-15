@@ -1,7 +1,7 @@
 ## In short
 
 - You can browse this website without an account: it asks you for no personal data.
-- The website itself sets no cookies and uses no analytics or advertising tools.
+- The website itself sets no cookies and uses no advertising tools. Audience measurement (Google Analytics) runs only if you allow it, from the small banner at the bottom right of the page; nothing is sent to Google before that.
 - Subscribing to the newsletter asks for your email address, and only if you choose to give it; an email confirms your subscription straight away.
 
 ## Data controller
@@ -15,14 +15,16 @@ Contact: communication@pierrebleuse.com
 Browsing the website :: Like any web server, the host keeps technical logs (IP address, date and time, page requested, browser) to keep the website running and secure. Retention period: ==to be completed, depending on the host==
 Getting in touch :: Messages and calls to the contacts listed on the website (HarrisonParrott, Carrel Communication) are handled by their recipients in order to reply. The website keeps no record of them.
 Newsletter :: When you subscribe on this website, you entrust us with your email address and the language of your visit, for the sole purpose of sending you the newsletter (concerts and news, about once a month). The subscription takes effect as soon as you ask for it: an email confirms it and carries an unsubscribe link. Subscribed addresses are passed to our mailing provider, Mailjet (Sinch France), hosted in the European Union, which processes them on our behalf. They are kept until you unsubscribe: every issue carries an unsubscribe link, and you can also write to the contact address below.
+Audience measurement :: If you allow it, Google Analytics counts visits and pages viewed, with the browser, the device and the approximate location derived from the IP address, which is not stored. Google (Google Ireland Limited) sets cookies on your device for this purpose and processes the data on our behalf; it may transfer it outside the European Union. We use it only to understand how the website is read. Nothing is loaded or sent before you choose “Yes” in the small banner at the bottom right; you may change your mind at any time: [change my choice](#consentement). Your answer is kept for six months. Retention period of the measurement data: 2 to 14 months.
 
 ## What the website stores on your device
 
-The website writes three preferences to your browser's storage. They are necessary for the service you ask for and do not require consent:
+The website writes four preferences to your browser's storage. They are necessary for the service you ask for and do not require consent:
 
 - the language you chose, French or English, kept until you clear the site's data;
 - the volume you chose for the music and for the videos, kept in the same way;
-- the fact that you paused the music, forgotten when you close the tab.
+- the fact that you paused the music, forgotten when you close the tab;
+- your answer to the audience-measurement question, yes or no, kept for six months and then asked again.
 
 This information stays on your device: it is not sent to anyone.
 
@@ -32,6 +34,7 @@ Fonts :: The typefaces are hosted on the website itself: no request is sent to a
 Animation libraries :: The website's software libraries (Lenis, GSAP) are hosted on the website itself: no request is sent to a third-party content delivery network.
 YouTube videos :: No YouTube video is loaded without your agreement. When the website offers one, it only loads after you click “Load the video”, from youtube-nocookie.com; YouTube (Google) may then set its own cookies.
 Social networks :: The Instagram, Facebook, YouTube and LinkedIn icons are plain links: no module from these networks is loaded on the website.
+Audience measurement :: Google Analytics is loaded, from googletagmanager.com, only after you have said yes (see above); Google may then set its own cookies.
 
 ## Your rights
 

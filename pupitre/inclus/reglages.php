@@ -23,6 +23,7 @@ const REGLAGES = [
     'indexnow_cle'  => '',               // la clé IndexNow, tirée à la première demande ; publiée à la racine du site (<clé>.txt)
     'identite_wikidata' => '',           // l'entrée Wikidata de l'artiste (Q…), citée dans les données structurées de l'accueil
     'identite_liens' => '',              // ses autres pages de référence (Wikipédia, agence, MusicBrainz…), une adresse par ligne
+    'mesure_id'     => '',               // balise Google de mesure d'audience du site public (GTM-… ou G-…), écrite à la publication (inclus/site/mesure.php) ; vide : aucune
 ];
 
 function reglages_tous(): array
