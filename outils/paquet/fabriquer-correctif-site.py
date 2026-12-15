@@ -53,7 +53,7 @@ fp = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(fp)
 
 DEPOT = fp.DEPOT
-RACINE = ('.htaccess', 'robots.txt', 'sitemap.xml')      # fichiers de la racine du site, suivis par git
+RACINE = ('.htaccess', 'robots.txt', 'sitemap.xml', 'favicon.ico')      # fichiers de la racine du site, suivis par git
 TEXTE = ('.html', '.css', '.js', '.json', '.txt', '.xml', '.svg', '.webmanifest', '.htaccess')
 
 
