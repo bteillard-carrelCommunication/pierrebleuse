@@ -1,0 +1,7 @@
+# Pierre Bleuse : le site est ouvert aux moteurs de recherche.
+# Pupitre et les aperçus ne sont pas interdits ici : ils répondent eux-mêmes « noindex » (en-tête X-Robots-Tag),
+# ce qu'un robot ne peut lire que s'il a le droit de les visiter.
+User-agent: *
+Allow: /
+
+Sitemap: https://pierrebleuse.com/sitemap.xml

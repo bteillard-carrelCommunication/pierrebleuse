@@ -1,0 +1,12 @@
+# Pierre Bleuse : .htaccess de la racine du site (production, 15/12/2026).
+# Le même dossier est servi par deux adresses : https://pierrebleuse.com/ (le site public) et l'adresse technique du
+# serveur. Seul le domaine public est offert aux moteurs de recherche : toute autre adresse reste « noindex ».
+# Pupitre (pupitre/.htaccess) et les aperçus (apercu/.htaccess) gardent leur propre « noindex », quel que soit le domaine.
+# Si mod_setenvif manquait, tout resterait « noindex » : la panne ne peut pas ouvrir l'adresse technique aux moteurs.
+Options -Indexes
+<IfModule mod_setenvif.c>
+  SetEnvIfNoCase Host "^pierrebleuse\.com(:[0-9]+)?$" DOMAINE_PUBLIC
+</IfModule>
+<IfModule mod_headers.c>
+  Header always set X-Robots-Tag "noindex, nofollow" env=!DOMAINE_PUBLIC
+</IfModule>

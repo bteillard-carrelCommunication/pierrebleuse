@@ -53,6 +53,7 @@ fp = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(fp)
 
 DEPOT = fp.DEPOT
+RACINE = ('.htaccess', 'robots.txt', 'sitemap.xml')      # fichiers de la racine du site, suivis par git
 TEXTE = ('.html', '.css', '.js', '.json', '.txt', '.xml', '.svg', '.webmanifest', '.htaccess')
 
 
@@ -106,7 +107,7 @@ def main():
         etat, rel = ligne.split('\t', 1)
         if rel.startswith('pupitre/') and not fp.exclu(rel):
             sys.exit(f'{rel} : un fichier de Pupitre a changé. Ce script ne dépose que le site : utiliser fabriquer-paquet.py --mise-a-jour.')
-        if not fp.dans_le_perimetre(rel) or fp.exclu(rel):
+        if (not fp.dans_le_perimetre(rel) and rel not in RACINE) or fp.exclu(rel):
             ecartes.append((rel, 'hors du site servi (documentation, outils, sources)'))
         elif donnee_publiee(rel):
             ecartes.append((rel, 'donnée publiée : celle du serveur fait autorité, elle n\'est jamais déposée'))
@@ -125,11 +126,22 @@ def main():
 
     # ---- 3. les fichiers à déposer ----
     print('3/6  composition des fichiers')
-    fichiers, journal, anciens, nouveaux = {}, [], {}, []
+    fichiers, journal, anciens, nouveaux, remplaces = {}, [], {}, [], {}
     for etat, rel in a_deposer_rel:
         code, en_ligne = releve[rel]
         tete_octets = fp.git_fichier('HEAD', rel)
         base = fp.git_fichier(depuis, rel)
+        if rel == '.htaccess':
+            # illisible depuis le web (403) : celui en ligne est celui du paquet précédent, gardé pour le retour arrière
+            ancien = Path(args.precedent) / 'A_DEPOSER' / '.htaccess' if args.precedent else None
+            if ancien is None or not ancien.is_file():
+                sys.exit('.htaccess : il faut --precedent (le paquet déposé avant) pour garder celui qui est en ligne dans ROLLBACK/.')
+            if etat != 'A' and fp.sha_octets(ancien.read_bytes()) != fp.sha_octets(base):
+                sys.exit('.htaccess : celui du paquet précédent n\'est pas celui du commit en ligne. À regarder à la main.')
+            remplaces[rel] = ancien.read_bytes()
+            fichiers[rel] = tete_octets
+            journal.append((rel, 'REMPLACE le `.htaccess` de la racine (celui du paquet précédent, gardé dans `ROLLBACK/`)', len(tete_octets)))
+            continue
         if etat == 'A':
             if code == 200 and fp.sha_octets(en_ligne) != fp.sha_octets(tete_octets):
                 sys.exit(f'{rel} : nouveau dans git, mais un AUTRE fichier de ce nom est déjà en ligne. À regarder à la main.')
@@ -208,7 +220,7 @@ def main():
 
     # ---- 5. retour arrière ----
     rb = sortie / 'ROLLBACK'
-    for rel, contenu in anciens.items():
+    for rel, contenu in {**anciens, **remplaces}.items():
         f = rb / 'A_REPOSER' / rel
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_bytes(contenu)
@@ -219,8 +231,8 @@ def main():
 
 Ce paquet n'a touché ni la base, ni les données publiées, ni Pupitre : le retour arrière ne concerne que des fichiers du site.
 
-1. Reposer par FTP le contenu de `A_REPOSER/` ({len(anciens)} fichier(s) : les versions lues en ligne le {maintenant.strftime('%d/%m/%Y à %Hh%M')}),
-   en écrasant. Si FTP refuse d'écraser une page (elle appartient à PHP) : la supprimer par FTP, puis la renvoyer.
+1. Reposer par FTP le contenu de `A_REPOSER/` ({len(anciens) + len(remplaces)} fichier(s) : les versions lues en ligne le {maintenant.strftime('%d/%m/%Y à %Hh%M')},
+   et pour `.htaccess` celle du paquet précédent ; afficher les fichiers cachés), en écrasant. Si FTP refuse d'écraser une page (elle appartient à PHP) : la supprimer par FTP, puis la renvoyer.
 2. Supprimer les {len(nouveaux)} fichier(s) de `A_SUPPRIMER.txt`.
 3. Si une publication a eu lieu en ligne entre le dépôt et ce retour arrière : **republier depuis Pupitre** (Site internet ›
    Publication), pour que les pages reposées retrouvent les contenus du jour.
@@ -274,7 +286,7 @@ Valable tant que `A_REPOSER/` existe. Aucune sauvegarde de base n'est nécessair
 | **Destination** | `{destination}/` (le dossier `/pierrebleuse/` du serveur, servi au public par `{public}/`). Dépôt par FTP / FileZilla |
 | **Environnement** | `{args.env}` — **uniquement**. Un seul site, un seul environnement |
 | **En ligne aujourd'hui** | le commit `{depuis}`, site publié en ligne en version `{version_en_ligne}` (lu le {maintenant.strftime('%d/%m/%Y à %Hh%M')}) |
-| **Ce qui change** | **{len(anciens)} fichier(s) retouché(s), {len(nouveaux)} nouveau(x)**, {len(retires)} retiré(s). Aucune migration, rien dans `.env` |
+| **Ce qui change** | **{len(anciens) + len(remplaces)} fichier(s) retouché(s) ou remplacé(s), {len(nouveaux)} nouveau(x)**, {len(retires)} retiré(s). Aucune migration, rien dans `.env` |
 | **Source** | le commit `{tete}` (« {sujet} »), delta `{depuis}..{tete}` |
 
 > ## 🔑 Clé de ce paquet
@@ -364,7 +376,7 @@ page dit que des fichiers restent, les supprimer par FTP (`pupitre/deploiement.p
 """, encoding='utf-8')
 
     print(f'\nPaquet : {sortie}')
-    print(f'  A_DEPOSER : {len(fichiers)} fichier(s) du site ({len(anciens)} retouché(s), {len(nouveaux)} nouveau(x)) + outillage ; reprise : {len(reprise)} page(s)')
+    print(f'  A_DEPOSER : {len(fichiers)} fichier(s) du site ({len(anciens)} retouché(s), {len(remplaces)} remplacé(s), {len(nouveaux)} nouveau(x)) + outillage ; reprise : {len(reprise)} page(s)')
     for rel, quoi, taille in journal:
         print(f'    {rel} — {quoi}')
     print(f'  Écartés du delta : {[r for r, _ in ecartes] or "aucun"}')

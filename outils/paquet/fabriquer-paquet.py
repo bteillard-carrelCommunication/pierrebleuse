@@ -441,7 +441,14 @@ def main():
     ap.add_argument('--etiquette', default='')
     ap.add_argument('--sans-base', action='store_true')
     ap.add_argument('--sortie', default='')
+    ap.add_argument('--miroir-du-poste', action='store_true')
     args = ap.parse_args()
+    if not args.miroir_du_poste and not args.sortie:
+        sys.exit('ARRÊT. Depuis le 15/12/2026, le dossier de la préproduction EST la production (https://pierrebleuse.com/).\n'
+                 'Ce script dépose un MIROIR DU POSTE : les données publiées du poste (data/, pages), et pour « qualif » un .htaccess\n'
+                 'qui remet tout le site en « noindex ». Sur un site vivant, cela remplace les contenus en ligne par ceux du poste.\n'
+                 '  - une retouche du site : python3 outils/paquet/fabriquer-correctif-site.py --depuis <commit en ligne>\n'
+                 '  - en connaissance de cause (essai, réinstallation) : ajouter --miroir-du-poste, ou --sortie DOSSIER pour un essai.')
     E = ENVS[args.env]
     destination = (args.destination or E['destination']).rstrip('/')
     if args.mise_a_jour and not E['modele_maj']:

@@ -1,3 +1,7 @@
+> **15/12/2026 — le site a ouvert sur `https://pierrebleuse.com/`** (sans `www`, qui y redirige). `robots.txt`, `sitemap.xml` et le
+> `.htaccess` de la racine sont désormais à la racine du dépôt et partent par `fabriquer-correctif-site.py`. Il ne reste ici que
+> les redirections des anciennes adresses WordPress, **pas encore posées** : à décider, et à écrire avec le domaine sans `www`.
+
 # OUVERTURE : à ne rien déposer avant
 
 Ces trois fichiers servent le jour où le nouveau site REMPLACE l'ancien WordPress sur `www.pierrebleuse.com`.

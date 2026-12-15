@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Pierre Bleuse : plan du site. Les langues se choisissent par ?lang=fr / ?lang=en sur les mêmes pages. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://pierrebleuse.com/</loc></url>
+  <url><loc>https://pierrebleuse.com/concerts.html</loc></url>
+  <url><loc>https://pierrebleuse.com/presse.html</loc></url>
+  <url><loc>https://pierrebleuse.com/mentions-legales.html</loc></url>
+  <url><loc>https://pierrebleuse.com/confidentialite.html</loc></url>
+  <url><loc>https://pierrebleuse.com/credits.html</loc></url>
+</urlset>
