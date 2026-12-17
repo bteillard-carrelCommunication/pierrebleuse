@@ -442,13 +442,30 @@ Valable tant que `A_REPOSER/` existe. Aucune sauvegarde de base n'est nécessair
     exclus = '\n'.join(f'| `{rel}` | {raison} |' for rel, raison in ecartes) or '| _aucun fichier du delta n\'a été écarté_ | |'
     liste_fantomes = '\n'.join(f'- `{f}`' for f in fantomes) or '_aucun_'
     sujet = fp.git('log', '-1', '--format=%s', 'HEAD')
-    controles = [f'| `{public}/{rel}` | 200 |' for rel in nouveaux[:12] if not rel.startswith('pupitre/')]
+    # un fichier caché (.htaccess, .user.ini) est fermé au web, un script PHP répond selon ses paramètres : leurs contrôles
+    # se donnent par --controle
+    controles = [f'| `{public}/{rel}` | 200 |' for rel in nouveaux[:12]
+                 if not rel.startswith('pupitre/') and not os.path.basename(rel).startswith('.') and not rel.endswith('.php')]
     if args.mise_a_jour:
-        controles += [f'| chaque page du site ({", ".join(f"`{r}`" for r in anciens if r in fp.SITE_PAGES)}), rechargée sans le cache | s\'affiche comme avant, avec les contenus publiés à l\'étape 7 |']
+        pages = [r for r in anciens if r in fp.SITE_PAGES]
+        controles += [f'| chaque page du site{" (" + ", ".join(f"`{r}`" for r in pages) + ")" if pages else ""}, rechargée sans le cache | s\'affiche comme avant, avec les contenus publiés à l\'étape 7 |']
     else:
         controles += [f'| `{public}/{rel}` (recharger sans le cache) | la retouche y est ; **les contenus sont ceux d\'avant** (agenda, presse, textes, vidéos, musique) |' for rel in anciens if rel in fp.SITE_PAGES]
     controles += ['| ' + ' | '.join(x.strip() for x in ligne.split('|', 1)) + ' |' for ligne in args.controle]
     controles = '\n'.join(controles)
+    liste_refus = ', '.join(f'`{r}`' for r in refuses)
+    mise_en_place = (f'- Section « Fichiers déposés » : « … identiques sur {n_manifeste}, {len(refuses)} différent(s) ». Cliquer « **Mettre en place ces {len(refuses)} fichier(s)** »,\n'
+                     f'  puis « Relancer les contrôles » : « les {n_manifeste} fichiers sont présents et identiques ».' if refuses else
+                     f'- Section « Fichiers déposés » : « les {n_manifeste} fichiers sont présents et identiques » (aucune page à mettre en place dans ce paquet).')
+    filezilla_aucun = ('3. **FileZilla ne doit échouer sur aucun fichier** : ce paquet ne dépose aucune page réécrite par la publication en ligne.\n'
+                       '   Un fichier en rouge est anormal : ne pas insister, l\'étape 2 dira lequel manque.')
+    filezilla_refus = (f'3. **FileZilla échouera sur {len(refuses)} page(s), en rouge : c\'est attendu.** Ces pages ont été réécrites par la publication en ligne,\n'
+                       f'   elles appartiennent à PHP et le compte FTP ne peut pas les écraser : {liste_refus}. Ne rien\n'
+                       '   supprimer, ne pas insister : l\'étape 2 les met en place. Si FileZilla n\'échoue pas, les pages sont déjà en place : l\'étape 2 le dira.')
+    filezilla_refus_correctif = (f'3. **FileZilla échouera sur {len(refuses)} page(s), en rouge : c\'est attendu.** Ces pages ont été réécrites par la publication en ligne,\n'
+                                 f'   elles appartiennent à PHP et le compte FTP ne peut pas les écraser : {liste_refus}. Ne rien\n'
+                                 '   supprimer, ne pas insister : l\'étape 2 les met en place. Tant que l\'étape 2 n\'est pas faite, le site reste exactement comme avant.\n'
+                                 '   Si FileZilla n\'échoue pas, les pages sont déjà en place : l\'étape 2 le dira (« présents et identiques », pas de bouton).')
     site_fichiers = [r for r in fichiers if not r.startswith('pupitre/')]
     pup_fichiers = [r for r in fichiers if r.startswith('pupitre/')]
     pup_nouveaux = [r for r in nouveaux if r.startswith('pupitre/')]
@@ -523,16 +540,13 @@ Valable tant que `A_REPOSER/` existe. Aucune sauvegarde de base n'est nécessair
 
 1. Menu **Serveur › Forcer l'affichage des fichiers cachés**.
 2. Envoyer **le contenu** de `A_DEPOSER/` dans `/pierrebleuse/`, en écrasant.
-3. **FileZilla échouera sur {len(refuses)} page(s), en rouge : c'est attendu.** Ces pages ont été réécrites par la publication en ligne,
-   elles appartiennent à PHP et le compte FTP ne peut pas les écraser : {', '.join(f'`{r}`' for r in refuses) or '_aucune_'}. Ne rien
-   supprimer, ne pas insister : l'étape 2 les met en place. Si FileZilla n'échoue pas, les pages sont déjà en place : l'étape 2 le dira.
+{filezilla_refus if refuses else filezilla_aucun}
 
 ### Étape 2 — Page de contrôle : mettre en place les pages
 
 `{destination}/pupitre/deploiement.php`, saisir la clé, « Lancer les contrôles ».
 
-- Section « Fichiers déposés » : « … identiques sur {n_manifeste}, {len(refuses)} différent(s) ». Cliquer « **Mettre en place ces {len(refuses)} fichier(s)** »,
-  puis « Relancer les contrôles » : « les {n_manifeste} fichiers sont présents et identiques ».
+{mise_en_place}
 - Section « Base » : « Migrations : {len(migrations)} en attente ({', '.join(migrations)}) : Pupitre affichera l'écran « Base » pour les passer » et
   « Migration du paquet : {migrations[-1] if migrations else '…'} n'est pas passée dans cette base ». **C'est l'état attendu** avant l'étape 5.
 
@@ -646,17 +660,13 @@ version `{version_en_ligne}`. Si une publication a eu lieu depuis le {quand}, fa
 
 1. Menu **Serveur › Forcer l'affichage des fichiers cachés**.
 2. Envoyer **le contenu** de `A_DEPOSER/` dans `/pierrebleuse/`, en écrasant.
-3. **FileZilla échouera sur {len(refuses)} page(s), en rouge : c'est attendu.** Ces pages ont été réécrites par la publication en ligne,
-   elles appartiennent à PHP et le compte FTP ne peut pas les écraser : {', '.join(f'`{r}`' for r in refuses) or '_aucune_'}. Ne rien
-   supprimer, ne pas insister : l'étape 2 les met en place. Tant que l'étape 2 n'est pas faite, le site reste exactement comme avant.
-   Si FileZilla n'échoue pas, les pages sont déjà en place : l'étape 2 le dira (« présents et identiques », pas de bouton).
+{filezilla_refus_correctif if refuses else filezilla_aucun}
 
 ### Étape 2 — Page de contrôle : mettre en place les pages
 
 `{destination}/pupitre/deploiement.php`, saisir la clé, « Lancer les contrôles ».
 
-- Section « Fichiers déposés » : « … identiques sur {n_manifeste}, {len(refuses)} différent(s) ». Cliquer « **Mettre en place ces {len(refuses)} fichier(s)** »,
-  puis « Relancer les contrôles » : « les {n_manifeste} fichiers sont présents et identiques ».
+{mise_en_place}
 - **Ne pas utiliser** « Télécharger une sauvegarde » (inutile ici, sans danger) ; la page n'offre aucun bouton qui écrive dans la base.
 
 ### Étape 3 — Supprimer les restes du dépôt précédent
