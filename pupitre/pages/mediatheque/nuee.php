@@ -82,7 +82,12 @@ $artiste = reglage('artiste_nom');
       <p><button type="button" class="bouton bouton--petit" data-nuee-densite-site>Revenir au réglage du site</button></p></div>
     <?= champ_choix('figure', 'Figure', ['auto' => 'Comme sur le site : les figures s\'enchaînent', 'traine' => 'Traîne : des filets qui s\'enroulent', 'masse' => 'Masse : un corps compact', 'voile' => 'Voile : une draperie', 'fil' => 'Fil'], 'auto', ['aide' => 'Le site enchaîne les figures de lui-même ; en imposer une fige le vol dans cette figure, le mouvement continue.']) ?>
 
-    <h2>Dans la médiathèque</h2>
+    <h2>Téléchargement et médiathèque</h2>
+    <fieldset class="champ"><legend>À chaque génération</legend>
+      <ul class="cases">
+        <li><label><input type="checkbox" name="telecharger" value="1" checked> Télécharger les fichiers <span class="discret">sur ce poste</span></label></li>
+        <li><label><input type="checkbox" name="ranger" value="1" checked> Les ranger dans la médiathèque</label></li>
+      </ul></fieldset>
     <?= champ('titre', 'Nom des fichiers rangés', 'Vol d\'étourneaux', ['max' => 120]) ?>
     <?= champ('credit', 'Crédit', '', ['max' => 255, 'aide' => 'Facultatif : qui créditer quand l\'image paraît.']) ?>
     <div class="actions"><button type="button" class="bouton bouton--plein" data-nuee-generer data-image="Générer les images" data-video="Enregistrer la vidéo"><?= icone('visuels') ?><span data-nuee-generer-texte>Générer les images</span></button></div>
@@ -100,10 +105,11 @@ $artiste = reglage('artiste_nom');
       </div>
       <p class="aide">Le vol se déroule comme sur le site, sans musique. Mettez en pause, ou déplacez le curseur, pour choisir l'instant des images ; une vidéo part de l'instant affiché. L'aperçu montre le premier format coché et, en carrousel, les coupes entre les images.</p>
     </div>
-    <div class="carte" data-nuee-resultats hidden>
+    <div class="carte atelier__resultats" data-nuee-resultats hidden>
       <h2>Fichiers générés</h2>
       <div class="gabarit__apercus atelier__liste" data-nuee-liste></div>
       <div class="actions"><button type="button" class="bouton bouton--sombre" data-nuee-ranger disabled><?= icone('medias') ?>Ranger dans la médiathèque</button></div>
+      <p class="aide">Chaque fichier se télécharge de nouveau par son bouton. « Ranger dans la médiathèque » sert à ce qui n'y est pas encore (case décochée, ou dépôt manqué).</p>
       <p class="aide" data-nuee-ranger-etat role="status" aria-live="polite"></p>
     </div>
   </div>

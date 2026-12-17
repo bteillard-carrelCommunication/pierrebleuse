@@ -297,11 +297,12 @@
     var DUREE_MIN = nombre('data-duree-min', 2), DUREE_MAX = nombre('data-duree-max', 60);
     var csrf = (document.querySelector('meta[name="csrf"]') || {}).content || '';
     var generTexte = generer ? (generer.querySelector('[data-nuee-generer-texte]') || generer) : null;
-    var instant = 8, enLecture = false, dernier = 0, occupe = false, resultats = [];
+    var instant = 8, enLecture = false, dernier = 0, occupe = false, resultats = [], messageGeneration = '';
 
     function champ(n) { return forme.querySelector('[name="' + n + '"]'); }
     function valeur(n) { var e = champ(n); return e ? String(e.value).trim() : ''; }
     function coche(n) { var e = forme.querySelector('[name="' + n + '"]:checked'); return e ? e.value : ''; }
+    function cochee(n) { var e = champ(n); return !!(e && e.checked); }
     function dire(t) { if (etat) etat.textContent = t || ''; }
     function direRanger(t) { if (rangerEtat) rangerEtat.textContent = t || ''; }
     function borne(v, a, b) { return Math.min(b, Math.max(a, v)); }
@@ -445,6 +446,7 @@
     function viderResultats() {
       resultats.forEach(function (r) { if (r.url) URL.revokeObjectURL(r.url); });
       resultats = [];
+      messageGeneration = '';
       while (liste.firstChild) liste.removeChild(liste.firstChild);
       direRanger('');
     }
@@ -476,7 +478,36 @@
       r.lien.href = r.url;
       r.lien.hidden = false;
       if (r.element.tagName === 'VIDEO') r.element.src = r.url;
-      if (resultats.every(function (x) { return !!x.blob; })) { if (ranger) ranger.disabled = false; occupe = false; if (generer) generer.disabled = false; }
+      toutPret();
+    }
+    function rate(r) { r.echec = true; r.lien.hidden = true; toutPret(); }
+    function toutPret() {
+      if (resultats.length && resultats.every(function (x) { return !!x.blob || !!x.echec; })) livrer();
+    }
+
+    /* ---------- une fois les fichiers produits : les télécharger et les ranger, selon les deux cases (cochées par défaut) ---------- */
+    function telecharger(r) {
+      var a = document.createElement('a');
+      a.href = r.url; a.download = r.nom; a.hidden = true;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    }
+    function livrer() {
+      var prets = resultats.filter(function (r) { return !!r.blob; });
+      var base = messageGeneration + resultats.filter(function (r) { return r.echec; }).map(function (r) { return ' ' + r.nom + ' : le fichier n\'a pas pu être produit.'; }).join('');
+      var tel = cochee('telecharger') && prets.length > 0, ran = cochee('ranger') && prets.length > 0;
+      // l'un après l'autre : un navigateur refuse plusieurs téléchargements lancés au même instant
+      if (tel) prets.forEach(function (r, i) { setTimeout(function () { telecharger(r); }, i * 400); });
+      var dl = !tel ? '' : prets.length > 1 ? ' Téléchargement des ' + prets.length + ' fichiers lancé (si le navigateur demande d\'autoriser plusieurs téléchargements, acceptez).' : ' Téléchargement lancé.';
+      if (bloc && bloc.scrollIntoView) bloc.scrollIntoView({ behavior: 'smooth', block: 'nearest' });   // les fichiers, à l'écran
+      // une nouvelle génération libère les fichiers d'avant : pas avant que le dernier téléchargement soit parti
+      if (!ran) { dire(base + dl); setTimeout(termine, tel ? (prets.length - 1) * 400 + 100 : 0); return; }
+      dire(base + dl + ' Rangement dans la médiathèque…');
+      rangerTout(prets, function (faits, erreurs) { dire(base + dl + ' ' + bilanRanger(faits, erreurs)); termine(); });
+    }
+    function termine() {
+      occupe = false;
+      if (generer) generer.disabled = false;
+      if (ranger) ranger.disabled = !resultats.some(function (r) { return r.blob && !r.media; });
     }
 
     function genererImages() {
@@ -497,11 +528,12 @@
           total++;
           var r = ajouterResultat({ element: t, transparent: !!fond.transparent, nom: nomFichier(f, fond, k, nf, 'png'), genre: 'image',
             legende: f.largeur + ' × ' + f.hauteur + (nf > 1 ? ' · ' + (k + 1) + '/' + nf : '') + (f.reseaux ? ' · ' + f.reseaux : '') });
-          t.toBlob(function (b) { if (b) pret(r, b); else { notes.push(r.nom + ' : le fichier PNG n\'a pas pu être produit'); r.lien.hidden = true; } }, 'image/png');
+          t.toBlob(function (b) { if (b) pret(r, b); else rate(r); }, 'image/png');
         });
       });
-      dire((total ? total + (total > 1 ? ' images générées' : ' image générée') + ' à ' + instant.toFixed(1).replace('.', ',') + ' s' : 'Rien n\'a été généré') + (notes.length ? '. ' + notes.join('. ') + '.' : '.'));
-      if (!total) { occupe = false; if (generer) generer.disabled = false; }
+      messageGeneration = (total ? total + (total > 1 ? ' images générées' : ' image générée') + ' à ' + instant.toFixed(1).replace('.', ',') + ' s' : 'Rien n\'a été généré') + (notes.length ? '. ' + notes.join('. ') + '.' : '.');
+      dire(messageGeneration);
+      if (!total) termine();
     }
 
     function genererVideo() {
@@ -533,11 +565,12 @@
         v.controls = true; v.muted = true; v.playsInline = true; v.setAttribute('preload', 'metadata');
         var res = ajouterResultat({ element: v, transparent: false, nom: nomFichier(f, fond, 0, 1, ext, depart), genre: 'video', type: r.type,
           legende: f.largeur + ' × ' + f.hauteur + ' · ' + d + ' s' + (f.reseaux ? ' · ' + f.reseaux : '') + ' · ' + ext.toUpperCase() });
-        pret(res, r.blob);
-        dire('Vidéo enregistrée : ' + d + ' s, ' + r.images + ' images, ' + (r.blob.size / 1048576).toFixed(1).replace('.', ',') + ' Mo (' + ext.toUpperCase() + (type.indexOf('mp4') < 0 ? ', ce navigateur ne produit pas de MP4' : '') + ').'
+        messageGeneration = 'Vidéo enregistrée : ' + d + ' s, ' + r.images + ' images, ' + (r.blob.size / 1048576).toFixed(1).replace('.', ',') + ' Mo (' + ext.toUpperCase() + (type.indexOf('mp4') < 0 ? ', ce navigateur ne produit pas de MP4' : '') + ').'
           + (notes.length ? ' ' + notes.join(' ; ').charAt(0).toUpperCase() + notes.join(' ; ').slice(1) + '.' : '')
-          + (atelier.getAttribute('data-ffmpeg') === '1' ? ' Rangée dans la médiathèque, elle est convertie en MP4 H.264 pour les réseaux.' : ' Le serveur n\'a pas ffmpeg : le fichier est rangé tel quel.'));
+          + (atelier.getAttribute('data-ffmpeg') === '1' ? ' Rangée dans la médiathèque, elle est convertie en MP4 H.264 pour les réseaux.' : ' Le serveur n\'a pas ffmpeg : le fichier est rangé tel quel.');
+        dire(messageGeneration);
         fin();
+        pret(res, r.blob);
       }, function (e) { dire(e && e.message ? e.message : 'L\'enregistrement a échoué.'); occupe = false; if (generer) generer.disabled = false; fin(); });
       function fin() { if (lecture) lecture.disabled = false; if (curseur) curseur.disabled = false; dessinerApercu(0); }
     }
@@ -554,16 +587,13 @@
       return window.fetch(atelier.getAttribute('data-ajax'), { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF': csrf }, body: fd })
         .then(function (rep) { return rep.json().then(function (j) { if (!rep.ok || !j.ok) throw new Error(j.erreur || 'Le dépôt a échoué.'); return j; }); });
     }
-    if (ranger) ranger.addEventListener('click', function () {
-      var a_faire = resultats.filter(function (r) { return r.blob && !r.media; });
-      if (!a_faire.length) { direRanger('Rien à ranger : générez d\'abord.'); return; }
-      ranger.disabled = true;
+    function bilanRanger(faits, erreurs) {
+      return (faits ? faits + (faits > 1 ? ' fichiers rangés dans la médiathèque' : ' fichier rangé dans la médiathèque') : 'Rien n\'a été rangé') + (erreurs.length ? '. ' + erreurs.join(' ') : '.');
+    }
+    function rangerTout(a_faire, ensuite) {
+      if (ranger) ranger.disabled = true;
       var faits = 0, erreurs = [], suite = function (i) {
-        if (i >= a_faire.length) {
-          ranger.disabled = erreurs.length === 0;
-          direRanger((faits ? faits + (faits > 1 ? ' fichiers rangés dans la médiathèque' : ' fichier rangé dans la médiathèque') : 'Rien n\'a été rangé') + (erreurs.length ? '. ' + erreurs.join(' ') : '.'));
-          return;
-        }
+        if (i >= a_faire.length) { direRanger(bilanRanger(faits, erreurs)); ensuite(faits, erreurs); return; }
         var r = a_faire[i];
         direRanger('Dépôt ' + (i + 1) + ' sur ' + a_faire.length + '…');
         envoyer(r).then(function (j) {
@@ -579,6 +609,14 @@
         }, function (e) { erreurs.push(r.nom + ' : ' + (e && e.message ? e.message : 'échec.')); suite(i + 1); });
       };
       suite(0);
+    }
+    if (ranger) ranger.addEventListener('click', function () {
+      if (occupe) return;
+      var a_faire = resultats.filter(function (r) { return r.blob && !r.media; });
+      if (!a_faire.length) { direRanger('Rien à ranger : générez d\'abord.'); return; }
+      occupe = true;
+      if (generer) generer.disabled = true;
+      rangerTout(a_faire, termine);
     });
 
     /* ---------- départ ---------- */

@@ -31,9 +31,11 @@ const NOTES_DE_VERSION = [
             'Fiche du concert, « Rouvrir la zone (nouveau lien) » : la zone rouvre sous une nouvelle adresse, à transmettre ; Concerts › Espaces médias en rouvre plusieurs d\'un coup.',
             'Visuels de la nuée, couleur des points : « Automatique » (clairs sur un fond sombre, comme sur le site ; sombres sur un fond clair), ou une couleur choisie au sélecteur, sur tout fond et sans fond.',
             'Visuels de la nuée : un avertissement paraît quand la couleur des points est trop proche de celle du fond.',
+            'Visuels de la nuée : « Générer les images » (ou « Enregistrer la vidéo ») télécharge les fichiers et les range dans la médiathèque d\'un même geste ; deux cases, cochées par défaut, le règlent.',
             'Visuels de la nuée, nombre de points : un curseur de 2 000 à 250 000 points, au réglage du site par défaut (23 000) ; « Revenir au réglage du site » le remet. Il vaut pour les images comme pour les vidéos, sans rien changer au site.',
         ],
         'corrections' => [
+            'Visuels de la nuée : après « Générer », rien ne semblait se passer : les fichiers paraissaient plus haut, hors de l\'écran, sans téléchargement ni rangement. Ils viennent maintenant à l\'écran.',
             'Zones de dépôt : sur la page en anglais et dans le mail anglais, les tailles s\'écrivent en MB, plus en Mo.',
         ],
     ],

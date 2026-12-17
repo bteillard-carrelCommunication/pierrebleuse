@@ -1025,6 +1025,7 @@ textarea.code { font: 400 0.8rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consol
 .atelier__instant input { width: 100%; margin: 0; }
 .atelier__transport output { min-width: 4.5rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--texte); }
 .atelier__liste { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+.atelier__resultats { scroll-margin-top: calc(var(--tete-hauteur) + 1rem); }   /* amené à l'écran après « Générer », sous la barre du haut */
 .atelier__resultat canvas, .atelier__resultat video { display: block; width: 100%; height: auto; border-radius: var(--r-sm, 6px); border: 1px solid var(--trait); background: #060b16; }
 .atelier__telecharger { margin-top: 0.4rem; width: 100%; justify-content: center; }
 .atelier__media { display: block; margin-top: 0.3rem; font-size: var(--t-xs); text-align: center; }

@@ -20,8 +20,10 @@ créés puis retirés ; les médias et le modèle rangés par l'essai sont suppr
   5. le modèle de publication : la case « vol d'étourneaux » montre le curseur d'instant et change l'aperçu ; un modèle d'essai
      enregistré avec ce fond le garde (fond_nuee, fond_nuee_t) et le remontre ;
   6. les droits : l'éditeur ouvre l'atelier, l'agent non (403) ; moteur-site.php ne sert que les deux scripts de la nuée.
+  Depuis le 17/12/2026, « Générer » télécharge et range d'un geste (deux cases cochées par défaut) : le téléchargement réel est
+  relevé dans un dossier d'essai (Browser.setDownloadBehavior), le rangement en base ; le bloc des fichiers vient à l'écran.
 """
-import json, os, secrets, subprocess, sys, time, urllib.parse
+import json, os, secrets, shutil, subprocess, sys, tempfile, time, urllib.parse
 
 RACINE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(RACINE, 'outils'))
@@ -176,6 +178,22 @@ def generer(c, delai=20):
     return c.js(RESULTATS) or []
 
 
+def range_auto(c, delai=60):
+    """Attend la fin du rangement lancé par « Générer » (case cochée) ; rend l'état sous le bouton."""
+    attendre(c, "/rangé|Rien n'a été rangé/.test((document.querySelector('[data-nuee-etat]') || {}).textContent || '')", delai)
+    return etat(c)
+
+
+def telecharges(dossier, noms, delai=8):
+    """Les fichiers arrivés dans le dossier de téléchargement (Chrome écrit un .crdownload, puis renomme)."""
+    fin = time.time() + delai
+    while time.time() < fin:
+        if all(os.path.isfile(os.path.join(dossier, n)) for n in noms):
+            break
+        time.sleep(0.25)
+    return [n for n in noms if os.path.isfile(os.path.join(dossier, n))]
+
+
 def ranger(c, delai=60):
     cliquer(c, '[data-nuee-ranger]')
     attendre(c, "/rang|Rien/.test((document.querySelector('[data-nuee-ranger-etat]') || {}).textContent || '')", delai)
@@ -189,6 +207,15 @@ def main():
     try:
         with Chrome(taille=(1440, 1000)) as c:
             connecter(c, 'pilote')
+            dl = tempfile.mkdtemp(prefix='nuee-dl-')
+            dl_ok = False
+            for methode in ('Browser.setDownloadBehavior', 'Page.setDownloadBehavior'):
+                try:
+                    c.cmd(methode, behavior='allow', downloadPath=dl)
+                    dl_ok = True
+                    break
+                except RuntimeError:
+                    pass
 
             print('1. La page')
             aller(c, 'nuee')
@@ -211,8 +238,21 @@ def main():
             verifier(c.js('document.querySelector("[data-nuee-temps]").textContent') == '10,0 s', 'le curseur choisit l\'instant : 10,0 s')
 
             print('2. Les images')
+            verifier(c.js('document.querySelector(\'[name="telecharger"]\').checked && document.querySelector(\'[name="ranger"]\').checked'), 'les cases « Télécharger les fichiers » et « Les ranger dans la médiathèque » sont cochées par défaut')
+            remplir(c, {'titre': JETON + '-auto', 'credit': ''})
             res = generer(c)
             verifier(len(res) == 1 and res[0]['w'] == 1080 and res[0]['h'] == 1350 and res[0]['pret'], 'une image 1080 × 1350, prête à télécharger (%s)' % json.dumps(res))
+            texte = range_auto(c)
+            verifier('1 image générée' in texte and 'Téléchargement lancé' in texte and '1 fichier rangé dans la médiathèque' in texte, 'un seul clic : générée, téléchargée et rangée, dit sous le bouton : « %s »' % texte)
+            if dl_ok:
+                verifier(res and telecharges(dl, [res[0]['nom']]) == [res[0]['nom']], 'le fichier est téléchargé sous son nom (%s)' % (res and res[0]['nom']))
+            else:
+                print('  (ce Chrome ne règle pas les téléchargements : le fichier téléchargé n\'est pas relevé)')
+            auto = json.loads(php('echo json_encode(bd_lignes("SELECT type, mime, largeur, hauteur FROM medias WHERE titre = ?", [%s]));' % json.dumps(JETON + '-auto')))
+            verifier(len(auto) == 1 and auto[0]['mime'] == 'image/png' and int(auto[0]['largeur']) == 1080, 'en base : l\'image est dans la médiathèque, sans autre geste (%s)' % json.dumps(auto))
+            verifier(c.js('(function(){var q=document.querySelector("[data-nuee-resultats]").getBoundingClientRect(); return q.top >= 0 && q.top < innerHeight - 100;})()'), 'le bloc « Fichiers générés » est venu à l\'écran')
+            verifier(c.js('document.querySelector("[data-nuee-ranger]").disabled') and res and c.js('!!document.querySelector("[data-nuee-liste] .atelier__media")'), 'le fichier renvoie à sa fiche ; « Ranger » n\'a plus rien à faire (désactivé)')
+            decocher(c, 'ranger', '1')                              # la suite des essais d'images ne remplit pas la médiathèque
             verifier(res and res[0]['nom'].endswith('-site-1080x1350-t10s.png'), 'nommée d\'après le fond, le format et l\'instant : %s' % (res and res[0]['nom']))
             p = c.js(PIXELS + '("[data-nuee-liste] canvas")')
             verifier(p and p['clairs'] > 2000 and p['sombres'] > p['clairs'] and p['a0'] == 0, 'fond du site : opaque, des points clairs sur fond sombre (%s pixels clairs)' % (p and p['clairs']))
@@ -281,6 +321,11 @@ def main():
             decocher(c, 'libre', '1'); choisir(c, 'format', '1080x1350')
             remplir(c, {'carrousel': '3'}); res = generer(c)
             verifier(len(res) == 3 and all(r['w'] == 1080 and r['h'] == 1350 for r in res), 'carrousel de 3 : trois images 1080 × 1350')
+            if dl_ok:
+                noms = [r['nom'] for r in res]
+                verifier(telecharges(dl, noms) == noms, 'les trois fichiers du carrousel sont téléchargés, l\'un après l\'autre')
+            attendre(c, '!document.querySelector("[data-nuee-generer]").disabled', 5)
+            verifier('médiathèque' not in etat(c) and not c.js('document.querySelector("[data-nuee-ranger]").disabled'), 'case « ranger » décochée : rien n\'est rangé, le bouton « Ranger dans la médiathèque » reste offert')
             verifier(res and [r['nom'] for r in res] == ['%s-site-1080x1350-%d-sur-3-t10s.png' % (res[0]['nom'].split('-site-')[0], k) for k in (1, 2, 3)], 'nommées 1-sur-3, 2-sur-3, 3-sur-3')
             cont = c.js('''(function(){ var inst = parseFloat(document.querySelector('[data-nuee-instant]').value), fond = document.querySelector('[data-nuee-atelier]').getAttribute('data-fond-site');
               var full = NueeVisuel.image({largeur: 3240, hauteur: 1350, cadrage: [0.6, 0.4], figure: 'auto', instant: inst, fond: {couleur: fond}});
@@ -315,6 +360,7 @@ def main():
             verifier(c.js('!document.querySelector("[data-si-video]").hidden && document.querySelector("[data-si-image]").hidden'), 'en vidéo : la durée apparaît, le carrousel disparaît')
             verifier(c.js('document.querySelector("[data-nuee-generer-texte]").textContent') == 'Enregistrer la vidéo', 'le bouton dit « Enregistrer la vidéo »')
             decocher(c, 'format', '1080x1350'); choisir(c, 'format', '1280x720'); remplir(c, {'duree': '2', 'titre': JETON + '-video'})
+            choisir(c, 'ranger', '1')                               # la vidéo : téléchargée et rangée d'un geste
             if c.js('!!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream)'):
                 cliquer(c, '[data-nuee-generer]')
                 attendre(c, "/Vidéo enregistrée|échou|interrompu|ne sait pas|aucun format/.test((document.querySelector('[data-nuee-etat]') || {}).textContent || '')", 30)
@@ -322,8 +368,10 @@ def main():
                 verifier(len(res) == 1 and res[0]['tag'] == 'VIDEO' and res[0]['pret'] and 'Vidéo enregistrée' in etat(c), 'une vidéo de 2 s enregistrée : « %s »' % etat(c)[:120])
                 verifier(res and res[0]['nom'].split('.')[-1] in ('mp4', 'webm') and '-1280x720-t30s.' in res[0]['nom'], 'nommée au format 1280 × 720 et à l\'instant de départ, .mp4 ou .webm : %s' % (res and res[0]['nom']))
                 verifier(abs(float(c.js('document.querySelector("[data-nuee-instant]").value')) - 32) < 1.0, 'l\'instant a avancé de la durée de la vidéo (30 → ~32 s)')
-                texte = ranger(c, 90)
-                verifier('1 fichier rangé' in texte, 'la vidéo est rangée : « %s »' % texte)
+                texte = range_auto(c, 90)
+                verifier('1 fichier rangé' in texte, 'la vidéo est rangée sans autre geste : « %s »' % texte)
+                if dl_ok and res:
+                    verifier(telecharges(dl, [res[0]['nom']]) == [res[0]['nom']], 'la vidéo est téléchargée (%s)' % res[0]['nom'])
                 v = json.loads(php('echo json_encode(bd_ligne("SELECT id, type, mime, fichier, taille FROM medias WHERE titre = ?", [%s]));' % json.dumps(JETON + '-video')) or 'null')
                 verifier(v and v['type'] == 'video' and int(v['taille']) > 1000, 'en base : une vidéo (%s)' % json.dumps(v))
                 if v:
@@ -371,6 +419,8 @@ def main():
         print(php('foreach (bd_lignes("SELECT id FROM medias WHERE titre LIKE ?", [%s]) as $m) { $e = media_supprimer((int) $m["id"]); echo $e ? "média " . $m["id"] . " : " . $e . "\\n" : ""; }'
                   ' bd_requete("DELETE FROM modeles_publication WHERE nom = ?", [%s]); echo "nettoyage fait";' % (json.dumps(JETON + '%'), json.dumps(JETON))))
         comptes('retirer')
+        if 'dl' in locals():
+            shutil.rmtree(dl, ignore_errors=True)
     print()
     if echecs:
         print('%d ÉCHEC(S) :' % len(echecs))
