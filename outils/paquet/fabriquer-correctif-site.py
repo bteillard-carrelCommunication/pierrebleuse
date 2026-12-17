@@ -332,10 +332,11 @@ def main():
     # les copies de reprise du paquet précédent restées en ligne : à supprimer (elles portent des contenus du poste)
     fantomes = list(retires)
     if args.precedent:
+        if not (Path(args.precedent) / 'A_DEPOSER').is_dir():
+            sys.exit(f'{args.precedent} : ce n\'est pas un paquet (pas de dossier A_DEPOSER).')
         ancienne = Path(args.precedent) / 'A_DEPOSER' / 'pupitre' / 'deploy' / 'reprise'
-        if not ancienne.is_dir():
-            sys.exit(f'{ancienne} : pas de copies de reprise dans ce paquet.')
-        for x in sorted(ancienne.iterdir()):
+        # un paquet sans page (Pupitre seul) n'a déposé aucune copie de reprise : rien à nettoyer
+        for x in (sorted(ancienne.iterdir()) if ancienne.is_dir() else []):
             if x.is_dir() and not any(r.startswith(x.name + '/') for r in reprise):
                 fantomes.append(f'pupitre/deploy/reprise/{x.name}')
             elif x.is_dir():
