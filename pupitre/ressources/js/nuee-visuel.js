@@ -18,6 +18,11 @@
    (« difference ») : des points sombres, sinon il serait invisible. Sans fond : PNG transparent, l'alpha de chaque
    point vaut sa lumière, le fichier se pose sur une image sombre comme sur le site.
 
+   Couleur des points (1.12) : « automatique » (ce qui précède), ou une couleur choisie. Le moteur n'est pas touché : la
+   nuée rendue sert de masque (sa lumière, de 0 à 1), et chaque pixel devient fond × (1 − masque) + couleur × masque, par
+   des opérations de composition du canvas (aussi pour la vidéo, image par image). Sans fond : la couleur, et l'alpha du
+   masque. Nombre de points (1.12) : le réglage « densite » du site (js/parametres.js), remplacé pour ce rendu seulement.
+
    Vidéo : enregistrement en direct (MediaRecorder) du vol qui se déroule à l'horloge réelle pendant la durée
    demandée ; l'onglet doit rester visible. Le serveur convertit en MP4 H.264 quand ffmpeg y est (ajax/nuee.php).
    Une vidéo n'a pas de transparence : « sans fond » devient fond noir.
@@ -54,16 +59,31 @@
     return { x: (L - w) * fx, y: (H - h) * fy, w: w, h: h };
   }
 
+  /* Les réglages du moteur : ceux du site (valeurs par défaut des visiteurs) ; densite, si elle est donnée, remplace le nombre
+     de points, borné comme sur le site. */
+  function parametres(densite) {
+    var p = P.defauts();
+    if (typeof densite === 'number' && isFinite(densite) && densite > 0) p.densite = typeof P.borner === 'function' ? P.borner('densite', densite) : densite;
+    return p;
+  }
+  /* Le nombre de points du site et ses bornes : { defaut, min, max }. */
+  function densiteSite() {
+    var d = null;
+    if (P && P.DEFS) for (var i = 0; i < P.DEFS.length; i++) if (P.DEFS[i].id === 'densite') d = P.DEFS[i];
+    return { defaut: d ? d.defaut : 23000, min: d ? d.min : 2000, max: d ? d.max : 250000 };
+  }
+
   /* Dessine la nuée dans le canvas du moteur, au format demandé.
      o : largeur, hauteur (px), cadrage [fx, fy], figure ('auto', 'traine', 'masse', 'voile', 'fil'), mur (instant du programme
-     autonome, en secondes), dt (secondes écoulées depuis l'image précédente : 0 pour une image fixe). Rend le canvas du moteur, qui
-     peut être plus petit que demandé (garde-fou mémoire du moteur, ~9 Mpx) : on le recopie toujours à l'échelle. */
+     autonome, en secondes), dt (secondes écoulées depuis l'image précédente : 0 pour une image fixe), densite (nombre de points ;
+     absent : celui du site). Rend le canvas du moteur, qui peut être plus petit que demandé (garde-fou mémoire du moteur, ~9 Mpx) :
+     on le recopie toujours à l'échelle. */
   function rendre(o) {
     var m = creer();
     if (!m) return null;
     var L = Math.max(1, Math.round(o.largeur)), H = Math.max(1, Math.round(o.hauteur));
     m.layout({ largeur: L, hauteur: H, dpr: 1, rectImage: cadre(L, H, o.cadrage) });
-    m.frame({ mur: o.mur || 0, dt: o.dt || 0, sources: [], scroll: { v: 0 }, params: P.defauts(), figure: o.figure || 'auto', reduit: false });
+    m.frame({ mur: o.mur || 0, dt: o.dt || 0, sources: [], scroll: { v: 0 }, params: parametres(o.densite), figure: o.figure || 'auto', reduit: false });
     return toile;
   }
 
@@ -77,14 +97,64 @@
     var c = rvb(hex).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   }
+  /* Le contraste entre deux couleurs (WCAG) : 1 (identiques) à 21 (noir et blanc). */
+  function contraste(a, b) {
+    var la = luminance(a), lb = luminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
   /* 'lumiere' : le vol éclaire le fond (le site) ; 'encre' : il s'y imprime en sombre (fond clair) ; 'alpha' : sans fond */
   function mode(fond) {
     if (!fond || fond.transparent) return 'alpha';
     return luminance(fond.couleur) > 0.45 ? 'encre' : 'lumiere';
   }
-  /* Recopie la nuée rendue (toile) dans un contexte 2D de L × H, sur le fond demandé. Le contexte reçoit tout le dessin : fond compris. */
+  /* un canvas de travail, gardé d'un dessin à l'autre (la vidéo en redessine trente par seconde) */
+  var travaux = {};
+  function travail(nom, L, H) {
+    var c = travaux[nom] || (travaux[nom] = document.createElement('canvas'));
+    if (c.width !== L || c.height !== H) { c.width = L; c.height = H; }
+    return c;
+  }
+  /* La nuée rendue, en gris : sa lumière, de noir (rien) à blanc (cœur saturé). */
+  function masque(L, H) {
+    var m = travail('masque', L, H), mx = m.getContext('2d');
+    mx.globalCompositeOperation = 'source-over';
+    mx.fillStyle = '#000000'; mx.fillRect(0, 0, L, H);
+    mx.drawImage(toile, 0, 0, L, H);
+    mx.globalCompositeOperation = 'saturation';                         // saturation nulle : le gris de même luminosité
+    mx.fillStyle = '#808080'; mx.fillRect(0, 0, L, H);
+    mx.globalCompositeOperation = 'source-over';
+    return m;
+  }
+  /* Points d'une couleur choisie : fond × (1 − masque) + couleur × masque. Sans fond : la couleur, l'alpha du masque. */
+  function peindreColore(x, L, H, fond) {
+    var m = masque(L, H);
+    if (fond.transparent) {
+      x.globalCompositeOperation = 'source-over';
+      x.clearRect(0, 0, L, H);
+      x.drawImage(m, 0, 0);
+      var d = x.getImageData(0, 0, L, H), p = d.data, k = rvb(fond.points), i;
+      for (i = 0; i < p.length; i += 4) { p[i + 3] = p[i]; p[i] = k[0]; p[i + 1] = k[1]; p[i + 2] = k[2]; }
+      x.putImageData(d, 0, 0);
+      return;
+    }
+    var c = travail('couleur', L, H), cx = c.getContext('2d');
+    cx.globalCompositeOperation = 'source-over';
+    cx.fillStyle = fond.points; cx.fillRect(0, 0, L, H);
+    cx.globalCompositeOperation = 'multiply'; cx.drawImage(m, 0, 0);   // couleur × masque
+    cx.globalCompositeOperation = 'source-over';
+    x.globalCompositeOperation = 'source-over';
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, L, H);
+    x.globalCompositeOperation = 'difference'; x.drawImage(m, 0, 0);    // 1 − masque
+    x.globalCompositeOperation = 'multiply';
+    x.fillStyle = fond.couleur; x.fillRect(0, 0, L, H);                 // fond × (1 − masque)
+    x.globalCompositeOperation = 'lighter'; x.drawImage(c, 0, 0);       // + couleur × masque
+    x.globalCompositeOperation = 'source-over';
+  }
+  /* Recopie la nuée rendue (toile) dans un contexte 2D de L × H, sur le fond demandé. Le contexte reçoit tout le dessin : fond compris.
+     fond : { couleur: '#rrggbb' } ou { transparent: true }, et points : '#rrggbb' (une couleur choisie) ou rien (automatique). */
   function peindre(x, L, H, fond) {
     if (!toile) return;
+    if (fond && /^#[0-9a-fA-F]{6}$/.test(fond.points || '')) { peindreColore(x, L, H, fond); return; }
     var m = mode(fond);
     x.globalCompositeOperation = 'source-over';
     if (m === 'alpha') {
@@ -115,9 +185,10 @@
   }
 
   /* ---------- images ---------- */
-  /* Une image fixe : o = largeur, hauteur, cadrage, figure, instant (s), fond ({transparent: true} ou {couleur: '#rrggbb'}). Rend un canvas 2D. */
+  /* Une image fixe : o = largeur, hauteur, cadrage, figure, instant (s), densite, fond ({transparent: true} ou {couleur: '#rrggbb'},
+     et points). Rend un canvas 2D. */
   function image(o) {
-    if (!rendre({ largeur: o.largeur, hauteur: o.hauteur, cadrage: o.cadrage, figure: o.figure, mur: o.instant, dt: 0 })) return null;
+    if (!rendre({ largeur: o.largeur, hauteur: o.hauteur, cadrage: o.cadrage, figure: o.figure, mur: o.instant, dt: 0, densite: o.densite })) return null;
     var c = document.createElement('canvas');
     c.width = Math.round(o.largeur); c.height = Math.round(o.hauteur);
     peindre(c.getContext('2d'), c.width, c.height, o.fond);
@@ -152,7 +223,7 @@
     return '';
   }
   function debit(L, H) { return Math.round(Math.min(2.4e7, Math.max(4e6, L * H * 5))); }
-  /* Enregistre le vol en direct : o = largeur, hauteur, cadrage, figure, fond ({couleur}), instant (départ, s), duree (s),
+  /* Enregistre le vol en direct : o = largeur, hauteur, cadrage, figure, densite, fond ({couleur, points}), instant (départ, s), duree (s),
      surImage(canvas, ecoule, duree) appelé à chaque image. Promesse : { blob, type ('video/mp4' ou 'video/webm'), instantFin, images }. */
   function enregistrer(o) {
     return new Promise(function (resoudre, rejeter) {
@@ -162,7 +233,7 @@
       if (!creer()) { rejeter(new Error(raison)); return; }
       var L = Math.round(o.largeur), H = Math.round(o.hauteur), c = document.createElement('canvas');
       c.width = L; c.height = H;
-      var x = c.getContext('2d'), fondVideo = o.fond && !o.fond.transparent ? o.fond : { couleur: '#000000' };
+      var x = c.getContext('2d'), fondVideo = o.fond && !o.fond.transparent ? o.fond : { couleur: '#000000', points: o.fond && o.fond.points };
       var rec;
       try { rec = new MediaRecorder(c.captureStream(30), { mimeType: type, videoBitsPerSecond: debit(L, H) }); }
       catch (e) { rejeter(new Error('L\'enregistrement ne peut pas démarrer dans ce navigateur.')); return; }
@@ -184,13 +255,13 @@
         if (dernier === null) { dernier = now; debut = now; }
         var dt = Math.min(0.25, Math.max(0, (now - dernier) / 1000));
         dernier = now; mur += dt;
-        rendre({ largeur: L, hauteur: H, cadrage: o.cadrage, figure: o.figure, mur: mur, dt: dt });
+        rendre({ largeur: L, hauteur: H, cadrage: o.cadrage, figure: o.figure, mur: mur, dt: dt, densite: o.densite });
         peindre(x, L, H, fondVideo); n++;
         if (o.surImage) o.surImage(c, (now - debut) / 1000, o.duree);
         if (now - debut >= o.duree * 1000) { terminer(null); return; }
         requestAnimationFrame(imageSuivante);
       }
-      rendre({ largeur: L, hauteur: H, cadrage: o.cadrage, figure: o.figure, mur: mur, dt: 0 });     // une première image, pour que le flux en ait une
+      rendre({ largeur: L, hauteur: H, cadrage: o.cadrage, figure: o.figure, mur: mur, dt: 0, densite: o.densite });     // une première image, pour que le flux en ait une
       peindre(x, L, H, fondVideo);
       rec.start(1000);
       requestAnimationFrame(imageSuivante);
@@ -200,15 +271,17 @@
   window.NueeVisuel = {
     FOCAL_SITE: FOCAL_SITE, IMAGE: IMAGE,
     disponible: function () { return creer() ? '' : raison; },
-    mode: mode, rendre: rendre, peindre: peindre, image: image, fond: fond, tranches: tranches, enregistrer: enregistrer, typeVideo: typeVideo
+    mode: mode, rendre: rendre, peindre: peindre, image: image, fond: fond, tranches: tranches, enregistrer: enregistrer, typeVideo: typeVideo,
+    contraste: contraste, densiteSite: densiteSite
   };
 
   /* ==========================================================================
      L'atelier : [data-nuee-atelier]. Attributs : data-fond-site (couleur du site), data-ajax (ajax/nuee.php), data-nom (début du nom des
      fichiers), data-cote-max, data-surface-max (px² d'une image, carrousel compris), data-carrousel-max, data-duree-min, data-duree-max.
-     Formulaire [data-nuee-forme] : fond (site | noir | blanc | transparent | hex), fond_hex, format (cases, data-largeur, data-hauteur,
-     data-reseaux), libre (case), largeur, hauteur, carrousel, cadrage_x, cadrage_y (0 à 100), figure, genre (image | video), duree,
-     titre, credit. Aperçu : canvas [data-nuee-apercu], [data-nuee-lecture] (lecture / pause), [data-nuee-instant] (curseur), [data-nuee-temps],
+     Formulaire [data-nuee-forme] : fond (site | noir | blanc | transparent | hex), fond_hex, points (auto | couleur), points_hex,
+     format (cases, data-largeur, data-hauteur, data-reseaux), libre (case), largeur, hauteur, carrousel, cadrage_x, cadrage_y (0 à 100),
+     densite (curseur de 0 à 1000, en échelle logarithmique des bornes du site), figure, genre (image | video), duree, titre, credit.
+     [data-nuee-points-alerte] : la couleur des points trop proche du fond ; [data-nuee-densite-valeur], [data-nuee-densite-site]. Aperçu : canvas [data-nuee-apercu], [data-nuee-lecture] (lecture / pause), [data-nuee-instant] (curseur), [data-nuee-temps],
      [data-nuee-etat]. Résultats : [data-nuee-resultats] (le bloc), [data-nuee-liste], [data-nuee-ranger], [data-nuee-ranger-etat].
      ========================================================================== */
   Array.prototype.forEach.call(document.querySelectorAll('[data-nuee-atelier]'), function (atelier) {
@@ -244,13 +317,40 @@
     }
 
     /* ---------- ce que le formulaire demande ---------- */
-    function fondChoisi() {
+    function fondSeul() {
       var f = coche('fond');
       if (f === 'transparent') return { transparent: true, cle: 'sans-fond' };
       if (f === 'noir') return { couleur: '#000000', cle: 'noir' };
       if (f === 'blanc') return { couleur: '#ffffff', cle: 'blanc' };
       if (f === 'hex') { var h = valeur('fond_hex'); return { couleur: /^#[0-9a-fA-F]{6}$/.test(h) ? h.toLowerCase() : '#000000', cle: 'couleur' }; }
       return { couleur: atelier.getAttribute('data-fond-site') || '#060b16', cle: 'site' };
+    }
+    /* la couleur des points : '#rrggbb' choisie, ou '' (automatique : clairs sur un fond sombre, sombres sur un fond clair) */
+    function points() {
+      if (coche('points') !== 'couleur') return '';
+      var h = valeur('points_hex');
+      return /^#[0-9a-fA-F]{6}$/.test(h) ? h.toLowerCase() : '';
+    }
+    function fondChoisi() {
+      var f = fondSeul(), p = points();
+      if (p) { f.points = p; f.cle += '-points-' + p.slice(1); }
+      return f;
+    }
+    /* le nombre de points : un curseur de 0 à 1000, en échelle logarithmique entre les bornes du site (le réglage du site, 23 000,
+       tombe vers le milieu ; les grands nombres restent à portée sans écraser les petits) */
+    var DENSITE = window.NueeVisuel.densiteSite();
+    function versNombre(t) { var n = DENSITE.min * Math.pow(DENSITE.max / DENSITE.min, borne(t, 0, 1000) / 1000); return borne(Math.round(n / 1000) * 1000, DENSITE.min, DENSITE.max); }
+    function versCurseur(n) { return Math.round(1000 * Math.log(borne(n, DENSITE.min, DENSITE.max) / DENSITE.min) / Math.log(DENSITE.max / DENSITE.min)); }
+    function densite() { var e = champ('densite'); return e ? versNombre(parseFloat(e.value)) : DENSITE.defaut; }
+    function majDensite() {
+      var n = densite(), sortie = atelier.querySelector('[data-nuee-densite-valeur]'), site = atelier.querySelector('[data-nuee-densite-site]');
+      if (sortie) sortie.textContent = n.toLocaleString('fr-FR') + ' points' + (n === DENSITE.defaut ? ', comme sur le site' : '');
+      if (site) site.disabled = n === DENSITE.defaut;
+    }
+    /* la couleur des points trop proche du fond : le vol se verrait à peine */
+    function majAlertePoints() {
+      var a = atelier.querySelector('[data-nuee-points-alerte]'), f = fondSeul(), p = points();
+      if (a) a.hidden = !(p && !f.transparent && window.NueeVisuel.contraste(p, f.couleur) < 1.6);
     }
     function formatsChoisis() {
       var l = [];
@@ -277,7 +377,7 @@
       var k = Math.min(1, 1200 / L, 520 / H), l = Math.max(1, Math.round(L * k)), h = Math.max(1, Math.round(H * k));
       if (apercu.width !== l || apercu.height !== h) { apercu.width = l; apercu.height = h; }
       var x = apercu.getContext('2d');
-      window.NueeVisuel.rendre({ largeur: l, hauteur: h, cadrage: cadrage(), figure: figure(), mur: instant, dt: dt });
+      window.NueeVisuel.rendre({ largeur: l, hauteur: h, cadrage: cadrage(), figure: figure(), mur: instant, dt: dt, densite: densite() });
       window.NueeVisuel.peindre(x, l, h, fond);
       if (n > 1) {                                                        // les coupes du carrousel
         x.save(); x.globalCompositeOperation = 'source-over'; x.fillStyle = 'rgba(255, 255, 255, 0.55)';
@@ -311,7 +411,15 @@
     if (curseur) curseur.addEventListener('input', function () { pause(); instant = parseFloat(curseur.value) || 0; dessinerApercu(0); majTemps(); });
     forme.addEventListener('input', function (e) {
       var n = e.target && e.target.name;
-      if (n === 'genre' || n === 'libre' || n === 'format') montrerSelon();
+      if (n === 'genre' || n === 'libre' || n === 'format' || n === 'points') montrerSelon();
+      if (n === 'densite') majDensite();
+      if (!enLecture) dessinerApercu(0);
+    });
+    var versSite = atelier.querySelector('[data-nuee-densite-site]');
+    if (versSite) versSite.addEventListener('click', function () {
+      var e = champ('densite');
+      if (e) e.value = String(versCurseur(DENSITE.defaut));
+      majDensite();
       if (!enLecture) dessinerApercu(0);
     });
     forme.addEventListener('change', function () { montrerSelon(); if (!enLecture) dessinerApercu(0); });
@@ -324,6 +432,8 @@
       Array.prototype.forEach.call(atelier.querySelectorAll('[data-si-image]'), function (e) { e.hidden = video; });
       Array.prototype.forEach.call(atelier.querySelectorAll('[data-si-libre]'), function (e) { e.hidden = !(libre && libre.checked); });
       Array.prototype.forEach.call(atelier.querySelectorAll('[data-si-hex]'), function (e) { e.hidden = fond !== 'hex'; });
+      Array.prototype.forEach.call(atelier.querySelectorAll('[data-si-points]'), function (e) { e.hidden = coche('points') !== 'couleur'; });
+      majAlertePoints();
       if (generTexte) generTexte.textContent = video ? (generer.getAttribute('data-video') || 'Enregistrer la vidéo') : (generer.getAttribute('data-image') || 'Générer les images');
     }
 
@@ -376,11 +486,11 @@
       if (generer) generer.disabled = true;
       if (ranger) ranger.disabled = true;
       viderResultats();
-      var fond = fondChoisi(), cadr = cadrage(), fig = figure(), n = carrousel(), notes = [], total = 0;
+      var fond = fondChoisi(), cadr = cadrage(), fig = figure(), n = carrousel(), dens = densite(), notes = [], total = 0;
       fmts.forEach(function (f) {
         var nMax = Math.max(1, Math.floor(SURFACE_MAX / (f.largeur * f.hauteur))), nf = Math.min(n, nMax);
         if (nf < n) notes.push(f.largeur + ' × ' + f.hauteur + ' : ' + nf + ' images au plus dans un carrousel (limite de taille), au lieu de ' + n);
-        var c = window.NueeVisuel.image({ largeur: f.largeur * nf, hauteur: f.hauteur, cadrage: cadr, figure: fig, instant: instant, fond: fond });
+        var c = window.NueeVisuel.image({ largeur: f.largeur * nf, hauteur: f.hauteur, cadrage: cadr, figure: fig, instant: instant, fond: fond, densite: dens });
         if (!c) { notes.push(f.largeur + ' × ' + f.hauteur + ' : le rendu a échoué'); return; }
         var parts = nf > 1 ? window.NueeVisuel.tranches(c, nf) : [c];
         parts.forEach(function (t, k) {
@@ -406,11 +516,11 @@
       viderResultats();
       var notes = [];
       if (fmts.length > 1) notes.push('la vidéo se fait au premier format coché (' + f.largeur + ' × ' + f.hauteur + ')');
-      if (fond.transparent) { notes.push('une vidéo n\'a pas de transparence : fond noir'); fond = { couleur: '#000000', cle: 'noir' }; }
+      if (fond.transparent) { notes.push('une vidéo n\'a pas de transparence : fond noir'); fond = { couleur: '#000000', cle: 'noir' + (fond.points ? '-points-' + fond.points.slice(1) : ''), points: fond.points }; }
       var type = window.NueeVisuel.typeVideo();
       dire('Enregistrement… Gardez cette page visible.' + (notes.length ? ' (' + notes.join(' ; ') + ')' : ''));
       var x = apercu.getContext('2d');
-      window.NueeVisuel.enregistrer({ largeur: f.largeur, hauteur: f.hauteur, cadrage: cadrage(), figure: figure(), fond: fond, instant: instant, duree: d,
+      window.NueeVisuel.enregistrer({ largeur: f.largeur, hauteur: f.hauteur, cadrage: cadrage(), figure: figure(), densite: densite(), fond: fond, instant: instant, duree: d,
         surImage: function (c, ecoule) {
           var k = Math.min(1, 1200 / c.width, 520 / c.height), l = Math.max(1, Math.round(c.width * k)), h = Math.max(1, Math.round(c.height * k));
           if (apercu.width !== l || apercu.height !== h) { apercu.width = l; apercu.height = h; }
@@ -472,6 +582,9 @@
     });
 
     /* ---------- départ ---------- */
+    var curseurDensite = champ('densite');
+    if (curseurDensite) curseurDensite.value = String(versCurseur(DENSITE.defaut));   // le réglage du site, lu dans js/parametres.js
+    majDensite();
     montrerSelon();
     instant = 8;
     dessinerApercu(0); majTemps();

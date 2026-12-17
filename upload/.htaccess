@@ -1,0 +1,12 @@
+# Porte publique des zones de dépôt (Pupitre 1.12, 17/12/2026) : jamais indexée, jamais listée.
+# La taille des envois : 50 Mo par fichier (inclus/depot.php), quelques fichiers à la fois, réglée par .user.ini (PHP en CGI
+# ou en FPM, comme pupitre/.user.ini). Pas de php_value ici : selon la configuration d'Apache, il fait échouer tout le dossier.
+Options -Indexes
+DirectoryIndex index.php
+<IfModule mod_headers.c>
+  Header always set X-Robots-Tag "noindex, nofollow"
+  Header always set X-Content-Type-Options "nosniff"
+</IfModule>
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>

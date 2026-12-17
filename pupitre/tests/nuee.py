@@ -12,6 +12,9 @@ créés puis retirés ; les médias et le modèle rangés par l'essai sont suppr
   2. les images : une image au format coché (1080 × 1350) ; le fond du site, le fond blanc (le vol en encre), sans fond (PNG transparent :
      alpha variable, couleur remise à pleine lumière), une couleur ; une taille libre ; un carrousel de trois images qui, bord à bord,
      redonnent l'image entière rendue d'un coup au même instant ;
+     la couleur des points (1.12) : choisie, sur fond noir, blanc et sans fond, chaque pixel marqué est entre le fond et cette couleur ;
+     l'alerte quand elle est trop proche du fond ; le nombre de points (1.12) : le réglage du site au départ, moins de points allumés au
+     minimum, davantage au maximum, le retour au réglage du site ;
   3. le rangement dans la médiathèque (ajax/nuee.php) : des lignes « image » PNG, titrées, mesurées, le fichier dans stockage/medias ;
   4. la vidéo : deux secondes au format 1280 × 720, enregistrée en direct, rangée et convertie en MP4 H.264 quand ffmpeg est là ;
   5. le modèle de publication : la case « vol d'étourneaux » montre le curseur d'instant et change l'aperçu ; un modèle d'essai
@@ -146,6 +149,27 @@ RESULTATS = '''(function(){ return Array.prototype.map.call(document.querySelect
   return {tag: c.tagName, w: c.width || c.videoWidth, h: c.height || c.videoHeight, legende: (f.querySelector('figcaption') || {}).textContent, nom: a ? a.getAttribute('download') : '', pret: !!(a && !a.hidden), media: !!f.querySelector('.atelier__media')}; }); })()'''
 
 
+# Fidélité à une couleur de points : pour chaque pixel marqué (écarté du fond de plus de 30), sa distance au segment fond → couleur
+# (un pixel peint vaut fond × (1 − m) + couleur × m). Sans fond (alpha) : la couleur de chaque pixel visible, à l'arrondi près (le canvas
+# garde ses couleurs multipliées par l'alpha : relue, une composante dérive d'au plus 255 / alpha).
+FIDELITE = '''(function(sel, fond, coul){
+  function rvb(h){ return [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)]; }
+  var c = document.querySelector(sel); if (!c) return null;
+  var d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, k = rvb(coul), r = {marques: 0, fideles: 0, visibles: 0, exacts: 0, pleins: 0};
+  if (!fond) { for (var i = 0; i < d.length; i += 4) { var a = d[i + 3]; if (!a) continue; r.visibles++; var tol = Math.ceil(255 / a) + 1;
+    if (Math.abs(d[i] - k[0]) <= tol && Math.abs(d[i + 1] - k[1]) <= tol && Math.abs(d[i + 2] - k[2]) <= tol) r.exacts++; if (a >= 128) r.pleins++; } return r; }
+  var f = rvb(fond), dd = [k[0] - f[0], k[1] - f[1], k[2] - f[2]], n2 = dd[0] * dd[0] + dd[1] * dd[1] + dd[2] * dd[2];
+  for (var i = 0; i < d.length; i += 4) {
+    var v = [d[i] - f[0], d[i + 1] - f[1], d[i + 2] - f[2]], lv = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (lv <= 30) continue;
+    r.marques++;
+    var m = Math.max(0, Math.min(1, (v[0] * dd[0] + v[1] * dd[1] + v[2] * dd[2]) / n2)), e0 = v[0] - m * dd[0], e1 = v[1] - m * dd[1], e2 = v[2] - m * dd[2];
+    if (Math.sqrt(e0 * e0 + e1 * e1 + e2 * e2) < 24) r.fideles++;
+  }
+  return r;
+})'''
+
+
 def generer(c, delai=20):
     cliquer(c, '[data-nuee-generer]')
     attendre(c, "(function(){var l=document.querySelectorAll('[data-nuee-liste] .atelier__resultat'); return l.length && Array.prototype.every.call(l, function(f){var a=f.querySelector('a.atelier__telecharger'); return a && !a.hidden;});})()", delai)
@@ -205,6 +229,48 @@ def main():
             res = generer(c)
             p = c.js(PIXELS + '("[data-nuee-liste] canvas")')
             verifier(p and p['dominante'] == '1,2,4' and p['dominanteN'] > 0.5 * p['n'] and p['clairs'] > 0, 'une couleur (#1a2a44) : elle domine, le vol l\'éclaire (dominante %s)' % (p and p['dominante']))
+
+            print('2 bis. La couleur et le nombre des points')
+            verifier(c.js('document.querySelector(\'[name="points"][value="auto"]\').checked && document.querySelector(\'[name="points_hex"]\').hidden'), 'au départ, des points « automatiques », sans sélecteur de couleur')
+            choisir(c, 'fond', 'noir'); choisir(c, 'points', 'couleur')
+            verifier(c.js('!document.querySelector(\'[name="points_hex"]\').hidden'), 'le choix « une couleur » montre le sélecteur de la couleur des points')
+            remplir(c, {'points_hex': '#ff3300'}); res = generer(c)
+            f = c.js(FIDELITE + '("[data-nuee-liste] canvas", "#000000", "#ff3300")')
+            verifier(f and f['marques'] > 1000 and f['fideles'] >= 0.99 * f['marques'], 'fond noir, points #ff3300 : chaque pixel marqué est entre le noir et cette couleur (%s)' % json.dumps(f))
+            verifier(res and '-noir-points-ff3300-' in res[0]['nom'], 'le nom dit la couleur des points : %s' % (res and res[0]['nom']))
+            choisir(c, 'fond', 'blanc'); remplir(c, {'points_hex': '#0033cc'}); res = generer(c)
+            f = c.js(FIDELITE + '("[data-nuee-liste] canvas", "#ffffff", "#0033cc")')
+            verifier(f and f['marques'] > 1000 and f['fideles'] >= 0.99 * f['marques'], 'fond blanc, points #0033cc : des points bleus, pas d\'encre noire (%s)' % json.dumps(f))
+            verifier(c.js('document.querySelector("[data-nuee-points-alerte]").hidden'), 'bleu sur blanc : pas d\'alerte de contraste')
+            remplir(c, {'points_hex': '#f4f4f4'})
+            verifier(c.js('!document.querySelector("[data-nuee-points-alerte]").hidden'), 'presque blanc sur blanc : l\'alerte « très proche du fond » apparaît')
+            choisir(c, 'fond', 'transparent'); c.pomper(0.2)
+            verifier(c.js('document.querySelector("[data-nuee-points-alerte]").hidden'), 'sans fond : pas d\'alerte')
+            remplir(c, {'points_hex': '#ff3300'}); res = generer(c)
+            f = c.js(FIDELITE + '("[data-nuee-liste] canvas", "", "#ff3300")')
+            p = c.js(PIXELS + '("[data-nuee-liste] canvas")')
+            verifier(f and f['visibles'] > 1000 and f['exacts'] == f['visibles'] and p['a0'] > 0 and p['aPartiel'] > 0, 'sans fond, points #ff3300 : tout pixel visible a cette couleur, l\'alpha porte la lumière (%s)' % json.dumps(f))
+            choisir(c, 'points', 'auto'); choisir(c, 'fond', 'site')
+            verifier(c.js('document.querySelector(\'[name="points_hex"]\').hidden'), 'revenu à « automatique », le sélecteur se cache')
+            # le nombre de points : un curseur logarithmique, le réglage du site au départ
+            sortie = lambda: c.js('document.querySelector("[data-nuee-densite-valeur]").textContent') or ''
+            site_desactive = lambda: c.js('document.querySelector("[data-nuee-densite-site]").disabled')
+            verifier(sortie() == '23\u202f000 points, comme sur le site' or sortie().replace('\u00a0', '\u202f') == '23\u202f000 points, comme sur le site', 'au départ : « 23 000 points, comme sur le site » (%s)' % sortie())
+            verifier(site_desactive(), 'au réglage du site, le bouton « Revenir au réglage du site » est inactif')
+            def clairs_a(valeur):
+                remplir(c, {'densite': valeur}); generer(c)
+                q = c.js(PIXELS + '("[data-nuee-liste] canvas")')
+                return q and q['clairs']
+            moyen = clairs_a(str(c.js('document.querySelector(\'[name="densite"]\').value')))
+            peu = clairs_a('0')
+            verifier(sortie().replace('\u00a0', '\u202f') == '2\u202f000 points' and not site_desactive(), 'au minimum : « 2 000 points », le retour au site possible (%s)' % sortie())
+            beaucoup = clairs_a('1000')
+            verifier(sortie().replace('\u00a0', '\u202f') == '250\u202f000 points', 'au maximum : « 250 000 points » (%s)' % sortie())
+            verifier(peu is not None and moyen and beaucoup and peu < moyen < beaucoup, 'moins de points allumés au minimum, davantage au maximum (%s < %s < %s pixels clairs)' % (peu, moyen, beaucoup))
+            res = c.js(RESULTATS)
+            cliquer(c, '[data-nuee-densite-site]'); c.pomper(0.2)
+            verifier(c.js('document.querySelector(\'[name="densite"]\').value') == '506' and site_desactive(), 'le bouton ramène le curseur au réglage du site')
+            verifier(c.js('NueeVisuel.densiteSite().defaut') == c.js('H4Parametres.defauts().densite'), 'le réglage de départ est lu dans js/parametres.js (%s)' % c.js('H4Parametres.defauts().densite'))
             choisir(c, 'fond', 'site')
             decocher(c, 'format', '1080x1350'); choisir(c, 'libre', '1'); remplir(c, {'largeur': '800', 'hauteur': '600'})
             verifier(c.js('!document.querySelector("[data-si-libre]").hidden'), 'la taille libre montre largeur et hauteur')

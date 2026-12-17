@@ -1,7 +1,7 @@
 ## En bref
 
 - Le site se consulte sans compte : il ne vous demande aucune donnée personnelle.
-- Il ne dépose lui-même aucun cookie et n'utilise aucun outil publicitaire. La mesure d'audience (Google Analytics) ne fonctionne que si vous l'autorisez, depuis le petit bandeau en bas à droite de la page ; rien n'est transmis à Google avant.
+- Il ne dépose lui-même aucun cookie et n'utilise aucun outil publicitaire. Il compte ses visites avec Metricool, sans cookie. La mesure d'audience de Google Analytics ne fonctionne que si vous l'autorisez, depuis le petit bandeau en bas à droite de la page ; rien n'est transmis à Google avant.
 - L'inscription à la lettre d'information demande votre adresse e-mail, et seulement si vous la donnez ; un e-mail vous confirme aussitôt votre inscription.
 
 ## Responsable du traitement
@@ -15,7 +15,8 @@ Contact : communication@pierrebleuse.com
 Consultation du site :: Comme tout serveur web, l'hébergeur enregistre des journaux techniques (adresse IP, date et heure, page demandée, navigateur) pour assurer le fonctionnement et la sécurité du site. Durée de conservation : ==à compléter selon l'hébergeur==
 Prise de contact :: Les messages et les appels adressés aux contacts indiqués sur le site (HarrisonParrott, Carrel Communication) sont traités par leurs destinataires pour y répondre. Le site n'en garde aucune trace.
 Lettre d'information :: En vous inscrivant sur ce site, vous confiez votre adresse e-mail et la langue de votre visite, dans le seul but de recevoir la lettre d'information (concerts et actualités, environ une fois par mois). L'inscription est effective dès votre demande : un e-mail vous la confirme et porte un lien de désinscription. Les adresses inscrites sont transmises à notre prestataire d'envoi, Mailjet (Sinch France), hébergé dans l'Union européenne, qui les traite pour notre compte. Elles sont conservées jusqu'à votre désinscription : chaque lettre porte un lien de désinscription, et vous pouvez aussi écrire à l'adresse de contact ci-dessous.
-Mesure d'audience :: Si vous l'autorisez, Google Analytics compte les visites et les pages vues, avec le navigateur, l'appareil et la localisation approximative déduite de l'adresse IP, qui n'est pas conservée. Google (Google Ireland Limited) dépose pour cela des cookies sur votre appareil et traite ces données pour notre compte ; il peut les transférer hors de l'Union européenne. Elles nous servent seulement à comprendre comment le site est lu. Rien n'est chargé ni transmis avant que vous ayez choisi « Oui » dans le petit bandeau en bas à droite ; vous pouvez changer d'avis à tout moment : [modifier mon choix](#consentement). Votre réponse est gardée six mois. Durée de conservation des données de mesure : de 2 à 14 mois.
+Statistiques de visite :: Le site compte ses visites avec Metricool (Metricool Software, S.L., Espagne), qui traite ces données pour notre compte : à chaque page vue, l'adresse de la page, la taille de la fenêtre du navigateur et la page d'où vous venez, ainsi que le pays déduit de l'adresse IP, qui n'est pas conservée. Aucun cookie n'est déposé, rien n'est écrit sur votre appareil et aucun identifiant ne vous est attribué : ce comptage ne demande pas votre accord. Il nous sert seulement à savoir combien de personnes lisent le site, et quelles pages. Durée de conservation : ==à compléter selon Metricool==
+Mesure d'audience (Google Analytics) :: Si vous l'autorisez, Google Analytics compte les visites et les pages vues, avec le navigateur, l'appareil et la localisation approximative déduite de l'adresse IP, qui n'est pas conservée. Google (Google Ireland Limited) dépose pour cela des cookies sur votre appareil et traite ces données pour notre compte ; il peut les transférer hors de l'Union européenne. Elles nous servent seulement à comprendre comment le site est lu. Rien n'est chargé ni transmis avant que vous ayez choisi « Oui » dans le petit bandeau en bas à droite ; vous pouvez changer d'avis à tout moment : [modifier mon choix](#consentement). Votre réponse est gardée six mois. Durée de conservation des données de mesure : de 2 à 14 mois.
 
 ## Ce que le site enregistre sur votre appareil
 
@@ -34,6 +35,7 @@ Polices de caractères :: Les polices de caractères sont hébergées sur le sit
 Bibliothèques d'animation :: Les bibliothèques logicielles du site (Lenis, GSAP) sont hébergées sur le site lui-même : aucune requête ne part vers un réseau de distribution tiers.
 Vidéos YouTube :: Aucune vidéo YouTube n'est chargée sans votre accord. Quand le site en propose une, elle ne se charge qu'après un clic sur « Charger la vidéo », depuis youtube-nocookie.com ; YouTube (Google) peut alors déposer ses propres cookies.
 Réseaux sociaux :: Les pictogrammes Instagram, Facebook, YouTube et LinkedIn sont de simples liens : aucun module de ces réseaux n'est chargé sur le site.
+Statistiques de visite :: Le compteur de Metricool est chargé depuis tracker.metricool.com à chaque page ; il ne dépose aucun cookie et n'écrit rien sur votre appareil.
 Mesure d'audience :: Google Analytics n'est chargé, depuis googletagmanager.com, qu'après votre accord (voir plus haut) ; Google peut alors déposer ses propres cookies.
 
 ## Vos droits

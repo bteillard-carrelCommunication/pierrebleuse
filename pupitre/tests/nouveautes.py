@@ -375,17 +375,38 @@ def partie_depot(c):
         verifier(php('echo depots_inviter_veille(11);') == '0', 'elle ne part qu\'une fois')
         z = json.loads(php('echo json_encode(depot_de_concert(%d));' % concert))
         journal = php('echo implode("", array_slice(file(STOCKAGE . "/journaux/mails.log"), -30));')
-        verifier(z['invite_a'] == 'com@essai.pupitre.test' and 'Photos and videos: Concert d\'essai du dépôt' in journal and 'depot.php?z=' + z['jeton'] in journal,
-                 'le mail, en anglais, porte l\'adresse de la zone (et ne part pas vers une adresse d\'essai)')
+        verifier(z['invite_a'] == 'com@essai.pupitre.test' and 'Photos and videos: Concert d\'essai du dépôt' in journal and SITE + 'upload/?z=' + z['jeton'] in journal,
+                 'le mail, en anglais, porte l\'adresse de la zone, sous la porte upload/ du site (et ne part pas vers une adresse d\'essai)')
+        verifier('WeTransfer' in journal and 'communication@pierrebleuse.com' in journal and ' MB' in journal, 'le mail invite à passer par WeTransfer, vers communication@pierrebleuse.com, pour les vidéos plus lourdes ; la taille en MB')
 
-        # le contact ouvre la zone, sans compte
+        # le contact ouvre la zone, sans compte, à la porte du site (upload/), plus sous pupitre/
         envoyer(c, '.tete__compte button')
-        adresse = P + 'depot.php?z=' + z['jeton']
+        adresse = SITE + 'upload/?z=' + z['jeton']
         c.erreurs.clear()
         c.ouvrir(adresse, 0.8)
         page_saine(c, 'page de dépôt, hors connexion')
         verifier('Photos and videos from the concert' in (c.js('document.body.innerText') or '') and c.js('document.documentElement.lang') == 'en' and c.js('document.querySelector("#deposant").value') == 'Camille Essai',
                  'la page est dans la langue du contact, à son nom')
+        p = c.js('''(function () { var g = document.querySelector('.depot__gros'), a = g && g.querySelector('a[href^="mailto:"]'), l = document.querySelector('.tete__logo img');
+          return { gros: g ? g.textContent : '', mail: a ? a.getAttribute('href') : '', aide: (document.getElementById('fichiers-aide') || {}).textContent || '', logo: !!(l && l.complete && l.naturalWidth > 0),
+            css: Array.prototype.every.call(document.styleSheets, function (f) { try { return f.cssRules.length > 0; } catch (e) { return true; } }), jeton: (document.querySelector('[name="formulaire"]') || {}).value || '',
+            fond: getComputedStyle(document.body).backgroundColor, langue: (document.querySelector('.tete__langue') || {}).textContent || '' }; })()''')
+        verifier('WeTransfer' in p['gros'] and p['mail'] == 'mailto:communication@pierrebleuse.com', 'la page invite à envoyer les vidéos plus lourdes par WeTransfer à communication@pierrebleuse.com (lien mailto)' + ('' if p['mail'] else ' → %s' % p))
+        verifier(' MB per file' in p['aide'], 'la limite par fichier, en anglais : « … MB per file » (%s)' % p['aide'])
+        verifier(p['logo'] and p['css'] and p['fond'] not in ('rgba(0, 0, 0, 0)', 'rgb(255, 255, 255)') and p['langue'] == 'Français', 'aux couleurs du site : logo, feuilles de style chargées, fond sombre, lien « Français » (%s)' % {k: p[k] for k in ('logo', 'css', 'fond', 'langue')})
+        verifier(len(p['jeton'].split('.')) == 2, 'le formulaire porte un jeton signé (sans cookie : la porte ne connaît pas la session de Pupitre)')
+        en_tetes = c.js('fetch(location.href).then(function (r) { return [r.headers.get("x-robots-tag"), r.headers.get("referrer-policy"), r.headers.get("cache-control"), r.headers.get("set-cookie")]; })')
+        verifier(bool(en_tetes[0]) and 'noindex' in en_tetes[0] and en_tetes[1] == 'no-referrer' and 'no-store' in (en_tetes[2] or ''), 'la porte n\'est pas indexée, ne transmet pas son adresse, ne se garde pas en cache (%s)' % en_tetes)
+        verifier(not c.js('document.cookie') and not c.js('Object.keys(localStorage).length'), 'la porte ne dépose ni cookie, ni stockage')
+        # un envoi sans jeton valable (forgé, ou page restée ouverte plus de 48 h) n'est pas reçu
+        vieux = php('echo depot_formulaire_jeton(depot_de_concert(%d), time() - 176400);' % concert)
+        for quoi, jeton in (('sans jeton', ''), ('jeton forgé', '1700000000.' + '0' * 40), ('page ouverte depuis 49 h', vieux)):
+            r = c.js('''(function (jeton) { var f = new FormData(); f.append('formulaire', jeton); f.append('deposant', 'Essai'); f.append('fichiers[]', new Blob(['x'], {type: 'image/jpeg'}), 'x.jpg');
+              return fetch(location.href, {method: 'POST', body: f}).then(function (r) { return r.text(); }); })(%s)''' % json.dumps(jeton))
+            verifier('left open for too long' in (r or '') and json.loads(php('echo json_encode(count(depot_fichiers(%d)));' % int(z['id']))) == 0, 'envoi refusé (%s) : rien n\'est reçu, la page dit de la recharger' % quoi)
+        # l'ancienne porte (pupitre/depot.php) ne mène plus à rien : 410, et la nouvelle adresse à demander
+        ancienne = c.js('fetch(%s).then(function (r) { return r.text().then(function (t) { return [r.status, t]; }); })' % json.dumps(P + 'depot.php?z=' + z['jeton']))
+        verifier(ancienne[0] == 410 and 'no longer in use' in ancienne[1] and 'communication@pierrebleuse.com' in ancienne[1] and 'name="fichiers' not in ancienne[1], 'l\'ancienne adresse (pupitre/depot.php) répond 410 « plus en service », sans formulaire (%s)' % ancienne[0])
         image = os.path.join(travail, 'Concert photo 1.jpg')
         source = next((os.path.join(RACINE, 'assets', 'img', n) for n in sorted(os.listdir(os.path.join(RACINE, 'assets', 'img'))) if n.lower().endswith('.jpg')), None)
         shutil.copy(source, image)
@@ -404,7 +425,7 @@ def partie_depot(c):
         verifier('Concert photo 1.jpg' in texte and not c.js('!!document.querySelector("img[src*=depot-fichier]")'), 'la page liste ce qui a été déposé, sans rien en montrer')
         c.ouvrir(P + 'depot-fichier.php?id=%d' % int(fichiers[0]['id']), 0.6)
         verifier('connexion.php' in c.js('location.href'), 'hors connexion, un fichier déposé ne se consulte pas')
-        c.ouvrir(P + 'depot.php?z=' + '0' * 40, 0.5)
+        c.ouvrir(SITE + 'upload/?z=' + '0' * 40, 0.5)
         verifier('not valid' in (c.js('document.body.innerText') or ''), 'une adresse de zone inconnue ne donne accès à rien')
         c.erreurs.clear()                                     # le 404 de cette adresse inconnue était voulu
 
@@ -427,7 +448,19 @@ def partie_depot(c):
         aller(c, 'concert', id=concert)
         envoyer(c, '#depot button[value="depot_fermer"]')
         c.ouvrir(adresse, 0.6)
-        verifier('This upload area is closed' in (c.js('document.body.innerText') or '') and not c.js('!!document.querySelector("form[data-depot]")'), 'une zone fermée ne reçoit plus rien')
+        verifier('This upload area is closed' in (c.js('document.body.innerText') or '') and not c.js('!!document.querySelector("form[data-depot]")') and c.js('!!document.querySelector(\'a[href="mailto:communication@pierrebleuse.com"]\')'), 'une zone fermée ne reçoit plus rien, et dit à qui écrire')
+        # la rouvrir (toujours connecté) : un NOUVEAU lien ; l'ancien ne rouvre rien
+        aller(c, 'concert', id=concert)
+        verifier('Rouvrir la zone (nouveau lien)' in (c.js('document.querySelector("#depot").innerText') or ''), 'la fiche propose « Rouvrir la zone (nouveau lien) »')
+        envoyer(c, '#depot button[value="depot_rouvrir"]')
+        z2 = json.loads(php('echo json_encode(depot_de_concert(%d));' % concert))
+        verifier(z2['ferme'] == 0 and z2['jeton'] != z['jeton'] and len(z2['jeton']) == 40 and z2['invite_le'] is None and z2['id'] == z['id'], 'rouverte : ouverte, sous un nouveau jeton, l\'invitation à refaire, les fichiers gardés (même zone)')
+        verifier(SITE + 'upload/?z=' + z2['jeton'] in (c.js('document.querySelector("#depot").innerText') + ' ' + (c.js('Array.prototype.map.call(document.querySelectorAll("#depot input"), function (i) { return i.value; }).join(" ")') or '')), 'la fiche montre le nouveau lien')
+        c.ouvrir(adresse, 0.6)
+        verifier('not valid' in (c.js('document.body.innerText') or '') and not c.js('!!document.querySelector("form[data-depot]")'), 'l\'ancien lien ne mène plus à rien')
+        c.ouvrir(SITE + 'upload/?z=' + z2['jeton'], 0.6)
+        verifier(c.js('!!document.querySelector("form[data-depot]")') and 'Concert photo 1.jpg' in (c.js('document.body.innerText') or ''), 'le nouveau lien ouvre la zone, avec ce qui avait déjà été déposé')
+        c.erreurs.clear()                                     # le 404 de l'ancien lien était voulu
     finally:
         if concert:
             php('$m = (int) bd_valeur("SELECT f.media_id FROM depots_fichiers f JOIN depots d ON d.id = f.depot_id WHERE d.concert_id = %d AND f.media_id IS NOT NULL"); $z = depot_de_concert(%d);'

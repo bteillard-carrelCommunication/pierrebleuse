@@ -39,7 +39,7 @@ Parties (toutes par défaut) :
              ce qui sort vers le site (rien tant que le logo n'est pas validé, puis le logo et son cadre). Sans réseau : le
              logo proposé est posé par l'essai ; la recherche elle-même se contrôle par tests/logos.php
 """
-import json, os, secrets, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+import json, os, re, secrets, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 
 ICI = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 RACINE = os.environ.get('RACINE_ESSAI') or ICI
@@ -1237,9 +1237,15 @@ def partie_versions(c):
     v = c.js('''Array.prototype.map.call(document.querySelectorAll('section.version'), function (s) {
       var t = Array.prototype.map.call(s.querySelectorAll('h3'), function (h) { return h.textContent.replace(/\\s+/g, ' ').trim(); });
       return { numero: s.querySelector('h2').textContent.trim(), service: /version en service/.test(s.textContent), titres: t, lignes: s.querySelectorAll('.version__liste li').length }; })''')
-    verifier('une section par version, la plus récente d\'abord, depuis la première mise en préproduction', [x['numero'] for x in v] == ['Version 1.9', 'Version 1.8', 'Version 1.7', 'Version 1.6', 'Version 1.5', 'Version 1.4', 'Version 1.3', 'Version 1.2', 'Version 1.1', 'Version 1.0'], [x['numero'] for x in v])
+    # la version en service (VERSION_PUPITRE) en tête, puis chaque version jusqu'à la 1.0, sans trou ni doublon
+    en_service = re.search(r"VERSION_PUPITRE',\s*'([0-9.]+)'", open(os.path.join(RACINE, 'pupitre', 'inclus', 'config.php'), encoding='utf-8').read()).group(1)
+    numeros = [tuple(int(n) for n in x['numero'].replace('Version ', '').split('.')) for x in v]
+    attendus = [(1, m) for m in range(int(en_service.split('.')[1]), -1, -1)]
+    verifier('une section par version, la plus récente d\'abord, depuis la première mise en préproduction', numeros == attendus, [x['numero'] for x in v])
     verifier('la version en service est signalée', bool(v) and v[0]['service'] and not any(x['service'] for x in v[1:]), v[:1])
-    verifier('chaque version distingue « Évolutions » et « Corrections »', all(any(t.startswith('Évolutions') for t in x['titres']) for x in v) and all(any(t.startswith('Corrections') for t in x['titres']) for x in v[0:8]), [x['titres'] for x in v])
+    # « Corrections » n'est écrit que pour une version qui en a (pas la 1.0, la 1.10 ni la 1.11)
+    verifier('chaque version distingue « Évolutions » et « Corrections »', all(x['titres'] and x['titres'][0].startswith('Évolutions') and all(t.startswith(('Évolutions', 'Corrections')) for t in x['titres']) for x in v)
+             and sum(1 for x in v if any(t.startswith('Corrections') for t in x['titres'])) >= 9, [x['titres'] for x in v])
     verifier('des lignes dans chaque version', all(x['lignes'] >= 5 for x in v), [x['lignes'] for x in v])
     longues = c.js('Array.prototype.filter.call(document.querySelectorAll(".version__liste li"), function (l) { return l.textContent.length > 260; }).length')
     verifier('des formulations courtes : aucune ligne de plus de 260 caractères', longues == 0, longues)
@@ -1546,6 +1552,34 @@ def partie_espaces(c):
         aller(c, 'concert', id=a)
         t = texte(c, '#depot') or ''
         verifier('la fiche du concert : le lien, « Ouvrir », « Préparer le mail »', 'Copier le lien' in t and 'Ouvrir' in t and 'Préparer le mail' in t, t[:200])
+        # (1.12) le lien est sur le domaine du site (porte upload/), et un espace fermé se rouvre sous un NOUVEAU lien
+        verifier('le lien d\'un espace mène à la porte upload/ du site, plus sous pupitre/', adresse.startswith(SITE + 'upload/?z=') and '/pupitre/' not in adresse, adresse)
+        za, zb = phpj("echo json_encode([depot_de_concert(%d), depot_de_concert(%d)]);" % (a, b))
+        php("bd_requete('UPDATE depots SET ferme = 1 WHERE concert_id IN (%d, %d)');" % (a, b))
+        aller(c, 'espaces', periode='tout', q='Recette espace')
+        saine(c, 'espaces médias, deux espaces fermés')
+        e = c.js("""(function(a, b){ function l(id){ var tr = document.getElementById('e-' + id); return tr ? { ferme: /fermé/.test(tr.querySelector('.tableau__espace').textContent), rouvrir: !!tr.querySelector('input[name=action][value=rouvrir]'), case_: !!tr.querySelector('input[name="sel[]"]') } : null; }
+          return { a: l(a), b: l(b), lot: !!document.querySelector('#lot-espaces button[value=rouvrir]'), generer: !!document.querySelector('#lot-espaces button[value=generer]') }; })(%d, %d)""" % (a, b))
+        verifier('espaces fermés : « fermé », un bouton « Rouvrir » et une case par ligne, « Rouvrir les espaces fermés » en masse (et pas « Générer », rien ne manque)',
+                 e['a'] == e['b'] == {'ferme': True, 'rouvrir': True, 'case_': True} and e['lot'] and not e['generer'], e)
+        c.js("document.querySelector('#e-%d input[name=action][value=rouvrir]').form.querySelector('button[type=submit]').click()" % a)
+        attendre_page(c)
+        saine(c, 'espaces médias après « Rouvrir »')
+        za2 = phpj("echo json_encode(depot_de_concert(%d));" % a)
+        verifier('« Rouvrir » : l\'espace rouvre sous un nouveau lien, dit à l\'écran', za2['ferme'] == 0 and za2['jeton'] != za['jeton'] and 'nouveau lien' in (c.js('document.body.innerText') or ''), za2.get('jeton'))
+        c.js("window.confirm = function () { return true; }; document.querySelector('#e-%d input[name=\"sel[]\"]').click(); document.querySelector('#lot-espaces button[value=rouvrir]').click()" % b)
+        attendre_page(c)
+        saine(c, 'espaces médias après la réouverture en masse')
+        zb2 = phpj("echo json_encode(depot_de_concert(%d));" % b)
+        verifier('en masse : l\'espace fermé coché rouvre, sous un nouveau lien', zb2['ferme'] == 0 and zb2['jeton'] != zb['jeton'] and '1 espace rouvert' in (c.js('document.body.innerText') or ''), zb2.get('jeton'))
+        # demandé hors du navigateur : un 404 attendu ne doit pas compter comme une erreur de la page suivante
+        def statut(adresse):
+            try:
+                return urllib.request.urlopen(adresse, timeout=10).status
+            except urllib.error.HTTPError as ex:
+                return ex.code
+        verifier('l\'ancien lien ne mène plus à rien (404), le nouveau ouvre la page de dépôt', [statut(SITE + 'upload/?z=' + zb['jeton']), statut(SITE + 'upload/?z=' + zb2['jeton'])] == [404, 200])
+        verifier('deux traces au journal : « ouverte, nouveau lien »', phpj("echo json_encode((int) bd_valeur('SELECT COUNT(*) FROM journal WHERE objet_type = \"depot\" AND objet_id IN (%d, %d) AND action = \"modification\"'));" % (a, b)) == 2)
     finally:
         for i in ids:
             php("concert_supprimer(%d);" % i)

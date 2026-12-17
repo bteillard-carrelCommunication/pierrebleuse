@@ -24,6 +24,7 @@ const REGLAGES = [
     'identite_wikidata' => '',           // l'entrée Wikidata de l'artiste (Q…), citée dans les données structurées de l'accueil
     'identite_liens' => '',              // ses autres pages de référence (Wikipédia, agence, MusicBrainz…), une adresse par ligne
     'mesure_id'     => '',               // balise Google de mesure d'audience du site public (GTM-… ou G-…), écrite à la publication (inclus/site/mesure.php) ; vide : aucune
+    'mesure_metricool' => '',            // (1.12) le code de suivi Metricool du site public (son « hash »), écrit à la publication, sans cookie ni bandeau ; vide : aucun
 ];
 
 function reglages_tous(): array

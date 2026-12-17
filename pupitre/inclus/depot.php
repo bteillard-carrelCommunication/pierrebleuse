@@ -3,6 +3,12 @@
  * Zones de dépôt : pour chaque concert, une adresse où son contact « communication » dépose ses
  * photos et ses courtes vidéos, sans compte.
  *
+ * L'adresse (1.12, 17/12/2026) est sur le domaine public du site : https://pierrebleuse.com/upload/?z=<jeton>. Le
+ * fichier upload/index.php du site n'est qu'une porte : la page est faite ici (depot_porte_servir()), sans session ni
+ * cookie ; le formulaire porte un jeton signé (depot_formulaire_jeton()). L'ancienne adresse, sous pupitre/depot.php,
+ * ne sert plus (410) : Pupitre reste privé à son adresse technique. Par fichier : 50 Mo au plus ; au-delà (une longue
+ * vidéo), la page et le mail invitent à l'envoyer par WeTransfer à DEPOT_ADRESSE_GROS.
+ *
  * Le contact se saisit sur la fiche du concert (nom, adresse, langue du mail). La veille de la
  * première représentation, Pupitre lui envoie de lui-même l'adresse de la zone (cron/taches.php) ;
  * le pilote peut aussi l'envoyer quand il veut, ou la copier. La zone reste ouverte quelques
@@ -21,7 +27,9 @@ const DEPOT_TYPES = [
     'image/heic' => ['image', 'heic'], 'image/heif' => ['image', 'heif'], 'image/tiff' => ['image', 'tif'],
     'video/mp4' => ['video', 'mp4'], 'video/quicktime' => ['video', 'mov'], 'video/webm' => ['video', 'webm'],
 ];
-const DEPOT_MAX_FICHIER = 314572800;       // 300 Mo par fichier, et jamais plus que ce que PHP accepte
+const DEPOT_MAX_FICHIER = 52428800;        // 50 Mo par fichier (1.12 ; 300 Mo avant), et jamais plus que ce que PHP accepte
+const DEPOT_ADRESSE_GROS = 'communication@pierrebleuse.com';   // où envoyer par WeTransfer ce qui dépasse (1.12)
+const DEPOT_FORMULAIRE_DUREE = 172800;     // un formulaire de dépôt affiché reste valable 48 heures (jeton signé, sans cookie)
 const DEPOT_MAX_ZONE = 3221225472;         // 3 Go par zone
 const DEPOT_MAX_FICHIERS = 200;            // par zone
 const DEPOT_JOURS_APRES = 45;              // la zone reste ouverte tant de jours après la dernière représentation
@@ -41,6 +49,10 @@ const DEPOT_TEXTES = [
         'inconnu' => 'Cette adresse n\'est pas valable.', 'inconnu_detail' => 'Elle est incomplète ou a été remplacée. Reprenez le lien du mail reçu.',
         'trop' => 'trop lourd', 'trop_total' => 'Trop de fichiers à la fois : envoyez-les en plusieurs fois', 'jusquau' => 'Zone ouverte jusqu\'au %s.',
         'droits' => 'En déposant ces fichiers, vous confirmez que vous pouvez nous les transmettre et que leur auteur accepte leur emploi par %s pour sa communication, avec le crédit indiqué.',
+        'gros' => 'Une vidéo plus lourde ? Envoyez-la par WeTransfer (wetransfer.com) à %s, avec le nom du concert.',
+        'expire' => 'Cette page est restée ouverte trop longtemps : rechargez-la, puis choisissez à nouveau vos fichiers.',
+        'ancienne' => 'Cette adresse de dépôt n\'est plus en service.', 'ancienne_detail' => 'Nos zones de dépôt ont changé d\'adresse : reprenez le lien de notre dernier mail, ou écrivez à %s.',
+        'retour' => 'Le site de %s', 'langue' => 'English',
     ],
     'en' => [
         'titre' => 'Photos and videos from the concert',
@@ -53,6 +65,10 @@ const DEPOT_TEXTES = [
         'inconnu' => 'This address is not valid.', 'inconnu_detail' => 'It is incomplete or has been replaced. Please use the link from the email you received.',
         'trop' => 'too large', 'trop_total' => 'Too many files at once: please upload them in several batches', 'jusquau' => 'Open until %s.',
         'droits' => 'By uploading these files, you confirm that you are allowed to share them and that their author agrees to their use by %s for communication purposes, with the credit given.',
+        'gros' => 'A larger video? Please send it with WeTransfer (wetransfer.com) to %s, with the name of the concert.',
+        'expire' => 'This page was left open for too long: please reload it, then choose your files again.',
+        'ancienne' => 'This upload address is no longer in use.', 'ancienne_detail' => 'Our upload areas have moved: please use the link from our latest email, or write to %s.',
+        'retour' => '%s\'s website', 'langue' => 'Français',
     ],
 ];
 
@@ -62,6 +78,13 @@ function depot_limites(): array
     $fichier = octets_ini((string) ini_get('upload_max_filesize')) ?: DEPOT_MAX_FICHIER;
     $envoi = octets_ini((string) ini_get('post_max_size')) ?: PHP_INT_MAX;
     return [min(DEPOT_MAX_FICHIER, $fichier, $envoi), $envoi, max(1, (int) ini_get('max_file_uploads') ?: 20)];
+}
+
+/** Une taille lisible dans la langue de la page ou du mail : « 50 Mo », ou « 50 MB » en anglais. */
+function depot_taille(int $octets, string $langue): string
+{
+    $t = taille_lisible($octets);
+    return $langue === 'en' ? str_replace([',', ' Mo', ' ko', ' o'], ['.', ' MB', ' KB', ' B'], $t) : $t;
 }
 
 /** Dates d'un concert, pour une zone : [première, dernière] représentation non annulée, ou [null, null]. */
@@ -80,15 +103,69 @@ function depot_de_concert(int $concert_id, bool $creer = false): ?array
     $id = bd_inserer('depots', [
         'concert_id' => $concert_id,
         'jeton' => bin2hex(random_bytes(20)),
-        'expire_le' => date('Y-m-d 23:59:59', strtotime(($derniere && $derniere >= aujourdhui() ? $derniere : aujourdhui()) . ' +' . DEPOT_JOURS_APRES . ' days')),
+        'expire_le' => depot_expiration($derniere),
     ]);
     journaliser('creation', 'depot', $concert_id, (string) bd_valeur('SELECT titre_en FROM concerts WHERE id = ?', [$concert_id]) . ' : espace de dépôt médias généré');
     return bd_ligne('SELECT * FROM depots WHERE id = ?', [$id]);
 }
 
+/** La fermeture d'une zone : DEPOT_JOURS_APRES jours après la dernière représentation (ou après aujourd'hui, si elle est passée). */
+function depot_expiration(?string $derniere): string
+{
+    return date('Y-m-d 23:59:59', strtotime(($derniere && $derniere >= aujourdhui() ? $derniere : aujourdhui()) . ' +' . DEPOT_JOURS_APRES . ' days'));
+}
+
+/**
+ * Rouvre une zone fermée (ou échue) : jusqu'à DEPOT_JOURS_APRES jours après la dernière date, et SOUS UN NOUVEAU JETON
+ * (1.12) : le lien envoyé avant ne rouvre rien, seul le nouveau, à transmettre de nouveau, donne accès. Les fichiers déjà
+ * reçus restent attachés à la zone. Rend la zone.
+ */
+function depot_rouvrir(array $d): array
+{
+    [, $derniere] = depot_dates((int) $d['concert_id']);
+    bd_modifier('depots', ['ferme' => 0, 'expire_le' => depot_expiration($derniere), 'jeton' => bin2hex(random_bytes(20)), 'invite_le' => null, 'invite_a' => '', 'ouvert_le' => null], ['id' => $d['id']]);
+    return bd_ligne('SELECT * FROM depots WHERE id = ?', [$d['id']]);
+}
+
+/**
+ * La porte publique des zones (1.12) : le dossier upload/ du site, sur son domaine public. Sur un poste de développement,
+ * celle du site servi avec Pupitre (le réglage « Adresse du site » y vaut souvent le vrai domaine : un lien d'essai ne
+ * doit pas y mener).
+ */
+function depot_porte(): string
+{
+    $site = en_dev() ? '' : rtrim(reglage('site_adresse'), '/');
+    if ($site === '') {
+        $p = adresse_pupitre();
+        $site = $p === '' ? '' : preg_replace('#/[^/]+$#', '', $p);
+    }
+    return $site . '/upload/';
+}
+
 function depot_adresse(array $d): string
 {
-    return adresse_pupitre() . '/depot.php?z=' . $d['jeton'];
+    return depot_porte() . '?z=' . $d['jeton'];
+}
+
+/** Le secret du serveur qui signe les formulaires de dépôt : tiré de ses réglages privés, jamais écrit ailleurs. */
+function depot_secret(): string
+{
+    return hash('sha256', 'depot|' . env('CRON_CLE') . '|' . env('BD_MOT_DE_PASSE') . '|' . env('BD_NOM') . '|' . env('BD_UTILISATEUR'));
+}
+
+/** Le jeton d'un formulaire de dépôt affiché à $instant : « instant.signature », propre à la zone. */
+function depot_formulaire_jeton(array $d, ?int $instant = null): string
+{
+    $instant = $instant ?? time();
+    return $instant . '.' . substr(hash_hmac('sha256', 'depot-formulaire:' . $d['jeton'] . ':' . $instant, depot_secret()), 0, 40);
+}
+
+/** Vrai si le jeton reçu avec un envoi a été signé pour cette zone, il y a moins de DEPOT_FORMULAIRE_DUREE secondes. */
+function depot_formulaire_valide(array $d, string $recu): bool
+{
+    if (!preg_match('/^(\d{9,11})\.[0-9a-f]{40}$/', $recu, $m)) return false;
+    $age = time() - (int) $m[1];
+    return $age >= -300 && $age <= DEPOT_FORMULAIRE_DUREE && hash_equals(depot_formulaire_jeton($d, (int) $m[1]), $recu);
 }
 
 /** La zone que désigne un jeton, avec son concert. null si elle n'existe pas. */
@@ -197,7 +274,7 @@ function depot_mail(array $c, array $d): array
         'nom' => trim((string) ($c['contact_com_nom'] ?? '')), 'artiste' => reglage('artiste_nom') ?: 'Pierre Bleuse', 'concert' => $c['titre_en'],
         'date' => $premiere ? ($langue === 'en' ? date('j F Y', strtotime($premiere)) : date_fr($premiere)) : '',
         'lieu' => implode(', ', array_filter([$c['salle_en'] ?? '', $c['ville_en'] ?? ''], 'strlen')),
-        'taille' => taille_lisible(depot_limites()[0]),
+        'taille' => depot_taille(depot_limites()[0], $langue), 'gros' => DEPOT_ADRESSE_GROS,
         'expire' => $langue === 'en' ? date('j F Y', strtotime($d['expire_le'])) : date_fr(substr($d['expire_le'], 0, 10)), 'lien' => $lien,
     ], $langue);
     return [$t['sujet'], $t['texte'], $lien, $t, $langue];
@@ -319,4 +396,120 @@ function depots_lister(): array
             (SELECT COUNT(*) FROM depots_fichiers f WHERE f.depot_id = d.id AND f.statut = 'recu') AS nouveaux,
             (SELECT MAX(f.depose_le) FROM depots_fichiers f WHERE f.depot_id = d.id) AS dernier
         FROM depots d JOIN concerts c ON c.id = d.concert_id ORDER BY COALESCE(dernier, d.cree_le) DESC, d.id DESC");
+}
+
+/**
+ * La page de dépôt (1.12), servie par la porte publique du site (upload/index.php, sur pierrebleuse.com) :
+ *
+ *     upload/?z=<jeton>[&lang=fr|en][&merci=<n>]
+ *
+ * Sans session ni cookie : le formulaire porte un jeton signé pour la zone (depot_formulaire_jeton(), 48 heures). Toutes
+ * les adresses de la page sont relatives au dossier upload/ (le même site se sert sous deux hôtes et, derrière nginx, avec
+ * un préfixe). Ses feuilles de style et son script sont ceux du site et du dossier upload/ : rien n'y nomme Pupitre.
+ * On ne peut qu'y déposer : la page liste le nom de ce qui a déjà été reçu, sans rien en montrer.
+ */
+function depot_porte_servir(): void
+{
+    header('Cache-Control: no-store');
+    header('X-Robots-Tag: noindex, nofollow');
+    header('Referrer-Policy: no-referrer');          // le jeton est dans l'adresse : il ne part vers aucun autre site
+    $jeton = recu('z');
+    $d = depot_par_jeton($jeton);
+    $langue = in_array(recu('lang'), ['fr', 'en'], true) ? recu('lang') : ($d && isset(DEPOT_TEXTES[$d['concert']['contact_com_langue']]) ? $d['concert']['contact_com_langue'] : 'en');
+    $t = DEPOT_TEXTES[$langue];
+    $artiste = reglage_sur('artiste_nom') ?: 'Pierre Bleuse';
+    $moi = '?z=' . rawurlencode($jeton) . '&lang=' . $langue;
+    $erreurs = [];
+    $recus = 0;
+
+    if ($d && $d['ouvert_le'] === null && !est_post()) bd_modifier('depots', ['ouvert_le' => date('Y-m-d H:i:s')], ['id' => $d['id']]);
+    if ($d && est_post()) {
+        if (!$_POST && !$_FILES) {
+            // un envoi plus gros que ce que PHP accepte arrive vide : le dire, plutôt que de refuser le formulaire
+            $erreurs[] = $langue === 'en' ? 'This upload was too large for the server: please send fewer files at a time.' : 'Cet envoi était trop lourd pour le serveur : envoyez moins de fichiers à la fois.';
+        } elseif (!depot_formulaire_valide($d, recu('formulaire'))) {
+            $erreurs[] = $t['expire'];
+        } elseif (!depot_ouvert($d)) {
+            $erreurs[] = $t['ferme'];
+        } else {
+            $f = $_FILES['fichiers'] ?? null;
+            $n = is_array($f['name'] ?? null) ? count($f['name']) : 0;
+            for ($i = 0; $i < $n; $i++) {
+                if (($f['error'][$i] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) continue;
+                $refus = depot_recevoir($d, ['name' => $f['name'][$i], 'tmp_name' => $f['tmp_name'][$i], 'error' => $f['error'][$i], 'size' => $f['size'][$i]], recu('deposant'), recu('credit'), recu('legende'), $langue);
+                if ($refus === '') $recus++; else $erreurs[] = $refus;
+            }
+            if (!$recus && !$erreurs) $erreurs[] = $langue === 'en' ? 'No file was selected.' : 'Aucun fichier n\'a été choisi.';
+            if ($recus) {
+                $c = $d['concert'];
+                journaliser('creation', 'depot', (int) $c['id'], $c['titre_en'] . ' : ' . pluriel($recus, 'fichier déposé', 'fichiers déposés'), null, ['par' => recu('deposant') ?: $c['contact_com_nom'], 'credit' => recu('credit')]);
+            }
+            if ($recus && !$erreurs) {
+                header('Location: ' . $moi . '&merci=' . $recus, true, 303);
+                exit;
+            }
+        }
+    }
+    $merci = $recus ?: max(0, min(DEPOT_MAX_FICHIERS, (int) recu('merci')));
+    if (!$d) http_response_code(404);
+
+    $v = rawurlencode(VERSION_PUPITRE . '-' . (int) @filemtime(__FILE__));
+    $date = fn(?string $iso) => $iso ? ($langue === 'en' ? date('j F Y', strtotime($iso)) : date_fr($iso)) : '';
+    echo '<!doctype html>' . "\n" . '<html lang="' . $langue . '">' . "\n<head>\n"
+        . '  <meta charset="utf-8">' . "\n" . '  <meta name="viewport" content="width=device-width, initial-scale=1">' . "\n"
+        . '  <meta name="robots" content="noindex, nofollow">' . "\n" . '  <meta name="referrer" content="no-referrer">' . "\n"
+        . '  <title>' . e($t['titre'] . ' · ' . $artiste) . "</title>\n"
+        . '  <link rel="icon" type="image/svg+xml" href="../assets/img/favicon/favicon.svg">' . "\n"
+        . '  <link rel="stylesheet" href="../css/polices.css?v=' . $v . '">' . "\n"
+        . '  <link rel="stylesheet" href="../css/reglages.css?v=' . $v . '">' . "\n"
+        . '  <link rel="stylesheet" href="depot.css?v=' . $v . '">' . "\n"
+        . '  <script src="depot.js?v=' . $v . '" defer></script>' . "\n"
+        . "</head>\n<body>\n"
+        . '<header class="tete"><a class="tete__logo" href="../" aria-label="' . e(sprintf($t['retour'], $artiste)) . '"><img src="../assets/img/logo-pierre-bleuse-blanc.png" alt="" width="1000" height="361"></a>'
+        . ($d ? '<a class="tete__langue" href="' . e('?z=' . rawurlencode($jeton) . '&lang=' . ($langue === 'en' ? 'fr' : 'en')) . '" lang="' . ($langue === 'en' ? 'fr' : 'en') . '" hreflang="' . ($langue === 'en' ? 'fr' : 'en') . '">' . e($t['langue']) . '</a>' : '')
+        . "</header>\n<main class=\"depot\">\n";
+    if (!$d) {
+        echo '  <h1>' . e($t['inconnu']) . "</h1>\n  <p>" . e($t['inconnu_detail']) . "</p>\n";
+    } else {
+        $c = $d['concert'];
+        [$premiere, $derniere] = depot_dates((int) $c['id']);
+        $quand = $premiere && $derniere && $premiere !== $derniere ? $date($premiere) . ' – ' . $date($derniere) : $date($premiere);
+        $ou = implode(', ', array_filter([$c['salle_en'], $c['ville_en']], 'strlen'));
+        [$max, $max_envoi, $max_nombre] = depot_limites();
+        echo '  <h1>' . e($t['titre']) . "</h1>\n"
+            . '  <p class="depot__concert"><strong>' . e($c['titre_en']) . '</strong>' . ($quand !== '' ? ' · ' . e($quand) : '') . ($ou !== '' ? ' · ' . e($ou) : '') . "</p>\n";
+        if ($merci) echo '  <p class="message message--ok" role="status">' . e(sprintf($t['merci'], $merci === 1 ? $t['recu1'] : sprintf($t['recus'], $merci))) . "</p>\n";
+        if ($erreurs) echo '  <ul class="message message--erreur" role="alert">' . implode('', array_map(fn($m) => '<li>' . e($m) . '</li>', $erreurs)) . "</ul>\n";
+        if (!depot_ouvert($d)) {
+            echo '  <p class="message">' . e($t['ferme']) . ' ' . e($t['ferme_detail']) . ' <a href="mailto:' . e(DEPOT_ADRESSE_GROS) . '">' . e(DEPOT_ADRESSE_GROS) . "</a></p>\n";
+        } else {
+            $total = $max_envoi === PHP_INT_MAX ? 0 : (int) ($max_envoi * 0.95);
+            echo '  <p>' . e(sprintf($t['intro'], $artiste)) . "</p>\n"
+                . '  <form method="post" action="' . e($moi) . '" enctype="multipart/form-data" class="depot__forme" data-depot data-depot-max="' . (int) $max . '" data-depot-total="' . $total . '"'
+                . ' data-depot-trop="' . e($t['trop']) . '" data-depot-trop-total="' . e($t['trop_total']) . '" data-depot-envoi="' . e($t['envoi']) . '">' . "\n"
+                . '    <input type="hidden" name="formulaire" value="' . e(depot_formulaire_jeton($d)) . '">' . "\n"
+                . '    <div class="depot__colonnes">'
+                . '<div class="champ"><label for="deposant">' . e($t['nom']) . '</label><input type="text" id="deposant" name="deposant" maxlength="190" autocomplete="name" value="' . e(est_post() ? recu('deposant') : $c['contact_com_nom']) . '"></div>'
+                . '<div class="champ"><label for="credit">' . e($t['credit']) . '</label><input type="text" id="credit" name="credit" maxlength="255" value="' . e(recu('credit')) . '" placeholder="© " aria-describedby="credit-aide"><p class="aide" id="credit-aide">' . e($t['credit_aide']) . '</p></div>'
+                . "</div>\n"
+                . '    <div class="champ"><label for="legende">' . e($t['legende']) . '</label><input type="text" id="legende" name="legende" maxlength="500" value="' . e(recu('legende')) . '"></div>' . "\n"
+                . '    <div class="champ"><label for="fichiers">' . e($t['fichiers']) . '</label>'
+                . '<input type="file" id="fichiers" name="fichiers[]" multiple required accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/tiff,video/mp4,video/quicktime,video/webm,.heic,.heif,.mov" aria-describedby="fichiers-aide">'
+                . '<p class="aide" id="fichiers-aide">' . e(sprintf($t['accepte'], depot_taille($max, $langue), depot_taille($max_envoi === PHP_INT_MAX ? $max : $max_envoi, $langue)))
+                . ($max_nombre < 100 ? ' ' . e($langue === 'en' ? 'Up to ' . $max_nombre . ' files at a time.' : 'Jusqu\'à ' . $max_nombre . ' fichiers à la fois.') : '') . '</p>'
+                . '<p class="aide depot__gros">' . str_replace(e(DEPOT_ADRESSE_GROS), '<a href="mailto:' . e(DEPOT_ADRESSE_GROS) . '">' . e(DEPOT_ADRESSE_GROS) . '</a>', e(sprintf($t['gros'], DEPOT_ADRESSE_GROS))) . '</p>'
+                . '<ul class="depot__liste" data-depot-liste aria-live="polite"></ul></div>' . "\n"
+                . '    <p class="aide">' . e(sprintf($t['droits'], $artiste)) . "</p>\n"
+                . '    <p class="depot__actions"><button type="submit" class="bouton">' . e($t['envoyer']) . "</button></p>\n"
+                . "  </form>\n";
+        }
+        $fichiers = depot_fichiers((int) $d['id']);
+        if ($fichiers) {
+            echo '  <h2>' . e($t['deja']) . ' <span class="depot__compte">' . count($fichiers) . "</span></h2>\n  <ul class=\"depot__recus\">";
+            foreach ($fichiers as $f) echo '<li>' . e($f['nom']) . ' <span>· ' . e(depot_taille((int) $f['taille'], $langue)) . ' · ' . e($langue === 'en' ? date('j M Y, H:i', strtotime($f['depose_le'])) : horodatage_fr($f['depose_le'])) . '</span></li>';
+            echo "</ul>\n";
+        }
+        if ($d['expire_le'] && depot_ouvert($d)) echo '  <p class="depot__pied">' . e(sprintf($t['jusquau'], $date(substr($d['expire_le'], 0, 10)))) . "</p>\n";
+    }
+    echo "</main>\n</body>\n</html>\n";
 }

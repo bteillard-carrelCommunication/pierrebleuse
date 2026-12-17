@@ -123,10 +123,10 @@ if (est_post()) {
         elseif ($action === 'depot_inviter') { $e = depot_inviter($id); message($e === '' ? 'ok' : 'alerte', $e === '' ? 'Invitation envoyée à ' . $c['contact_com_email'] . '.' : $e); }
         elseif (($zone = depot_de_concert($id)) && in_array($action, ['depot_fermer', 'depot_rouvrir'], true)) {
             $ferme = $action === 'depot_fermer';
-            [, $derniere] = depot_dates($id);
-            bd_modifier('depots', $ferme ? ['ferme' => 1] : ['ferme' => 0, 'expire_le' => date('Y-m-d 23:59:59', strtotime(max($derniere ?: aujourdhui(), aujourdhui()) . ' +' . DEPOT_JOURS_APRES . ' days'))], ['id' => $zone['id']]);
-            journaliser('modification', 'depot', $id, $c['titre_en'] . ' : zone de dépôt', ['etat' => $ferme ? 'ouverte' : 'fermée'], ['etat' => $ferme ? 'fermée' : 'ouverte']);
-            message('ok', $ferme ? 'Zone de dépôt fermée : son adresse ne reçoit plus rien.' : 'Zone de dépôt rouverte.');
+            // rouvrir donne un nouveau lien (1.12) : l'ancien ne rouvre rien
+            if ($ferme) bd_modifier('depots', ['ferme' => 1], ['id' => $zone['id']]); else depot_rouvrir($zone);
+            journaliser('modification', 'depot', $id, $c['titre_en'] . ' : zone de dépôt', ['etat' => $ferme ? 'ouverte' : 'fermée'], ['etat' => $ferme ? 'fermée' : 'ouverte, nouveau lien']);
+            message('ok', $ferme ? 'Zone de dépôt fermée : son adresse ne reçoit plus rien.' : 'Zone de dépôt rouverte, sous un nouveau lien : transmettez-le (envoyez l\'invitation, ou copiez-le). L\'ancien lien ne mène plus qu\'à une zone fermée.');
         }
         rediriger(url('concert', ['id' => $id]) . '#depot');
     } elseif ($c && $action === 'supprimer') {
@@ -404,7 +404,7 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
       <?php if (!$zone): ?><button type="submit" name="action" value="depot_ouvrir" class="bouton bouton--petit bouton--doux"><?= icone('depot') ?>Générer un espace de dépôt médias</button><?php endif; ?>
       <?php if ($contact && (!$zone || depot_ouvert($zone))): ?><button type="submit" name="action" value="depot_inviter" class="bouton bouton--petit" data-confirmer="Envoyer maintenant à <?= e($c['contact_com_email']) ?> l'adresse de la zone de dépôt ?"><?= icone('envoyer') ?><?= $zone && $zone['invite_le'] ? 'Renvoyer l\'invitation' : 'Envoyer l\'invitation maintenant' ?></button><?php endif; ?>
       <?php if ($zone && depot_ouvert($zone)): ?><button type="submit" name="action" value="depot_fermer" class="bouton bouton--petit" data-confirmer="Fermer la zone de dépôt ? Son adresse ne recevra plus rien ; les fichiers déjà déposés restent.">Fermer la zone</button>
-      <?php elseif ($zone): ?><button type="submit" name="action" value="depot_rouvrir" class="bouton bouton--petit">Rouvrir la zone</button><?php endif; ?>
+      <?php elseif ($zone): ?><button type="submit" name="action" value="depot_rouvrir" class="bouton bouton--petit" title="La zone rouvre sous un nouveau lien, à transmettre">Rouvrir la zone (nouveau lien)</button><?php endif; ?>
     </form>
   </div>
   <?php endif; ?>

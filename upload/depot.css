@@ -1,0 +1,57 @@
+/* ==========================================================================
+   depot.css · la page de dépôt des photos et vidéos d'un concert (upload/?z=…), aux couleurs du site
+   (Pupitre 1.12, 17/12/2026). Polices et couleur de fond : celles du site (../css/polices.css,
+   ../css/reglages.css). Page à part : elle ne charge ni la nuée, ni les feuilles du site.
+   ========================================================================== */
+:root {
+  --fg: #f1ece4; --muted: #8f8a82; --froid: #c5cdd6; --alerte: #e3b25c; --ok: #9fc7a5;
+  --serif: 'Inria Serif', Georgia, serif;
+  --sans: 'Inter', system-ui, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--bg, #000); color: var(--fg); font-family: var(--sans); font-weight: 300; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+body { min-height: 100vh; padding: 0 1.25rem 4rem; line-height: 1.55; font-size: 1rem; }
+a { color: inherit; text-underline-offset: .2em; }
+:focus-visible { outline: 1px solid var(--froid); outline-offset: 3px; }
+img { display: block; max-width: 100%; height: auto; }
+
+.tete { display: flex; align-items: center; justify-content: space-between; gap: 1rem; max-width: 46rem; margin: 0 auto; padding: 1.6rem 0 2.6rem; }
+.tete__logo img { width: 9.5rem; }
+.tete__langue { font-size: .72rem; font-weight: 400; letter-spacing: .32em; text-transform: uppercase; text-decoration: none; padding: .4rem 0; }
+.tete__langue:hover { text-decoration: underline; }
+
+.depot { max-width: 46rem; margin: 0 auto; }
+.depot h1 { font-family: var(--serif); font-style: italic; font-weight: 300; font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.15; margin-bottom: 1rem; }
+.depot h2 { font-family: var(--serif); font-weight: 400; font-size: 1.3rem; margin: 2.6rem 0 .8rem; }
+.depot > p { margin-bottom: 1rem; }
+.depot__concert { color: var(--froid); }
+.depot__concert strong { font-weight: 500; color: var(--fg); }
+
+.depot__forme { margin-top: 1.8rem; display: grid; gap: 1.3rem; }
+.depot__colonnes { display: grid; grid-template-columns: 1fr 1fr; gap: 1.3rem; }
+@media (max-width: 640px) { .depot__colonnes { grid-template-columns: 1fr; } }
+.champ { display: grid; gap: .4rem; align-content: start; }
+.champ label { font-size: .72rem; font-weight: 400; letter-spacing: .24em; text-transform: uppercase; color: var(--froid); }
+.champ input[type="text"] { width: 100%; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .22); border-radius: 0; padding: .7rem .8rem; color: var(--fg); font: inherit; font-weight: 400; }
+.champ input[type="text"]:focus { border-color: var(--froid); outline: none; }
+.champ input[type="file"] { width: 100%; padding: 1rem; border: 1px dashed rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .03); font: inherit; font-size: .9rem; color: var(--fg); }
+.champ input[type="file"]::file-selector-button { margin-right: 1rem; padding: .5rem .9rem; border: 1px solid var(--fg); background: transparent; color: var(--fg); font: inherit; font-size: .8rem; cursor: pointer; }
+.aide { font-size: .86rem; color: var(--muted); }
+.aide a { color: var(--froid); }
+.depot__gros { color: var(--froid); }
+
+.depot__liste, .depot__recus { list-style: none; display: grid; gap: .25rem; font-size: .9rem; }
+.depot__liste:empty { display: none; }
+.depot__liste .requis { color: var(--alerte); }
+.depot__recus span { color: var(--muted); }
+.depot__compte { font-family: var(--sans); font-size: .8rem; color: var(--muted); vertical-align: middle; }
+
+.bouton { display: inline-block; padding: .85rem 1.6rem; border: 1px solid var(--fg); background: var(--fg); color: var(--bg, #000); font: inherit; font-size: .78rem; font-weight: 500; letter-spacing: .24em; text-transform: uppercase; cursor: pointer; }
+.bouton:hover { background: transparent; color: var(--fg); }
+.bouton:disabled { opacity: .45; cursor: default; background: var(--fg); color: var(--bg, #000); }
+
+.message { margin: 1.2rem 0; padding: .9rem 1rem; border-left: 2px solid var(--froid); background: rgba(255, 255, 255, .05); list-style: none; }
+.message--ok { border-color: var(--ok); }
+.message--erreur { border-color: var(--alerte); }
+.message a { color: var(--froid); }
+.depot__pied { margin-top: 2.6rem; font-size: .8rem; color: var(--muted); }

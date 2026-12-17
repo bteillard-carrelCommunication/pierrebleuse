@@ -10,6 +10,9 @@
  * 3. Le plan du site en parties : l'index ne liste que les parties garnies, une page inchangée garde sa date, une page
  *    modifiée prend celle du jour, le titre en commentaire sans « -- », les pages « noindex » hors du plan.
  * 4. IndexNow : rien ne part quand il est arrêté (le réglage par défaut).
+ * 5. La mesure d'audience Google (zone MESURE) : rien sans réglage, chargée seulement après accord du visiteur.
+ * 6. Le compteur Metricool (1.12) : le hash tiré du code de suivi collé, le traceur chargé sans attendre (sans cookie), seul ou
+ *    avec la balise Google, dont la sortie reste celle de la 1.11 au caractère près.
  */
 
 if (PHP_SAPI !== 'cli') { http_response_code(403); exit; }
@@ -95,6 +98,8 @@ $verifier(fiche_est_page('concerts/2027-01-13-eic-50.html') && fiche_est_page('a
 $verifier(fiche_fichier('concert', '2027-01-13-eic-50') === 'concerts/2027-01-13-eic-50.html' && fiche_fichier('album', 'ravel-abroad') === 'albums/ravel-abroad.html', 'le fichier d\'une fiche : <dossier>/<clé>.html');
 
 echo "3. Le plan du site en parties\n";
+// les pages d'essai sont datées d'avant le « jour » passé au plan : sinon le contrôle dépendrait du jour où il tourne
+foreach (['index.html', 'concerts.html', 'presse.html', 'brouillon.html'] as $f) if (is_file($racine . '/' . $f)) touch($racine . '/' . $f, strtotime('2026-12-01 12:00'));
 file_put_contents($racine . '/sitemap-pages.xml', "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url><loc>https://exemple.test/concerts.html</loc><lastmod>2026-11-02</lastmod></url>\n  <url><loc>https://exemple.test/</loc><lastmod>2026-11-30</lastmod></url>\n</urlset>\n");
 $etat = [
     'index.html' => ['etat' => 'modifie', 'apres' => file_get_contents($racine . '/index.html')],
@@ -154,6 +159,32 @@ $verifier(str_contains($ecrit, '<meta name="description" content="x">'), 'la zon
 $vide = repli_appliquer($ecrit, ['MESURE' => []]);
 $verifier(!str_contains($vide, 'googletagmanager') && str_contains($vide, "<!-- MESURE-STATIQUE:DEBUT (mesure d'audience) -->\n  <!-- MESURE-STATIQUE:FIN -->"), 'réglage vidé : la publication suivante retire la balise, la zone redevient vide');
 $verifier(repli_appliquer($sans, ['MESURE' => mesure_tete($base, 'GTM-PHK5CZQV')]) === $sans, 'une page sans zone MESURE (diagnostic.html, les outils) ne reçoit rien');
+
+echo "6. Le compteur Metricool (zone MESURE, 1.12)\n";
+$hash = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+$code = '<script>function loadScript(a){var b=document.getElementsByTagName("head")[0],c=document.createElement("script");c.type="text/javascript",c.src="https://tracker.metricool.com/resources/be.js",c.onreadystatechange=a,c.onload=a,b.appendChild(c)}loadScript(function(){beTracker.t({hash:"' . $hash . '"})});</script>';
+$verifier(mesure_metricool_extraire($code) === $hash, 'le hash est tiré du code de suivi collé tel que Metricool le donne');
+$verifier(mesure_metricool_extraire('  ' . $hash . "\n") === $hash && mesure_metricool_extraire("beTracker.t({ hash: '" . $hash . "' })") === $hash, 'le hash seul, ou entre apostrophes, est admis aussi');
+$img = '<img src="https://tracker.metricool.com/c3po.jpg?hash=' . $hash . '"/>';
+$verifier(mesure_metricool_extraire($img) === $hash && mesure_metricool_extraire(" \n" . $img . "\n") === $hash, 'la variante en image que Metricool propose aussi (c3po.jpg?hash=…) : son hash est admis');
+$verifier(mesure_tete($base, '', mesure_metricool_extraire($img)) === mesure_tete($base, '', $hash), 'collée en image ou en script, le code de suivi donne la même zone : le script be.js');
+foreach (['', 'abc', 'pas un code', 'hash:"' . $hash . '\"});alert(1)//"', $hash . '<script>', str_repeat('a', 65),
+          '<img src="https://exemple.test/c3po.jpg?hash=' . $hash . '"/>', '<img src="https://tracker.metricool.com/c3po.jpg?hash=abc"/>'] as $faux) {
+    $verifier(mesure_metricool_extraire($faux) === '', 'une saisie irrecevable ne donne rien (rien d\'injectable) : ' . ($faux === '' ? '(vide)' : mb_substr($faux, 0, 40)));
+}
+$verifier(mesure_metricool() === '' && mesure_tete($base) === [], 'réglages vides (le défaut) : ni Metricool ni Google, la zone reste vide');
+$mc = implode("\n", mesure_tete($base, '', $hash));
+$verifier(str_contains($mc, "m.src = 'https://tracker.metricool.com/resources/be.js'") && str_contains($mc, "window.beTracker.t({ hash: '" . $hash . "' })") && str_contains($mc, 'm.async = true'), 'Metricool seul : le traceur be.js, appelé avec le hash', $mc);
+$verifier(str_contains($mc, '/(^|\\.)exemple\\.test$/i.test(location.hostname)') && strpos($mc, 'location.hostname') < strpos($mc, 'tracker.metricool.com'), 'il ne vaut que depuis l\'hôte du site public', $mc);
+$verifier(!str_contains($mc, 'pbMesure') && !str_contains($mc, 'googletagmanager') && !str_contains($mc, 'charger'), 'Metricool seul : pas de window.pbMesure, donc pas de bandeau de consentement (js/consentement.js ne s\'affiche qu\'avec lui)', $mc);
+$deux = implode("\n", mesure_tete($base, 'G-AB12CD34EF', $hash));
+$verifier(substr_count($deux, '<script>') === 1 && str_contains($deux, 'tracker.metricool.com') && str_contains($deux, "window.pbMesure = { id: 'G-AB12CD34EF'"), 'les deux réglés : un seul script, Metricool et la balise Google', $deux);
+$verifier(strpos($deux, 'tracker.metricool.com') < strpos($deux, 'charger: function') && strpos($deux, 'googletagmanager.com') > strpos($deux, 'charger: function'), 'Metricool se charge sans attendre ; Google reste dans charger(), après accord', $deux);
+// empreintes de la sortie de la 1.11 (Google seul, sur https://www.exemple.test/) : la 1.12 ne doit rien y changer
+$verifier(sha1(implode("\n", mesure_tete($base, 'GTM-PHK5CZQV', ''))) === '6d9f5ccb63e09c35fd857a9fdc3279518fc3a083' && sha1(implode("\n", mesure_tete($base, 'G-AB12CD34EF', ''))) === '54251e83f437a1c1f41b60a9da6dacabb211fbf3', 'Google seul : la zone est celle de la 1.11 au caractère près', $base);
+$verifier(mesure_tete('', '', $hash) === [], 'sans adresse publique du site : rien, Metricool non plus');
+$ecrit = repli_appliquer($avec, ['MESURE' => mesure_tete($base, '', $hash)]);
+$verifier(substr_count($ecrit, 'tracker.metricool.com') === 1 && str_contains($ecrit, "  </script>\n  <!-- MESURE-STATIQUE:FIN -->"), 'la zone MESURE d\'une page reçoit le compteur, repères gardés', $ecrit);
 
 echo "\n$ok contrôles passés, $ko échoués\n";
 exit($ko ? 1 : 0);

@@ -100,19 +100,20 @@ const MAILS = [
         'quand' => 'Au contact « communication » d\'un concert, pour qu\'il dépose ses photos et vidéos (Espaces médias). Dans la langue du contact.',
         'champs' => ['sujet', 'titre', 'texte', 'bouton'],
         'variables' => ['nom' => ['le nom du contact', 'Anna Keller'], 'artiste' => ['le nom de l\'artiste', 'Pierre Bleuse'], 'concert' => ['le titre du concert', 'Mahler, Symphony No. 5'],
-            'date' => ['la première date du concert', ['fr' => '12 janvier 2027', 'en' => '12 January 2027']], 'lieu' => ['la salle et la ville', 'Philharmonie, Paris'], 'taille' => ['la taille acceptée par fichier', '200 Mo'],
+            'date' => ['la première date du concert', ['fr' => '12 janvier 2027', 'en' => '12 January 2027']], 'lieu' => ['la salle et la ville', 'Philharmonie, Paris'], 'taille' => ['la taille acceptée par fichier', '50 Mo'],
+            'gros' => ['l\'adresse où envoyer par WeTransfer une vidéo plus lourde', 'communication@pierrebleuse.com'],
             'expire' => ['jusqu\'à quand l\'espace reste ouvert', ['fr' => '12 février 2027', 'en' => '12 February 2027']], 'lien' => ['l\'adresse de l\'espace de dépôt, portée par le bouton', 'https://exemple.test/depot']],
         'textes' => [
             'fr' => [
                 'sujet' => 'Photos et vidéos : {{concert}}, {{date}}',
                 'titre' => 'Vos photos et vidéos du concert',
-                'texte' => "Bonjour {{nom}},\n\nL'équipe de {{artiste}} serait très heureuse de recevoir vos photos et vos courtes vidéos du concert « {{concert}} » ({{date}} · {{lieu}}).\n\nVous pouvez les déposer ici, sans créer de compte :\n\n{{lien}}\n\nPhotos et vidéos sont acceptées, jusqu'à {{taille}} par fichier. Pensez à nous indiquer le crédit à mentionner. Le lien reste ouvert jusqu'au {{expire}}.\n\nUn grand merci, et très bon concert !",
+                'texte' => "Bonjour {{nom}},\n\nL'équipe de {{artiste}} serait très heureuse de recevoir vos photos et vos courtes vidéos du concert « {{concert}} » ({{date}} · {{lieu}}).\n\nVous pouvez les déposer ici, sans créer de compte :\n\n{{lien}}\n\nPhotos et vidéos sont acceptées, jusqu'à {{taille}} par fichier ; une vidéo plus lourde peut nous parvenir par WeTransfer, à {{gros}}. Pensez à nous indiquer le crédit à mentionner. Le lien reste ouvert jusqu'au {{expire}}.\n\nUn grand merci, et très bon concert !",
                 'bouton' => 'Déposer des photos ou des vidéos',
             ],
             'en' => [
                 'sujet' => 'Photos and videos: {{concert}}, {{date}}',
                 'titre' => 'Your photos and videos from the concert',
-                'texte' => "Hello {{nom}},\n\n{{artiste}}'s team would be delighted to receive your photos and short videos from the concert “{{concert}}” ({{date}} · {{lieu}}).\n\nYou can drop them here, no account needed:\n\n{{lien}}\n\nPhotos and videos are welcome, up to {{taille}} per file. Please let us know the credit to mention. The link stays open until {{expire}}.\n\nThank you very much, and have a wonderful concert!",
+                'texte' => "Hello {{nom}},\n\n{{artiste}}'s team would be delighted to receive your photos and short videos from the concert “{{concert}}” ({{date}} · {{lieu}}).\n\nYou can drop them here, no account needed:\n\n{{lien}}\n\nPhotos and videos are welcome, up to {{taille}} per file; a larger video can reach us with WeTransfer, at {{gros}}. Please let us know the credit to mention. The link stays open until {{expire}}.\n\nThank you very much, and have a wonderful concert!",
                 'bouton' => 'Upload photos or videos',
             ],
         ],

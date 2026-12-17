@@ -8,6 +8,9 @@ Sert, sur 127.0.0.1, sous /metricool/ (l'en-tête X-Mc-Auth doit valoir « jeton
   /v2/scheduler/posts             le calendrier : les posts programmés dont la date tombe entre start et end (lues dans le fuseau « timezone ») ;
   /v2/scheduler/posts/<id>        un post programmé, ou 404 ;
   /v2/analytics/posts/<réseau>    les publications déjà parues d'un réseau (instagram, facebook, linkedin), et /v2/analytics/reels/<réseau> ;
+  /stats/timeline/<série>         (1.12) la fréquentation du site, jour par jour, entre start et end (AAAAMMJJ) : PageViews,
+                                  SessionsCount, Visitors ; /stats/distribution/<type> (referers, sources, country), clés
+                                  encodées si encode=true (l'espace en « + ») ; /stats/rt/values ; /v2/analytics/web/inactivity ;
 et journalise chaque requête reçue, une par ligne, dans « <fichier d'état>.requetes » (l'essai y compte les appels).
 
 Le fichier d'état est relu à chaque requête : l'essai le réécrit pour changer de scénario sans redémarrer le serveur.
@@ -18,13 +21,21 @@ Le fichier d'état est relu à chaque requête : l'essai le réécrit pour chang
       "reels":      { "instagram": […] },
       "codes":      { "programmes": 429, "programme": 500, "comptes": 401, "comptes:linkedin": 404 },   # codes HTTP forcés
       "forme":      "enveloppe" | "liste",           # le calendrier rendu dans {data: […]}, ou en liste nue
-      "latence":    3                                # secondes d'attente avant chaque réponse (sauf la liste des marques)
+      "latence":    3,                               # secondes d'attente avant chaque réponse (sauf la liste des marques)
+      "site": {                                      # (1.12) la fréquentation du site de la marque « marque_site » (défaut 111)
+        "series": { "PageViews": { "2026-12-10": 12, … }, "SessionsCount": {…}, "Visitors": {…} },   # jours absents : 0
+        "jour": "ms" | "ymd",                       # le jour de chaque point : horodatage en millisecondes, ou AAAAMMJJ (défaut)
+        "repartitions": { "referers": { "https://exemple.test/": 40, … }, "sources": {…}, "country": {…} },
+        "rt": { "Visitors": 3, "PageViews": 5, "SessionsCount": 4, "activeVisits": 1, "reading": 0 },
+        "inactivite": { "warning": false, "daysWithoutVisits": null, "daysUntilDisconnection": null },
+        "codes": { "timeline": 429, "distribution": 500 }                                        # codes HTTP forcés
+      }
     }
 Rien ici n'est une donnée réelle.
 """
 import datetime, json, re, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, quote_plus
 from zoneinfo import ZoneInfo
 
 ETAT = sys.argv[2] if len(sys.argv) > 2 else 'etat.json'
@@ -115,6 +126,8 @@ class Web(BaseHTTPRequestHandler):
                     return self.rendre(404, {'error': 'réseau non connecté'})
                 posts = [p for p in e.get(cle, {}).get(reseau, []) if dans(p.get('publishedAt') or p.get('created'), q.get('from', '1970-01-01T00:00:00'), q.get('to', '2999-01-01T00:00:00'), fuseau)]
                 return self.rendre(200, {'data': posts})
+        if chemin.startswith('/stats/') or chemin == '/v2/analytics/web/inactivity':
+            return self.site(chemin, q, e)
         if chemin == '/v2/analytics/timelines':
             # mesures d'un compte : une série par appel ; les valeurs viennent de l'état (« mesures » : réseau → mesure → [n, …]),
             # un jour par valeur en finissant aujourd'hui. Réseau absent de l'état : non connecté (404).
@@ -130,6 +143,42 @@ class Web(BaseHTTPRequestHandler):
             points = [{'dateTime': '%sT00:00:00+01:00' % (jour + datetime.timedelta(days=i)).isoformat(), e.get('cle_valeur', 'value'): v} for i, v in enumerate(valeurs)]
             return self.rendre(200, {'data': [{'metric': mesure, 'values': points}]})
         self.rendre(404, {'error': 'inconnu'})
+
+    def site(self, chemin, q, e):
+        """La fréquentation du site (1.12) : une marque sans site, ou une autre marque, rend ce que rend Metricool sans visite."""
+        site = e.get('site', {}) if str(q.get('blogId', '')) == str(e.get('marque_site', '111')) else {}
+        codes = site.get('codes', {})
+        fuseau = ZoneInfo(q.get('timezone') or 'Europe/Paris')
+        aujourdhui = datetime.datetime.now(fuseau).date()
+        if chemin.startswith('/stats/timeline/'):
+            if codes.get('timeline', 200) != 200:
+                return self.rendre(codes['timeline'], {'error': 'forcé'})
+            serie = site.get('series', {}).get(chemin.rsplit('/', 1)[1], {})
+            if not serie:
+                return self.rendre(200, [[aujourdhui.strftime('%Y%m%d'), '0']])
+            debut = datetime.datetime.strptime(q['start'], '%Y%m%d').date()
+            fin = datetime.datetime.strptime(q['end'], '%Y%m%d').date()
+            points, jour = [], debut
+            while jour <= fin:
+                if site.get('jour') == 'ms':
+                    cle = str(int(datetime.datetime(jour.year, jour.month, jour.day, tzinfo=fuseau).timestamp() * 1000))
+                else:
+                    cle = jour.strftime('%Y%m%d')
+                points.append([cle, '%.1f' % float(serie.get(jour.isoformat(), 0))])
+                jour += datetime.timedelta(days=1)
+            return self.rendre(200, points)
+        if chemin.startswith('/stats/distribution/'):
+            if codes.get('distribution', 200) != 200:
+                return self.rendre(codes['distribution'], {'error': 'forcé'})
+            r = site.get('repartitions', {}).get(chemin.rsplit('/', 1)[1], {})
+            if q.get('encode') == 'true':
+                r = {quote_plus(k, safe=''): v for k, v in r.items()}      # comme l'API (URLEncoder de Java) : l'espace devient « + »
+            return self.rendre(200, r)
+        if chemin == '/stats/rt/values':
+            return self.rendre(200, site.get('rt', {'Visitors': 0, 'PageViews': 0, 'SessionsCount': 0, 'activeVisits': 0, 'reading': 0}))
+        if chemin == '/v2/analytics/web/inactivity':
+            return self.rendre(200, site.get('inactivite', {'warning': False, 'daysWithoutVisits': None, 'daysUntilDisconnection': None}))
+        return self.rendre(404, {'error': 'inconnu'})
 
     def do_POST(self):
         u = urlparse(self.path)

@@ -51,13 +51,14 @@ if (est_post() && recu('action') === 'reglages') {
 }
 if (est_post() && recu('action') === 'referencement') {
     // ce que Pupitre écrit pour les moteurs (inclus/site/referencement.php) : pages détaillées, IndexNow, identité de l'artiste
-    $cles = ['pages_detaillees', 'indexnow', 'identite_wikidata', 'identite_liens', 'mesure_id'];
+    $cles = ['pages_detaillees', 'indexnow', 'identite_wikidata', 'identite_liens', 'mesure_id', 'mesure_metricool'];
     $avant = array_combine($cles, array_map('reglage', $cles));
     $apres = ['pages_detaillees' => recu('pages_detaillees') === '1' ? '1' : '0', 'indexnow' => recu('indexnow') === '1' ? '1' : '0',
         'identite_wikidata' => trim(recu('identite_wikidata')), 'identite_liens' => trim(str_replace("\r", '', recu('identite_liens'))),
-        'mesure_id' => strtoupper(trim(recu('mesure_id')))];
+        'mesure_id' => strtoupper(trim(recu('mesure_id'))), 'mesure_metricool' => mesure_metricool_extraire(recu('mesure_metricool'))];
     if ($apres['identite_wikidata'] !== '' && !preg_match('/^Q\d+$/', $apres['identite_wikidata'])) $erreurs[] = 'L\'entrée Wikidata s\'écrit Q suivi de chiffres (Q24936302).';
     if ($apres['mesure_id'] !== '' && !mesure_id_valide($apres['mesure_id'])) $erreurs[] = 'La balise de mesure s\'écrit GTM- suivi de lettres et de chiffres (un conteneur Google Tag Manager), ou G- suivi de lettres et de chiffres (une propriété Google Analytics 4).';
+    if (trim(recu('mesure_metricool')) !== '' && $apres['mesure_metricool'] === '') $erreurs[] = 'Le code de suivi Metricool est illisible : collez le code que Metricool donne à installer (Connexions › Site web : le script, ou l\'image « c3po.jpg »), ou le seul « hash » qu\'il contient (des lettres et des chiffres).';
     foreach (array_filter(array_map('trim', explode("\n", $apres['identite_liens']))) as $u) {
         if (!adresse_valide($u)) $erreurs[] = 'Adresse illisible parmi les pages de référence : ' . $u;
     }
@@ -65,7 +66,7 @@ if (est_post() && recu('action') === 'referencement') {
         foreach ($apres as $k => $v) reglage_ecrire($k, $v);
         if ($apres['indexnow'] === '1') indexnow_cle();          // la clé est tirée dès l'ouverture : la publication la pose à la racine du site
         journaliser('modification', 'reglages', null, 'Réglages : référencement', $avant, $apres);
-        message('ok', 'Réglages du référencement enregistrés.' . ($apres['pages_detaillees'] !== $avant['pages_detaillees'] || $apres['indexnow'] !== $avant['indexnow'] || $apres['mesure_id'] !== $avant['mesure_id'] ? ' Publiez le site pour qu\'ils prennent effet.' : ''));
+        message('ok', 'Réglages du référencement enregistrés.' . ($apres['pages_detaillees'] !== $avant['pages_detaillees'] || $apres['indexnow'] !== $avant['indexnow'] || $apres['mesure_id'] !== $avant['mesure_id'] || $apres['mesure_metricool'] !== $avant['mesure_metricool'] ? ' Publiez le site pour qu\'ils prennent effet.' : ''));
         rediriger(url('reglages') . '#referencement');
     }
 }
@@ -171,7 +172,10 @@ $analyse = analyse_possible();
       <?= champ_texte('identite_liens', 'Autres pages de référence de l\'artiste', $ref ? recu('identite_liens') : $r['identite_liens'], ['lignes' => 4, 'aide' => 'Une adresse par ligne (Wikipédia, agence, MusicBrainz, Discogs…). Les comptes sociaux du site y sont déjà. Toutes paraissent dans les données structurées de l\'accueil.']) ?>
       <?php $hote_mesure = mesure_hote(referencement_base(site_racine())); // l'hôte que la publication garde : celui de l'adresse publique du site (robots.txt, adresses canoniques) ?>
       <?= champ('mesure_id', 'Mesure d\'audience : balise Google du site public', $ref ? recu('mesure_id') : $r['mesure_id'], ['indication' => 'GTM-… ou G-…', 'classe' => 'champ--court',
-          'aide' => 'L\'identifiant du conteneur Google Tag Manager (GTM-…) ou de la propriété Google Analytics 4 (G-…) que Google donne à installer. À la publication, Pupitre écrit la balise dans l\'en-tête de chaque page du site ; elle ne se charge que sur ' . ($hote_mesure !== '' ? e($hote_mesure) : 'l\'adresse du site (réglage « Adresse du site », à renseigner)') . ', jamais depuis l\'adresse technique du serveur ni dans Pupitre. Vide : le site ne mesure rien. Google Analytics dépose des cookies : la page Confidentialité du site (Site internet › Pages légales) doit le dire, et le consentement des visiteurs reste à décider.']) ?>
+          'aide' => 'L\'identifiant du conteneur Google Tag Manager (GTM-…) ou de la propriété Google Analytics 4 (G-…) que Google donne à installer. À la publication, Pupitre écrit la balise dans l\'en-tête de chaque page du site ; elle ne se charge que sur ' . ($hote_mesure !== '' ? e($hote_mesure) : 'l\'adresse du site (réglage « Adresse du site », à renseigner)') . ', jamais depuis l\'adresse technique du serveur ni dans Pupitre, et seulement pour les visiteurs qui l\'acceptent : Google Analytics dépose des cookies, un petit bandeau en bas à droite du site leur pose la question. Ses chiffres se lisent dans Google Analytics. Vide : pas de Google Analytics, pas de bandeau.']) ?>
+      <?php $mc = $ref ? recu('mesure_metricool') : $r['mesure_metricool']; ?>
+      <?= champ_texte('mesure_metricool', 'Mesure d\'audience sans cookie : code de suivi Metricool', $mc, ['lignes' => 2,
+          'aide' => 'Dans Metricool, Connexions › Site web : collez ici le code de suivi entier (le script, ou l\'image « c3po.jpg »), ou le seul « hash » qu\'il contient ; Pupitre n\'en garde que le hash et écrit toujours le script, plus complet (pages vues, provenances)' . (mesure_metricool() !== '' ? ' (aujourd\'hui ' . e(mesure_metricool()) . ')' : '') . '. À la publication, il l\'écrit dans l\'en-tête de chaque page ; le traceur ne se charge que sur ' . ($hote_mesure !== '' ? e($hote_mesure) : 'l\'adresse du site') . '. Il ne dépose aucun cookie et n\'écrit rien dans le navigateur des visiteurs : il se charge sans bandeau. Ses chiffres paraissent dans Site internet › Statistiques du site. Vide : rien.']) ?>
       <p class="aide">L'image de partage (réseaux sociaux, messageries) est le fichier <code><?= e(PARTAGE_IMAGE) ?></code> du site<?= is_file(site_racine() . '/' . PARTAGE_IMAGE) ? '' : ' — absent aujourd\'hui : les partages n\'ont pas d\'image' ?>. La description de chaque page se saisit dans Site internet › Blocs › « Titre du site, description et menu ».</p>
       <div class="actions"><button type="submit" class="bouton bouton--plein">Enregistrer</button></div>
     </form>
@@ -270,7 +274,7 @@ $analyse = analyse_possible();
         <li><span class="item__titre">IA</span><span><?= ia_configuree() ? '<span class="puce puce--ok">clé renseignée</span> modèle ' . e(ia_modele()) : '<span class="puce puce--alerte">clé absente</span> ANTHROPIC_API_KEY dans pupitre/.env' ?></span></li>
         <li><span class="item__titre">Boîte aux lettres</span><span><?= imap_configure() ? '<span class="puce puce--ok">reliée</span> ' . e(env('IMAP_UTILISATEUR')) : '<span class="puce puce--alerte">non reliée</span> IMAP_HOTE, IMAP_UTILISATEUR, IMAP_MOT_DE_PASSE dans pupitre/.env : les retours de mail ne sont pas suivis' ?></span></li>
         <li><span class="item__titre">Metricool</span><span><?= metricool_configure() ? '<span class="puce puce--ok">jeton renseigné</span>' : '<span class="puce puce--alerte">non relié</span> METRICOOL_JETON et METRICOOL_UTILISATEUR dans pupitre/.env' ?></span></li>
-        <li><span class="item__titre">Google Analytics</span><span><?= ga_configure() ? '<span class="puce puce--ok">relié</span> propriété ' . e(env('GA_PROPRIETE')) : '<span class="puce puce--alerte">non relié</span> ' . e(ga_manque()) . ' Voir <a href="' . e(url('statistiques')) . '">Statistiques du site</a>' ?></span></li>
+        <li><span class="item__titre">Statistiques du site</span><span><?php $fq = frequentation_manque(); ?><?= $fq === '' && mesure_metricool() !== '' ? '<span class="puce puce--ok">lues dans Metricool</span>' : '<span class="puce puce--alerte">' . ($fq !== '' ? 'non lues' : 'code de suivi absent') . '</span> ' . e($fq !== '' ? $fq : 'Le code de suivi de Metricool n\'est pas réglé (carte « Référencement »).') ?> Voir <a href="<?= e(url('statistiques')) ?>">Statistiques du site</a></span></li>
         <li><span class="item__titre">Mails</span><span><?= env('MAILJET_CLE') !== '' && env('MAILJET_SECRET') !== '' && env('MAIL_EXPEDITEUR') !== '' ? '<span class="puce puce--ok">Mailjet configuré</span>' : '<span class="puce puce--alerte">Mailjet non configuré</span> les messages sont écrits dans stockage/journaux/mails.log' ?></span></li>
         <li><span class="item__titre">Analyse des bandes-son</span><span><?= $analyse === '' ? '<span class="puce puce--ok">possible</span> ' . e(analyse_versions() ?: 'python3 et ffmpeg trouvés') : '<span class="puce puce--alerte">impossible ici</span> ' . e($analyse) ?></span></li>
         <li><span class="item__titre">Tâches de fond</span><span><?= php_cli() !== '' ? '<span class="puce puce--ok">lancement possible</span>' : '<span class="puce puce--alerte">PHP en ligne de commande introuvable</span> renseignez PHP_CLI' ?><br><span class="discret">Cron : toutes les cinq minutes, <code><?= e((php_cli() ?: 'php') . ' ' . RACINE . '/cron/taches.php') ?></code></span></span></li>

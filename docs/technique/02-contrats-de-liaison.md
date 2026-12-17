@@ -3,7 +3,7 @@
 Ce chapitre décrit tout ce qui relie le système à l'extérieur, et le contrat entre le site et Pupitre.
 
 - [A. Principes communs](#a-principes-communs)
-- [B. Applications externes](#b-applications-externes) : Anthropic, Mailjet, Metricool, IMAP, flux d'actualités, pages web, YouTube, cron, outils système, Google Analytics
+- [B. Applications externes](#b-applications-externes) : Anthropic, Mailjet, Metricool, IMAP, flux d'actualités, pages web, YouTube, cron, outils système, fréquentation du site
 - [C. Contrat entre le site et Pupitre](#c-contrat-entre-le-site-et-pupitre) : fichiers de données, zones statiques, version
 - [D. Points d'entrée publics de Pupitre](#d-points-dentrée-publics-de-pupitre)
 - [E. Variables d'environnement](#e-variables-denvironnement)
@@ -22,8 +22,8 @@ Ce chapitre décrit tout ce qui relie le système à l'extérieur, et le contrat
   l'environnement du processus (`getenv`), puis sur la valeur par défaut du code.
 - **Journaux** : fichiers `pupitre/stockage/journaux/<nom>.log` (`journal_fichier()`), table `journal` (`journaliser()`), table
   `appels_ia`, table `courriers`. Ni clé, ni contenu envoyé à l'IA, ni réponse brute d'un service n'y sont écrits.
-- **Faux services d'essai** : `pupitre/tests/faux-services.py`, `faux-metricool.py` et `faux-analytics.py` simulent Metricool, le flux
-  d'actualités, des pages web, l'API de l'IA et Google Analytics sur `127.0.0.1`. Ils se branchent par des variables réservées aux essais (§ E.2).
+- **Faux services d'essai** : `pupitre/tests/faux-services.py` et `faux-metricool.py` simulent Metricool (réseaux et fréquentation
+  du site), le flux d'actualités, des pages web et l'API de l'IA sur `127.0.0.1`. Ils se branchent par des variables réservées aux essais (§ E.2).
 
 ---
 
@@ -295,31 +295,28 @@ tâches n'avancent que quand quelqu'un ouvre le tableau de bord.
 
 Les arguments passent tous par `escapeshellarg`. Réglages › « Ce poste » affiche les versions trouvées (`analyse_versions()`).
 
-### B.10 Google Analytics (lecture seule, depuis la 1.9)
+### B.10 Fréquentation du site (Metricool, lecture seule, depuis la 1.12 ; Google Analytics de la 1.9 à la 1.11)
 
-**Pupitre lit Google Analytics et n'y écrit rien. Il ne mesure rien lui-même et ne pose aucun traceur sur le site** : il montre,
-sur l'écran « Statistiques du site » (`pages/site/statistiques.php`, droit `site.voir`), ce qu'une propriété GA4 a mesuré. La
-mesure (la balise « G-… » sur les pages du site, et le recueil du consentement qu'elle impose) n'est pas faite par ce module.
+**Pupitre lit la fréquentation du site dans Metricool et n'y écrit rien.** La mesure est faite par le traceur de Metricool
+(`https://tracker.metricool.com/resources/be.js`, sans cookie ni stockage dans le navigateur), que la publication écrit dans la
+zone MESURE des pages d'après le réglage `mesure_metricool` (Réglages › Référencement, `inclus/site/mesure.php`), sur le seul
+hôte public. La balise Google (réglage `mesure_id`) reste derrière le bandeau de consentement ; ses chiffres se lisent dans
+Google Analytics, plus dans Pupitre (`inclus/analytics.php`, `GA_PROPRIETE`, `GA_CLE` retirés en 1.12).
 
 | | |
 |---|---|
-| Code | `pupitre/inclus/analytics.php` |
-| API | Google Analytics Data API v1beta, `POST https://analyticsdata.googleapis.com/v1beta/properties/<numéro>:batchRunReports` |
-| Authentification | compte de service Google : JWT signé RS256 par la clé du compte, échangé contre un jeton d'une heure (`https://oauth2.googleapis.com/token`, portée `analytics.readonly`) |
-| Réglages | `GA_PROPRIETE` (numéro de la propriété GA4, pas l'identifiant « G-… ») et `GA_CLE` (chemin du fichier JSON de la clé) dans `pupitre/.env` |
-| Côté Google | activer « Google Analytics Data API » dans le projet du compte de service ; ajouter l'adresse du compte de service comme **Lecteur** de la propriété |
-| Dépendances PHP | `curl`, `openssl` ; `intl` facultative (noms des pays en français, sinon en anglais) |
+| Code | `pupitre/inclus/frequentation.php`, écran `pages/site/statistiques.php` (droit `site.voir`) |
+| API | celle de Metricool (§ B.3), marque des **vrais comptes** quel que soit le mode : `GET /stats/timeline/{PageViews, SessionsCount, Visitors}?start=AAAAMMJJ&end=AAAAMMJJ&timezone=…`, `GET /stats/distribution/{referers, sources, country}?…&encode=true`, `GET /stats/rt/values`, `GET /v2/analytics/web/inactivity` |
+| Réglages | `METRICOOL_JETON`, `METRICOOL_UTILISATEUR` (déjà là) ; la marque des vrais comptes (Réglages › Metricool) ; le code de suivi (Réglages › Référencement) |
+| Côté Metricool | relier le site à la marque (Connexions › Site web), copier le « code de suivi JavaScript » dans Pupitre, publier le site |
 
-- **Un appel par lecture** : cinq rapports dans la même demande (totaux de la période et de la période précédente, visites par
-  jour, pages, pays, canaux). La période s'arrête la veille.
-- **Cache** : le jeton et les chiffres sont gardés dans `pupitre/stockage/cache/` (`ga-jeton-*.json`, `ga-stats-*.json`), une
-  heure pour les chiffres. « Relire maintenant » force une lecture. Une erreur n'est pas gardée et n'efface pas les chiffres gardés.
-- **Erreurs** : dites en clair sur l'écran (accès refusé avec l'adresse à ajouter comme lecteur, API non activée, propriété
-  inconnue, quota), et notées dans `erreurs.log` sans le détail de la réponse.
-- **La clé du compte de service** est un secret : jamais versionnée, jamais dans un paquet de dépôt, jamais affichée (l'écran ne
-  cite que l'adresse du compte). La poser hors de la racine web, ou dans `pupitre/stockage/` (fermé au web), lisible par PHP seul.
-- **Essais** : `pupitre/tests/faux-analytics.py` (fausse API) et `pupitre/tests/analytics.py`. Jamais éprouvé contre le vrai
-  Google à ce jour : la première liaison réelle est à vérifier sur l'écran.
+- **Noms des séries** : absents de la documentation publique ; relevés le 17/12/2026 dans l'application de Metricool, qui les
+  appelle elle-même. Une série rend `[[jour, "valeur"], …]`, le jour en `AAAAMMJJ` (ou en horodatage) ; une répartition rend
+  `{ clé encodée : nombre }` ; `referers` = les pages vues (adresse de chaque page). Sans visite, une série rend un seul point à zéro.
+- **Huit appels par lecture** (deux périodes d'un coup pour chaque série), gardés une heure dans `stockage/cache/frequentation-*.json`.
+  « Relire maintenant » force une lecture. Une lecture qui échoue n'efface pas la dernière gardée : l'écran la montre avec l'erreur.
+- **Visiteurs** additionnés jour par jour, comme dans Metricool.
+- **Essais** : `pupitre/tests/frequentation.py` contre `pupitre/tests/faux-metricool.py`. Jamais de vraie donnée.
 
 ---
 
@@ -448,7 +445,8 @@ modifié. Une feuille de style ou un script modifié à la main, sans changement
 
 ## D. Points d'entrée publics de Pupitre
 
-Tous passent par l'amorce et reçoivent ses en-têtes de sécurité (chapitre 06).
+Tous passent par l'amorce et reçoivent ses en-têtes de sécurité (chapitre 06). La porte des zones de dépôt (`upload/`, 1.12)
+est un dossier du site, servi sur son domaine public : elle passe aussi par l'amorce de Pupitre, sans session.
 
 ### D.1 Inscription à la lettre — `pupitre/inscription.php`
 
@@ -479,7 +477,8 @@ l'adresse du poste, sans effet sur le site en ligne.
 | `pupitre/connexion.php?jeton=…` | lien de connexion ou de choix du mot de passe reçu par mail | jeton de 64 caractères, seule son empreinte SHA-256 est en base, valable 15 minutes, usage unique, consommé à l'envoi du formulaire |
 | `<site>/apercu/<jeton>/` | aperçu du site avant publication, partagé par lien | jeton de 32 caractères ; `noindex` ; l'accès est coupé 24 h après l'expiration |
 | `pupitre/apercu.php?j=…` | lien personnel de validation d'un aperçu | jeton de 64 caractères, haché en base ; décision définitive ; procès-verbal |
-| `pupitre/depot.php?z=…` | zone de dépôt d'images d'un concert, pour un contact d'orchestre | jeton de 40 caractères ; CSRF ; type du fichier relu sur son contenu ; 300 Mo par fichier, 3 Go et 200 fichiers par zone ; rangement hors du web |
+| `<site>/upload/?z=…` (depuis la 1.12) | zone de dépôt d'images d'un concert, pour un contact d'orchestre, sur le domaine public du site | jeton de 40 caractères ; **sans session** (le cookie de Pupitre ne vaut pas sur ce domaine) : le formulaire porte un jeton signé HMAC propre à la zone, valable 48 h ; type du fichier relu sur son contenu ; 50 Mo par fichier (au-delà : WeTransfer vers communication@pierrebleuse.com, dit sur la page et dans le mail), 3 Go et 200 fichiers par zone ; rangement hors du web (`pupitre/stockage/depots/`) ; `noindex`, `no-referrer`, `no-store`. Réouvrir une zone fermée lui donne un **nouveau jeton** : l'ancien lien ne mène plus à rien |
+| `pupitre/depot.php?z=…` | l'ancienne porte (jusqu'à la 1.11) | répond **410** « plus en service », avec l'adresse à qui écrire ; ne reçoit plus rien. La migration 031 a fermé les zones ouvertes : on les rouvre, sous la nouvelle adresse |
 | `pupitre/cron.php` | service d'appel | clé `CRON_CLE` (§ B.8) |
 | `pupitre/media-public.php?id=…&e=…&s=…` | Metricool, pour lire un visuel d'une action | signature HMAC du serveur, échéance de sept jours ; seulement un média joint à une action ; 404 sinon |
 
@@ -503,7 +502,6 @@ Fichier `pupitre/.env`, modèle `pupitre/.env.exemple`. **Jamais dans git, jamai
 | `MAILJET_LISTE_ID` | identifiant numérique de la liste de contacts | non : vide, les inscrits restent dans Pupitre |
 | `IMAP_HOTE`, `IMAP_PORT`, `IMAP_UTILISATEUR`, `IMAP_MOT_DE_PASSE`, `IMAP_DOSSIER` | boîte de l'expéditeur | non |
 | `METRICOOL_JETON`, `METRICOOL_UTILISATEUR` | lecture de Metricool | non |
-| `GA_PROPRIETE`, `GA_CLE` | lecture de Google Analytics : numéro de la propriété GA4, chemin du fichier de clé du compte de service (§ B.10) | non : sans elles, l'écran des statistiques donne la marche à suivre |
 | `CRON_CLE` | clé de `cron.php` (16 caractères au moins) | non : vide, l'adresse répond 404 |
 | `PHP_CLI`, `PYTHON3`, `FFMPEG` | chemins des outils, s'ils ne sont pas trouvés seuls | non |
 | `ESSAIS_RESEAU_LOCAL` | `1` avec `APP_ENV=dev` : la lecture de pages peut joindre `127.0.0.1` | **jamais sur un serveur** |
@@ -517,9 +515,8 @@ Fichier `pupitre/.env`, modèle `pupitre/.env.exemple`. **Jamais dans git, jamai
 | `VEILLE_FLUX_URL` | autre adresse du flux d'actualités | aucun |
 | `MAILJET_URL` | autre hôte, pour le seul suivi des messages | aucun |
 | `IMAP_SECURITE` | `aucune` ouvre la connexion en clair | aucun |
-| `GA_URL` | fausse API de Google Analytics | acceptée seulement en `http://127.0.0.1:<port>` (comme l'adresse du jeton lue dans la clé) |
 
-Ces six variables ne doivent jamais figurer dans le `.env` d'un serveur. La page de contrôle du déploiement ne les vérifie pas
+Ces cinq variables ne doivent jamais figurer dans le `.env` d'un serveur. La page de contrôle du déploiement ne les vérifie pas
 (seule `ESSAIS_RESEAU_LOCAL` l'est) : c'est un point à durcir (chapitre 06).
 
 ### E.3 Effets du mode `dev`

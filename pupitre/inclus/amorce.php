@@ -60,7 +60,7 @@ require_once __DIR__ . '/import.php';
 require_once __DIR__ . '/communication.php';
 require_once __DIR__ . '/metricool.php';
 require_once __DIR__ . '/metricool_ecriture.php';
-require_once __DIR__ . '/analytics.php';
+require_once __DIR__ . '/frequentation.php';
 require_once __DIR__ . '/alertes.php';
 require_once __DIR__ . '/notifications.php';
 require_once __DIR__ . '/icones.php';

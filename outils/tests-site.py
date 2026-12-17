@@ -45,7 +45,9 @@ Parties :
               MESURE d'essai injectée (Pupitre, mesure_tete, id GTM-ESSAI001) ; bandeau en bas à droite, rien chargé
               avant le choix, « No » retenu, choix de plus de six mois reposé, « Yes » charge la balise (demande partie,
               refusée) puis se charge d'office aux pages suivantes, #consentement rouvre le bandeau depuis la page
-              Confidentialité, téléphone (sous la barre, toucher), rien hors de l'hôte public.
+              Confidentialité, téléphone (sous la barre, toucher), rien hors de l'hôte public ; le compteur Metricool
+              (1.12, tracker.metricool.com résolu vers 127.0.0.1) : seul, il se charge sans bandeau ni stockage ; avec
+              Google, il se charge avant tout choix, Google attend le « Yes » ; rien hors de l'hôte public.
 
 Les gestes sont de vrais événements (coordonnées, molette). Limite connue : dans Chrome headless sans sortie audio,
 un média NON muet est « en lecture » sans que son horloge avance (elle avance dès qu'il est muet). Les contrôles du son
@@ -786,7 +788,7 @@ def partie_consentement():
     hote = u.hostname or 'localhost'
     public = urlunsplit((u.scheme, 'pierrebleuse.com' + (':%d' % u.port if u.port else ''), u.path, '', ''))
     regles = ['--host-resolver-rules=MAP pierrebleuse.com %s, MAP www.googletagmanager.com 127.0.0.1' % ('127.0.0.1' if hote == 'localhost' else hote)]
-    r = subprocess.run([php_cli(), '-r', 'require "%s/pupitre/inclus/amorce.php"; echo implode("\\n", array_slice(mesure_tete("https://pierrebleuse.com/", "GTM-ESSAI001"), 1, -1));' % RACINE],
+    r = subprocess.run([php_cli(), '-r', 'require "%s/pupitre/inclus/amorce.php"; echo implode("\\n", array_slice(mesure_tete("https://pierrebleuse.com/", "GTM-ESSAI001", ""), 1, -1));' % RACINE],
                        capture_output=True, text=True, cwd=RACINE)
     zone = r.stdout if r.returncode == 0 else ''
     verifier('la zone MESURE d\'essai se calcule (mesure_tete, Pupitre)', 'window.pbMesure' in zone, (r.returncode, r.stderr[-300:]))
@@ -821,7 +823,7 @@ def partie_consentement():
         c.js("localStorage.setItem('pb-consentement', 'non|2026-01-01')")
         c.ouvrir(public + 'presse.html?lang=fr', attente=2.5)
         e = c.js(ETAT)
-        verifier('un choix de plus de six mois : la question est reposée, en français', e['visible'] and e['etat'] is None and 'Autoriser la mesure d’audience (Google Analytics) ?' in e['texte'] and 'Oui' in e['texte'], e)
+        verifier('un choix de plus de six mois : la question est reposée, en français', e['visible'] and e['etat'] is None and 'Autoriser la mesure d\'audience (Google Analytics) ?' in e['texte'].replace('’', "'") and 'Oui' in e['texte'], e)
         c.cliquer_sel('[data-consentement="oui"]')
         c.pomper(1.0)
         e = c.js(ETAT)
@@ -862,6 +864,55 @@ def partie_consentement():
         c.ouvrir(SITE + 'index.html?muet=1&lang=en#consentement', attente=3.0)
         e = c.js(ETAT)
         verifier('hors de l\'hôte public : pas de pbMesure, script inactif, aucun bandeau même avec #consentement, aucune balise', e['actif'] is False and not e['present'] and not e['balise'] and not c.erreurs, (e, c.erreurs))
+
+    # Le compteur Metricool (1.12) : sans cookie, chargé sans attendre ; il ne fait pas paraître le bandeau, qui ne concerne que Google.
+    # tracker.metricool.com est résolu vers 127.0.0.1 (la demande se heurte à un refus : elle est partie, rien n'atteint Metricool) ;
+    # une cale posée avant la page répond à la place de be.js (window.beTracker) pour vérifier l'appel fait avec le hash.
+    HASH = 'essaiMetricool0123456789abcdef01'
+    def zone_de(ga, mc):
+        r = subprocess.run([php_cli(), '-r', 'require "%s/pupitre/inclus/amorce.php"; echo implode("\\n", array_slice(mesure_tete("https://pierrebleuse.com/", "%s", "%s"), 1, -1));' % (RACINE, ga, mc)],
+                           capture_output=True, text=True, cwd=RACINE)
+        if r.returncode != 0: return ''
+        # dans une page, la zone est dans le <head> : injectée avant la page, elle attend qu'il existe (comme à sa vraie place)
+        return ('(function () { function zone() {\n' + r.stdout + '\n} if (document.head) zone(); else { var o = new MutationObserver(function () {'
+                ' if (document.head) { o.disconnect(); zone(); } }); o.observe(document, { childList: true, subtree: true }); } })();')
+    CALE = """window.__mc = []; (function () { var ap = Node.prototype.appendChild; Node.prototype.appendChild = function (n) { var r = ap.call(this, n);
+      if (n && n.tagName === 'SCRIPT' && /tracker\\.metricool\\.com/.test(n.src)) { window.beTracker = { t: function (o) { window.__mc.push(o); } }; setTimeout(function () { if (n.onload) n.onload(); }, 0); }
+      return r; }; })();"""
+    MC = """(function () { var s = document.querySelector('script[src*="tracker.metricool.com"]'); return { src: s ? s.src : null, appels: window.__mc || null,
+      bandeau: !!document.querySelector('.consentement'), actif: window.pbConsentement ? window.pbConsentement.actif : null, google: !!document.querySelector('script[src*="googletagmanager.com"]'),
+      cookie: document.cookie, choix: localStorage.getItem('pb-consentement') }; })()"""
+    def tracker_demande(c): return any('ERR_CONNECTION_REFUSED' in e for e in c.erreurs)
+    regles_mc = [regles[0] + ', MAP tracker.metricool.com 127.0.0.1']
+    seule = zone_de('', HASH)
+    verifier('la zone MESURE Metricool seul se calcule (mesure_tete, Pupitre)', 'tracker.metricool.com' in seule and 'pbMesure' not in seule, seule[:200])
+    deux = zone_de('GTM-ESSAI001', HASH)
+    if 'tracker.metricool.com' not in seule or 'pbMesure' not in deux: return
+    with Chrome(extra=regles_mc) as c:
+        c.cmd('Page.addScriptToEvaluateOnNewDocument', source=CALE)
+        ident = c.cmd('Page.addScriptToEvaluateOnNewDocument', source=seule).get('identifier')
+        c.ouvrir(public + 'index.html?muet=1&lang=en', attente=3.0)
+        m = c.js(MC)
+        verifier('Metricool seul : be.js demandé dès l\'arrivée (refusé par 127.0.0.1 : attendu), appelé avec le hash', m['src'] == 'https://tracker.metricool.com/resources/be.js' and tracker_demande(c) and m['appels'] == [{'hash': HASH}], (m, c.erreurs))
+        verifier('Metricool seul : aucun bandeau (rien à consentir), rien vers Google', not m['bandeau'] and m['actif'] is False and not m['google'], m)
+        verifier('Metricool seul : aucun cookie, aucun choix enregistré', m['cookie'] == '' and m['choix'] is None, m)
+        c.erreurs.clear()
+        c.cmd('Page.removeScriptToEvaluateOnNewDocument', identifier=ident)
+        c.cmd('Page.addScriptToEvaluateOnNewDocument', source=deux)
+        c.cmd('Storage.clearDataForOrigin', origin=urlunsplit((u.scheme, 'pierrebleuse.com' + (':%d' % u.port if u.port else ''), '', '', '')), storageTypes='all')
+        c.ouvrir(public + 'concerts.html?lang=en', attente=2.5)
+        m = c.js(MC)
+        verifier('Metricool et Google : avant tout choix, Metricool compte déjà, Google attend (bandeau visible)', m['src'] and m['appels'] == [{'hash': HASH}] and m['bandeau'] and m['actif'] is True and not m['google'], m)
+        c.cliquer_sel('[data-consentement="oui"]')
+        c.pomper(0.8)
+        m = c.js(MC)
+        verifier('Metricool et Google : « Yes » charge Google, Metricool n\'est pas appelé une seconde fois', m['google'] and m['appels'] == [{'hash': HASH}], m)
+    with Chrome(extra=regles_mc) as c:
+        c.cmd('Page.addScriptToEvaluateOnNewDocument', source=CALE)
+        c.cmd('Page.addScriptToEvaluateOnNewDocument', source=seule)
+        c.ouvrir(SITE + 'index.html?muet=1&lang=en', attente=2.5)
+        m = c.js(MC)
+        verifier('hors de l\'hôte public : Metricool ne se charge pas', m['src'] is None and m['appels'] == [] and not tracker_demande(c), (m, c.erreurs))
 
 
 PARTIES = {'accueil': partie_accueil, 'agenda': partie_agenda, 'musique': partie_musique, 'defilement': partie_defilement, 'videos': partie_videos,

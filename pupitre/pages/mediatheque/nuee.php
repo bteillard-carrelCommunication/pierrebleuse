@@ -2,7 +2,8 @@
 /**
  * Visuels de la nuée : le vol d'étourneaux du site, en images (PNG) et en vidéos pour les réseaux, dessiné dans le navigateur par le
  * moteur du site lui-même, avec ses réglages (inclus/nuee.php, ressources/js/nuee-visuel.js). Fond au choix (celui du site, noir, blanc,
- * une couleur, ou sans fond), formats des réseaux ou taille libre, carrousel (des images qui, mises bord à bord, n'en font qu'une),
+ * une couleur, ou sans fond), couleur des points (automatique ou choisie, 1.12), nombre de points (1.12), formats des réseaux ou
+ * taille libre, carrousel (des images qui, mises bord à bord, n'en font qu'une),
  * durée d'une vidéo. Ce qui est généré se télécharge, ou se range dans la médiathèque (ajax/nuee.php).
  */
 
@@ -45,6 +46,13 @@ $artiste = reglage('artiste_nom');
         <li><label><input type="radio" name="fond" value="transparent"> Sans fond <span class="discret">PNG transparent, à poser sur une image sombre</span></label></li>
         <li><label><input type="radio" name="fond" value="hex"> Une couleur</label> <input type="color" name="fond_hex" value="#1a2a44" aria-label="La couleur du fond" data-si-hex hidden></li>
       </ul></fieldset>
+    <fieldset class="champ"><legend>Couleur des points</legend>
+      <ul class="cases">
+        <li><label><input type="radio" name="points" value="auto" checked> Automatique <span class="discret">clairs sur un fond sombre, comme sur le site ; sombres sur un fond clair</span></label></li>
+        <li><label><input type="radio" name="points" value="couleur"> Une couleur</label> <input type="color" name="points_hex" value="#ffffff" aria-label="La couleur des points" data-si-points hidden></li>
+      </ul>
+      <p class="aide" data-si-points hidden>Les points prennent cette couleur, plus ou moins intense selon leur lumière : les cœurs denses la portent pleine, les points épars se fondent dans le fond.</p>
+      <p class="message message--alerte" data-nuee-points-alerte hidden>Cette couleur est très proche de celle du fond : le vol se verra à peine.</p></fieldset>
 
     <h2>Les formats</h2>
     <fieldset class="champ"><legend>Formats des réseaux</legend>
@@ -68,6 +76,10 @@ $artiste = reglage('artiste_nom');
       <div class="champ"><label for="nuee-cadrage-y">Cadrage vertical</label><input type="range" id="nuee-cadrage-y" name="cadrage_y" min="0" max="100" value="40"></div>
     </div>
     <p class="aide aide--haut">Le site cadre le vol à 60 / 40 : c'est le réglage de départ. Dans un format étroit, le vol se resserre de lui-même, comme sur un téléphone.</p>
+    <div class="champ"><label for="nuee-densite">Nombre de points</label>
+      <input type="range" id="nuee-densite" name="densite" min="0" max="1000" step="1" value="506" aria-describedby="nuee-densite-aide">
+      <p class="aide" id="nuee-densite-aide"><output data-nuee-densite-valeur for="nuee-densite">23 000 points, comme sur le site</output>. Le réglage « nombre de particules » du site ; comme sur le site, le vol en allume plus ou moins selon son intensité. Moins de points : un vol plus aérien ; davantage : des cœurs plus denses et plus lumineux.</p>
+      <p><button type="button" class="bouton bouton--petit" data-nuee-densite-site>Revenir au réglage du site</button></p></div>
     <?= champ_choix('figure', 'Figure', ['auto' => 'Comme sur le site : les figures s\'enchaînent', 'traine' => 'Traîne : des filets qui s\'enroulent', 'masse' => 'Masse : un corps compact', 'voile' => 'Voile : une draperie', 'fil' => 'Fil'], 'auto', ['aide' => 'Le site enchaîne les figures de lui-même ; en imposer une fige le vol dans cette figure, le mouvement continue.']) ?>
 
     <h2>Dans la médiathèque</h2>

@@ -79,8 +79,7 @@ Quatre règles tiennent tout le reste :
 | `ANTHROPIC_API_KEY` | clé de l'API d'Anthropic : import des concerts, lecture d'un article, traduction, géolocalisation. Sans elle, tout reste faisable à la main |
 | `ANTHROPIC_MODELE` | modèle. Vide : `claude-opus-5-5` |
 | `ANTHROPIC_MODELE_RECHERCHE` | modèle des recherches sur le web (complément de l'annuaire, veille). Vide : le même. Ces recherches lisent beaucoup de pages : un modèle plus léger en réduit le coût |
-| `METRICOOL_JETON`, `METRICOOL_UTILISATEUR` | jeton d'API et identifiant du compte Metricool (Metricool › Paramètres du compte › API). La marque se choisit dans les réglages de Pupitre |
-| `GA_PROPRIETE`, `GA_CLE` | lecture de Google Analytics (écran « Statistiques du site ») : le numéro de la propriété GA4 (pas l'identifiant « G-… ») et le chemin du fichier de clé (JSON) d'un compte de service ajouté comme lecteur de la propriété. Ce fichier est un secret : hors de git, hors des paquets. Vides : l'écran donne la marche à suivre |
+| `METRICOOL_JETON`, `METRICOOL_UTILISATEUR` | jeton d'API et identifiant du compte Metricool (Metricool › Paramètres du compte › API). La marque se choisit dans les réglages de Pupitre. Servent aussi, depuis la 1.12, à l'écran « Statistiques du site » (fréquentation du site, toujours lue dans la marque des vrais comptes) |
 | `CRON_CLE` | clé de l'adresse `pupitre/cron.php?cle=…`, qui fait un tour des tâches de fond depuis le web (serveur sans cron : service externe d'appel d'adresses, ou lancement à la main). Vide : l'adresse est fermée |
 | `IMAP_HOTE`, `IMAP_PORT`, `IMAP_UTILISATEUR`, `IMAP_MOT_DE_PASSE`, `IMAP_DOSSIER` | boîte de l'expéditeur, lue pour suivre les retours des mails. Boîte OVH : `ssl0.ovh.net`, `993`, l'adresse complète, `INBOX` |
 | `MAILJET_CLE`, `MAILJET_SECRET`, `MAIL_EXPEDITEUR`, `MAIL_EXPEDITEUR_NOM` | envoi des mails par Mailjet. Sans clé, les messages sont écrits dans `stockage/journaux/mails.log` |
@@ -828,7 +827,12 @@ aussi de l'envoyer à la main, de la copier, de fermer la zone. La page de dép�
 français ou en anglais, reçoit photos et courtes vidéos : le type est relu sur le fichier, jamais
 sur son nom. Les fichiers sont rangés dans `stockage/depots/`, hors du web ; « Retenir » en met une
 copie dans la médiathèque avec le crédit donné par le déposant. `pupitre/.user.ini` demande 300 Mo
-par envoi à PHP (CGI ou FPM) ; l'écran dit la limite en vigueur. Google Drive : non fait. Il
+par envoi à PHP (CGI ou FPM) ; l'écran dit la limite en vigueur. **Depuis la 1.12**, la page de dépôt est
+sur le domaine du site : `upload/?z=…` (dossier `upload/` à la racine du site, `upload/index.php` →
+`depot_porte_servir()`), sans session (un jeton de formulaire signé la remplace), 50 Mo par fichier
+(`upload/.user.ini`, lu par PHP en CGI ou FPM ; `upload/.htaccess` ferme le dossier au listage et à l'indexation), et l'adresse communication@pierrebleuse.com pour envoyer
+le plus lourd par WeTransfer. `pupitre/depot.php` répond 410. Rouvrir une zone lui donne un nouveau
+jeton (`depot_rouvrir()`) ; la migration 031 a fermé toutes les zones ouvertes. Google Drive : non fait. Il
 faudrait un compte de service Google, membre d'un Drive partagé (un compte de service n'a pas
 d'espace de stockage à lui), et l'envoi par l'API Drive ; le stockage sur le serveur ne dépend de
 personne et suffit pour commencer.
@@ -1205,7 +1209,26 @@ Retours de qualification fonctionnelle, Metricool en écriture, suivi de l'IA. D
   `batchRunReports`) par un compte de service ; page `statistiques` (`pages/site/statistiques.php`, droit `site.voir`), au menu
   Site internet. Lecture seule, un appel par lecture, résultat gardé une heure dans `stockage/cache/`. Pupitre ne pose aucun
   traceur : la balise de mesure du site et le consentement qu'elle demande sont une autre affaire. Essais : `tests/analytics.py`
-  contre `tests/faux-analytics.py` ; jamais éprouvé contre le vrai Google à ce jour.
+  contre `tests/faux-analytics.py` ; jamais éprouvé contre le vrai Google à ce jour. **Retiré en 1.12** : voir plus bas.
+- **Statistiques du site par Metricool, version 1.12 (17/12/2026)** : `inclus/frequentation.php` lit la fréquentation du site
+  dans Metricool (`/stats/timeline/{PageViews,SessionsCount,Visitors}`, `/stats/distribution/{referers,sources,country}`,
+  `/stats/rt/values`, `/v2/analytics/web/inactivity` ; noms relevés dans l'application de Metricool), toujours dans la marque
+  des vrais comptes ; huit appels par lecture, gardés une heure dans `stockage/cache/frequentation-*.json`. La mesure : le traceur
+  de Metricool, sans cookie, écrit par la publication dans la zone MESURE (réglage `mesure_metricool`, `inclus/site/mesure.php`),
+  chargé sans bandeau ; la balise Google reste derrière le bandeau de consentement et se lit dans Google Analytics. Le code
+  de suivi se colle en script ou en image (`c3po.jpg?hash=…`, la variante sans JavaScript de Metricool) : seul le hash est gardé,
+  le site reçoit toujours le script (`be.js` envoie la même image, avec l'adresse de la page, la fenêtre et la provenance). La
+  migration 031 pose le hash de la marque « Pierre Bleuse » (`14f53e72c363110b5caffae206c85ce2`) si le réglage est vide.
+  `inclus/analytics.php`, `GA_PROPRIETE` et `GA_CLE` sont retirés. Essais : `tests/frequentation.py` contre `tests/faux-metricool.py`.
+- **Zones de dépôt sur le domaine du site, version 1.12** : la porte `upload/?z=…` (voir « Zones de dépôt »), le lien
+  `depot_adresse()` construit sur le réglage « Adresse du site » (`depot_porte()` ; en développement, à côté de Pupitre), 50 Mo
+  par fichier, WeTransfer vers `DEPOT_ADRESSE_GROS` au-delà (page et mail, variable `{{gros}}`), ancienne porte en 410, zones
+  fermées par la migration 031 et rouvertes sous un nouveau jeton (fiche du concert, « Espaces médias » un par un ou en masse).
+  `fabriquer-paquet.py` emporte le dossier `upload/`. Essais : `tests/nouveautes.py depot`, `tests/recette.py espaces`.
+- **Atelier de la nuée, version 1.12** : couleur des points (automatique, ou choisie : la nuée rendue sert de masque,
+  `peindreColore()` dans `ressources/js/nuee-visuel.js`) et nombre de points (le réglage `densite` du site, remplacé pour le
+  rendu seulement, curseur logarithmique). Le moteur du site (`js/nuee.js`, `js/parametres.js`) n'est pas touché. Essais :
+  `tests/nuee.py`.
 - **Mails, version 1.9 (13/12/2026)** : un seul gabarit pour tous les mails, à la charte du site (`mail_gabarit()`,
   `mail_charte()` dans `inclus/mail.php` : couleur de fond, logo et polices du site, pied fixe « Mail powered by Pupitre for… /
   Pupitre is a solution developed by Carrel Communication »). Les textes ne sont plus dans le code : registre `MAILS`
@@ -1601,6 +1624,8 @@ qui lisent du français le demandent par `?lang=fr`. Le témoin d'avant l'interv
   la documentation et éprouvées sur de faux services : un premier relevé réel reste à faire.
 - Zones de dépôt : sur le serveur, vérifier la taille d'envoi acceptée (écran « Images des
   concerts ») et, sous nginx, que `pupitre/stockage/` et `pupitre/.user.ini` ne sont pas servis.
+  Depuis la 1.12 : la même vérification sous `https://pierrebleuse.com/upload/` (limite de nginx
+  `client_max_body_size` comprise, et `upload/.user.ini` non servi), puis rouvrir les zones.
   L'envoi des fichiers vers Google Drive n'est pas fait (voir « Évolutions du 28/11/2026 »).
 - Publier depuis Pupitre vers Metricool (programmer une publication) n'est pas fait : Pupitre lit,
   il n'envoie pas encore. Le client (`metricool_appeler()`) et la bascule vers la marque de test sont là.
