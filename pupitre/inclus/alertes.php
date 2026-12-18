@@ -204,13 +204,14 @@ function alertes_calculer(): array
         }
     }
 
-    // zones de dépôt : des fichiers viennent d'arriver ; un concert tout proche n'a pas de contact « communication »
+    // zones de dépôt : des fichiers viennent d'arriver ; un concert tout proche n'a pas de contact « communication » (et
+    // aucun agent ne le remplace : depuis le 18/12/2026, l'invitation va par défaut aux agents)
     if (bd_table_existe('depots_fichiers')) {
         foreach (bd_lignes("SELECT d.concert_id, c.titre_en, COUNT(*) AS n, MAX(f.depose_le) AS dernier FROM depots_fichiers f JOIN depots d ON d.id = f.depot_id JOIN concerts c ON c.id = d.concert_id
                             WHERE f.statut = 'recu' GROUP BY d.concert_id, c.titre_en") as $z) {
             $ajouter('depot', 'c' . $z['concert_id'], pluriel((int) $z['n'], 'fichier déposé attend', 'fichiers déposés attendent') . ' d\'être vu pour « ' . $z['titre_en'] . ' » (dernier dépôt le ' . horodatage_fr($z['dernier']) . ').', 'page=depot&concert=' . (int) $z['concert_id']);
         }
-        foreach (bd_lignes("SELECT c.id, c.titre_en, MIN(r.date) AS premiere FROM concerts c JOIN representations r ON r.concert_id = c.id
+        foreach ((function_exists('depot_agents') && depot_agents()) ? [] : bd_lignes("SELECT c.id, c.titre_en, MIN(r.date) AS premiere FROM concerts c JOIN representations r ON r.concert_id = c.id
                             WHERE r.statut <> 'annulee' AND c.type <> 'disque' AND c.contact_com_email = '' GROUP BY c.id, c.titre_en HAVING MIN(r.date) BETWEEN ? AND ?", [$jour, ajouter_jours($jour, 7)]) as $x) {
             $ajouter('depot', 'sans' . $x['id'], '« ' . $x['titre_en'] . ' » (' . date_fr($x['premiere']) . ') n\'a pas de contact communication : personne ne sera invité à déposer des images.', 'page=concert&id=' . (int) $x['id'], 'info');
         }

@@ -46,7 +46,7 @@ if (est_post()) {
     rediriger(url('agent'));
 }
 
-travaux_reguliers();         // sur un poste sans cron : publications programmées arrivées à échéance, invitations de la veille
+travaux_reguliers();         // sur un poste sans cron : publications programmées arrivées à échéance, invitations à déposer des images (J-2)
 
 // ---------- ce que l'écran montre ----------
 $point = point_donnees();

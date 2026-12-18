@@ -71,6 +71,7 @@ const ICONES = [
     'filtre' => '<path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/>',     // list-filter
     'fleche-droite' => '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',     // arrow-right
     'fleche-haut-droite' => '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',     // arrow-up-right
+    'frise' => '<path d="M10 6h8"/><path d="M12 16h6"/><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M8 11h7"/>',     // chart-gantt (1.13 : agenda de la communication)
     'horloge' => '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',     // clock
     'ia' => '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/>',     // sparkles
     'import' => '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 12v6"/><path d="m15 15-3-3-3 3"/>',     // file-up

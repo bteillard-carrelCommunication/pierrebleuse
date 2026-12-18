@@ -3,7 +3,7 @@
  * Tâches de fond de Pupitre. En ligne de commande seulement.
  *
  *     php pupitre/cron/taches.php            exécute les tâches en attente, les travaux réguliers (aperçus expirés,
- *                                            invitations de la veille des concerts, règles de préparation de la
+ *                                            invitations à déposer des images (J-2), règles de préparation de la
  *                                            communication), puis les travaux de nuit
  *                                            s'ils n'ont pas encore tourné aujourd'hui
  *     php pupitre/cron/taches.php --nuit     force les travaux de nuit (alertes recalculées)

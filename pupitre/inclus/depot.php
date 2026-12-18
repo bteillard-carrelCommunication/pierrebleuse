@@ -9,8 +9,11 @@
  * ne sert plus (410) : Pupitre reste privé à son adresse technique. Par fichier : 50 Mo au plus ; au-delà (une longue
  * vidéo), la page et le mail invitent à l'envoyer par WeTransfer à DEPOT_ADRESSE_GROS.
  *
- * Le contact se saisit sur la fiche du concert (nom, adresse, langue du mail). La veille de la
- * première représentation, Pupitre lui envoie de lui-même l'adresse de la zone (cron/taches.php) ;
+ * Le contact se saisit sur la fiche du concert (nom, adresse, langue du mail). Sans contact à l'orchestre, ce sont
+ * les agents (les comptes actifs au rôle « agent ») qui le sont par défaut (18/12/2026) : chacun reçoit l'invitation à son
+ * nom, dans la langue choisie sur la fiche. Deux jours avant la
+ * première représentation (J-2, réglable : écran « Règles de préparation », 1.13 ; la veille avant), Pupitre lui
+ * envoie de lui-même l'adresse de la zone (cron/taches.php) ;
  * le pilote peut aussi l'envoyer quand il veut, ou la copier. La zone reste ouverte quelques
  * semaines après la dernière date, puis se ferme d'elle-même.
  *
@@ -33,7 +36,7 @@ const DEPOT_FORMULAIRE_DUREE = 172800;     // un formulaire de dépôt affiché 
 const DEPOT_MAX_ZONE = 3221225472;         // 3 Go par zone
 const DEPOT_MAX_FICHIERS = 200;            // par zone
 const DEPOT_JOURS_APRES = 45;              // la zone reste ouverte tant de jours après la dernière représentation
-const DEPOT_HEURE_ENVOI = 9;               // l'invitation de la veille ne part pas avant cette heure
+const DEPOT_HEURE_ENVOI = 9;               // l'invitation automatique (J-2) ne part pas avant cette heure
 const STATUTS_DEPOT = ['recu' => ['Reçu', 'puce--accent'], 'retenu' => ['Retenu', 'puce--ok'], 'ecarte' => ['Écarté', '']];
 
 /** Textes de la page de dépôt et du mail d'invitation, dans les deux langues proposées au contact. */
@@ -237,32 +240,116 @@ function depot_recevoir(array $d, array $recu, string $deposant, string $credit,
 }
 
 /**
- * Envoie au contact « communication » d'un concert l'adresse de sa zone de dépôt.
- * $automatique : l'envoi de la veille (journalisé comme tel). Rend '' si le mail est parti, sinon pourquoi il ne part pas.
+ * Les agents (18/12/2026) : les comptes actifs au rôle « agent » qui ont une adresse valable, par nom. Ils sont le contact
+ * « communication » par défaut d'un concert dont la fiche n'en nomme aucun à l'orchestre. Chacun : ['nom', 'email', 'agent' => true].
+ */
+function depot_agents(): array
+{
+    static $agents = null;
+    if ($agents === null) {
+        $agents = [];
+        try {
+            foreach (bd_lignes("SELECT nom, email FROM comptes WHERE role = 'agent' AND actif = 1 ORDER BY nom, id") as $a) {
+                $email = trim((string) $a['email']);
+                if (filter_var($email, FILTER_VALIDATE_EMAIL)) $agents[] = ['nom' => trim((string) $a['nom']), 'email' => $email, 'agent' => true];
+            }
+        } catch (Throwable $e) {
+            // base injoignable : personne
+        }
+    }
+    return $agents;
+}
+
+/**
+ * À qui va l'invitation à déposer des images : le contact « communication » saisi sur la fiche du concert ; à défaut, les
+ * agents. Une liste de ['nom', 'email', 'agent' => vrai pour un agent] ; vide : personne.
+ */
+function depot_destinataires(array $c): array
+{
+    $email = trim((string) ($c['contact_com_email'] ?? ''));
+    if (filter_var($email, FILTER_VALIDATE_EMAIL)) return [['nom' => trim((string) ($c['contact_com_nom'] ?? '')), 'email' => $email, 'agent' => false]];
+    return depot_agents();
+}
+
+/** Vrai si l'invitation d'un concert va aux agents, faute de contact à l'orchestre. */
+function depot_aux_agents(array $destinataires): bool
+{
+    return !empty($destinataires[0]['agent']);
+}
+
+/** Des noms en une phrase : « A », « A et B », « A, B et C » (« and » en anglais). */
+function depot_noms(array $noms, string $langue = 'fr'): string
+{
+    $noms = array_values(array_filter(array_map('trim', $noms), 'strlen'));
+    $dernier = array_pop($noms);
+    return $noms ? implode(', ', $noms) . ($langue === 'en' ? ' and ' : ' et ') . $dernier : (string) $dernier;
+}
+
+/** À qui, en clair et avec sa préposition, pour les écrans : « à Anna Keller », « à l'agent (…) », « aux agents (François Guyard et Yeijin Park) ». */
+function depot_a_qui(array $destinataires): string
+{
+    if (!$destinataires) return '';
+    $noms = depot_noms(array_map(fn($p) => $p['nom'] !== '' ? $p['nom'] : $p['email'], $destinataires));
+    if (!depot_aux_agents($destinataires)) return 'à ' . $noms;
+    return (count($destinataires) > 1 ? 'aux agents (' : 'à l\'agent (') . $noms . ')';
+}
+
+/** Les adresses des destinataires, comme la zone les retient (`depots.invite_a`, 190 caractères). */
+function depot_adresses(array $destinataires): string
+{
+    return mb_substr(implode(', ', array_column($destinataires, 'email')), 0, 190);
+}
+
+/**
+ * Envoie au contact « communication » d'un concert (à défaut, à chacun des agents) l'adresse de sa zone de dépôt.
+ * $automatique : l'envoi automatique, avant le concert (journalisé comme tel). Rend '' si le mail est parti, sinon pourquoi il ne part pas.
  */
 function depot_inviter(int $concert_id, bool $automatique = false): string
 {
     $c = bd_ligne('SELECT * FROM concerts WHERE id = ?', [$concert_id]);
     if (!$c) return 'Concert introuvable.';
-    $email = trim((string) $c['contact_com_email']);
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return 'Ce concert n\'a pas de contact « communication » (une adresse e-mail est nécessaire).';
+    $destinataires = depot_destinataires($c);
+    if (!$destinataires) return 'Ce concert n\'a pas de contact « communication » (une adresse e-mail est nécessaire), et aucun compte agent actif ne peut le remplacer.';
     $d = depot_de_concert($concert_id, true);
     if (!depot_ouvert($d)) return 'La zone de dépôt de ce concert est fermée : rouvrez-la d\'abord.';
-    [$sujet, $texte, $lien, $t, $langue] = depot_mail($c, $d);
-    $nom = trim((string) $c['contact_com_nom']);
-    $ok = envoyer_mail($email, $nom, $sujet, $texte, [
-        'titre' => $t['titre'], 'bouton' => [$t['bouton'], $lien], 'nature' => 'depot', 'objet' => ['concerts', $concert_id], 'langue' => $langue,
+    $partis = 0;
+    foreach ($destinataires as $p) {
+        // un mail par personne, à son nom : le contact de l'orchestre, ou chaque agent
+        [$sujet, $texte, $lien, $t, $langue] = depot_mail(['contact_com_nom' => $p['nom']] + $c, $d);
+        $partis += envoyer_mail($p['email'], $p['nom'], $sujet, $texte, [
+            'titre' => $t['titre'], 'bouton' => [$t['bouton'], $lien], 'nature' => 'depot', 'objet' => ['concerts', $concert_id], 'langue' => $langue,
+        ]) ? 1 : 0;
+    }
+    $tous = count($destinataires);
+    // l'envoi est noté même s'il n'a pas pu partir (poste sans Mailjet, adresse d'essai) : l'envoi automatique ne se rejoue pas en boucle
+    bd_modifier('depots', ['invite_le' => date('Y-m-d H:i:s'), 'invite_a' => depot_adresses($destinataires)], ['id' => $d['id']]);
+    journaliser('envoi', 'depot', $concert_id, $c['titre_en'] . ' : invitation à déposer des images' . ($automatique ? ' (envoi automatique, J-' . regles()['depot']['jours'] . ')' : ''), null, [
+        'a' => implode(', ', array_map(fn($p) => trim($p['nom'] . ' (' . adresse_masquee($p['email']) . ')'), $destinataires)) . (depot_aux_agents($destinataires) ? ' : les agents, faute de contact à l\'orchestre' : ''),
+        'parti' => $partis === $tous ? 'oui' : ($partis ? $partis . ' sur ' . $tous . ' : voir le journal des mails' : 'non : voir le journal des mails'),
     ]);
-    // l'envoi est noté même s'il n'a pas pu partir (poste sans Mailjet, adresse d'essai) : la veille ne se rejoue pas en boucle
-    bd_modifier('depots', ['invite_le' => date('Y-m-d H:i:s'), 'invite_a' => $email], ['id' => $d['id']]);
-    journaliser('envoi', 'depot', $concert_id, $c['titre_en'] . ' : invitation à déposer des images' . ($automatique ? ' (envoi de la veille)' : ''), null, ['a' => trim($nom . ' (' . adresse_masquee($email) . ')'), 'parti' => $ok ? 'oui' : 'non : voir le journal des mails']);
-    return $ok ? '' : 'Le mail n\'a pas pu partir (envoi de mails non configuré, ou adresse d\'essai) : copiez l\'adresse de la zone et transmettez-la vous-même.';
+    if ($partis === $tous) return '';
+    return $partis
+        ? 'L\'invitation n\'est partie qu\'à ' . $partis . ' destinataire' . ($partis > 1 ? 's' : '') . ' sur ' . $tous . ' : voir le journal des mails.'
+        : 'Le mail n\'a pas pu partir (envoi de mails non configuré, ou adresse d\'essai) : copiez l\'adresse de la zone et transmettez-la vous-même.';
+}
+
+/**
+ * Le lien « Préparer le mail » (mailto:, la messagerie de la personne) : le mail de transmission, adressé au contact ou, à
+ * défaut, aux agents (tous en destinataires, nommés ensemble dans la formule d'appel). '' : personne à qui l'adresser.
+ */
+function depot_mailto(array $c, array $d): string
+{
+    $destinataires = depot_destinataires($c);
+    if (!$destinataires) return '';
+    $langue = isset(DEPOT_TEXTES[$c['contact_com_langue'] ?? '']) ? $c['contact_com_langue'] : 'en';
+    [$sujet, $texte] = depot_mail(['contact_com_nom' => depot_noms(array_column($destinataires, 'nom'), $langue)] + $c, $d);
+    return 'mailto:' . implode(',', array_map(fn($p) => rawurlencode($p['email']), $destinataires)) . '?subject=' . rawurlencode($sujet) . '&body=' . rawurlencode($texte);
 }
 
 /**
  * Le mail de transmission d'un espace de dépôt, dans la langue du contact : [sujet, texte, lien]. Le même texte sert à
- * l'invitation envoyée par Pupitre (depot_inviter) et au bouton « Préparer le mail » (mailto:, la messagerie de la personne).
- * $c : la ligne du concert ; $d : sa zone de dépôt.
+ * l'invitation envoyée par Pupitre (depot_inviter) et au bouton « Préparer le mail » (depot_mailto).
+ * $c : la ligne du concert (contact_com_nom : à qui s'adresse le mail) ; $d : sa zone de dépôt.
  */
 function depot_mail(array $c, array $d): array
 {
@@ -318,20 +405,30 @@ function depots_espaces(array $filtres = []): array
     return $l;
 }
 
+/** Quand part l'invitation, en clair : « Deux jours avant la première date », « La veille de la première date »… */
+function depot_quand_texte(): string
+{
+    $n = regles()['depot']['jours'];
+    return match ($n) { 0 => 'Le jour de la première date', 1 => 'La veille de la première date', 2 => 'Deux jours avant la première date', 3 => 'Trois jours avant la première date', default => $n . ' jours avant la première date' };
+}
+
 /**
- * L'envoi de la veille : chaque concert dont la première représentation est demain (ou aujourd'hui, si le contact
- * a été saisi tard), qui a un contact « communication » et n'a pas encore été invité. Rien ne part avant
- * DEPOT_HEURE_ENVOI heures. Rend le nombre d'invitations.
+ * L'envoi automatique, J-n (n : regles()['depot']['jours'], 2 par défaut ; la veille avant la 1.13) : chaque concert dont
+ * la première représentation tombe d'ici n jours (ou aujourd'hui, si le contact a été saisi tard), qui a un contact
+ * « communication » (à défaut, des agents : 18/12/2026) et n'a pas encore été invité. Rien ne part avant DEPOT_HEURE_ENVOI
+ * heures. Rend le nombre d'invitations.
  */
-function depots_inviter_veille(?int $heure = null): int
+function depots_inviter_avant(?int $heure = null): int
 {
     if (($heure ?? (int) date('G')) < DEPOT_HEURE_ENVOI) return 0;      // $heure : pour les essais
+    // sans agent, un concert sans contact n'a personne à inviter
+    $contact = depot_agents() ? '' : "c.contact_com_email <> '' AND ";
     try {
         $concerts = bd_colonne("SELECT c.id FROM concerts c
-            WHERE c.contact_com_email <> '' AND c.type <> 'disque'
-              AND (SELECT MIN(r.date) FROM representations r WHERE r.concert_id = c.id AND r.statut <> 'annulee') IN (?, ?)
+            WHERE $contact c.type <> 'disque'
+              AND (SELECT MIN(r.date) FROM representations r WHERE r.concert_id = c.id AND r.statut <> 'annulee') BETWEEN ? AND ?
               AND NOT EXISTS (SELECT 1 FROM depots d WHERE d.concert_id = c.id AND (d.invite_le IS NOT NULL OR d.ferme = 1))",
-            [aujourdhui(), ajouter_jours(aujourdhui(), 1)]);
+            [aujourdhui(), ajouter_jours(aujourdhui(), regles()['depot']['jours'])]);
     } catch (Throwable $e) {
         return 0;       // base d'avant la migration 012
     }

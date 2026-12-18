@@ -13,6 +13,25 @@
 defined('PUPITRE') or exit;
 
 const NOTES_DE_VERSION = [
+    '1.13' => [
+        'date' => '2026-12-18',
+        'titre' => 'Agenda de la communication : la saison en frise, et le parcours de chaque concert',
+        'evolutions' => [
+            'Pilotage de la communication › Agenda de la communication : les concerts de la saison sur une frise, avec la ligne « aujourd\'hui » et, pour chacun, sa mise en ligne, son annonce sur les réseaux, sa zone de dépôt et son « In pictures ».',
+            'Agenda de la communication : au-dessus des concerts, deux lignes pour les lettres, indépendantes des concerts : les mensuelles et les trimestrielles, envoyées ou prévues par la règle.',
+            'Agenda de la communication : « Tous », « À traiter » (ce qui est en retard ou à faire bientôt), « À la une » ; « Précédents », « Aujourd\'hui », « Suivants » et les flèches du clavier font défiler la frise ; la bande de la saison montre où l\'on est.',
+            'Agenda de la communication : un clic sur un concert ouvre son parcours, étape par étape, avec son état (fait, programmé, à faire, en retard, en attente), ce qui reste à faire et les lettres qui le citent.',
+            'Fiche du concert : la carte « Parcours de communication », en tête, montre le même parcours et mène à l\'agenda.',
+            'In pictures : la publication du retour en images est attendue trois jours après la dernière date (J+3). Sa date se choisit en la préparant, se déplace ensuite depuis la frise, et l\'on en ajoute autant qu\'il faut.',
+            'Zone de dépôt : l\'invitation part d\'elle-même deux jours avant la première date (J-2), plus la veille.',
+            'Zone de dépôt : sans contact communication à l\'orchestre, ce sont les agents qui sont le contact par défaut. Chacun reçoit l\'invitation à son nom, dans la langue choisie sur la fiche ; « Préparer le mail » leur est adressé.',
+            'Règles de préparation, « Autour du concert » : les deux repères se règlent (zone de dépôt J-2, In pictures J+3).',
+            'Agenda de la communication : l\'agent le consulte, depuis son menu « Concerts », en lecture seule.',
+        ],
+        'corrections' => [
+            'Règles de préparation : une publication « Retour sur un concert » prévue à l\'avance n\'empêche plus la règle de préparer l\'annonce du concert.',
+        ],
+    ],
     '1.12' => [
         'date' => '2026-12-17',
         'titre' => 'Statistiques du site lues dans Metricool, dépôts des concerts sur pierrebleuse.com, couleur et nombre des points de la nuée',

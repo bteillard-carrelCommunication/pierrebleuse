@@ -1456,7 +1456,7 @@ def partie_agent(c):
         m = c.js(MENU_JS)
         noms = [x[0] for x in m['menu']]
         verifier('l\'agent arrive sur son tableau de bord : quatre tuiles, prochains concerts, à valider, sous embargo, espaces médias', m['tuiles'] == 4 and all(b in m['blocs'] for b in ['Prochains concerts', 'À valider', 'Sous embargo', 'Espaces médias']), m)
-        verifier('son menu a quatre entrées : Tableau de bord, Concerts (Concerts, Périodes), Espaces médias, Annuaire', noms == ['Tableau de bord', 'Concerts', 'Espaces médias', 'Annuaire'] and dict(m['menu'])['Concerts'] == ['Concerts', 'Périodes d\'activité'], m['menu'])
+        verifier('son menu a quatre entrées : Tableau de bord, Concerts (Concerts, Agenda de la communication depuis la 1.13, Périodes), Espaces médias, Annuaire', noms == ['Tableau de bord', 'Concerts', 'Espaces médias', 'Annuaire'] and dict(m['menu'])['Concerts'] == ['Concerts', 'Agenda de la communication', 'Périodes d\'activité'], m['menu'])
         verifier('rien de la communication, du site, de la médiathèque ni de l\'administration dans le menu', not any(x in noms for x in ['Pilotage de la communication', 'Site internet', 'Médiathèque', 'Administration', 'Albums', 'Presse', 'Carrière']), noms)
         verifier('le mode d\'emploi lui est ouvert (pied du menu)', 'Mode d\'emploi' in m['pied'], m['pied'])
         for page, params in [('agenda', {}), ('concert', {'id': cid}), ('periodes', {}), ('periode', {'id': 'nouvelle'}), ('espaces', {}), ('annuaire', {}), ('fiche', {'id': 'nouvelle'}), ('aide', {}), ('versions', {}), ('recherche', {'q': 'recette'})]:

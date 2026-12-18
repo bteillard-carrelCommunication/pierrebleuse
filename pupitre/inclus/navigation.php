@@ -4,7 +4,8 @@
  *
  * Neuf entrées de premier niveau, dans cet ordre :
  *   Tableau de bord                l'accueil : ce qui arrive, ce qui attend, ce qui cloche ;
- *   Pilotage de la communication   le calendrier éditorial, les réseaux, la lettre, les règles de préparation ;
+ *   Pilotage de la communication   l'agenda de la communication (la saison en frise, le parcours de chaque concert ; 1.13),
+ *                                  le calendrier éditorial, les réseaux, la lettre, les règles de préparation ;
  *   Concerts                       les concerts, leurs dates et leurs statuts, l'import de l'extrait de l'agence ; les périodes
  *                                  d'activité et les espaces médias (07/12/2026) ;
  *   Albums                         les albums (fiche, liens d'écoute et de commande, critiques, sortie) et leurs distinctions ;
@@ -27,6 +28,7 @@ defined('PUPITRE') or exit;
 const NAVIGATION = [
     'bord' => ['libelle' => 'Tableau de bord', 'icone' => 'tableau', 'entree' => ['Tableau de bord', 'bord', [], 'bord', ['bord', 'notifications', 'recherche'], 'tableau']],
     'communication' => ['libelle' => 'Pilotage de la communication', 'court' => 'Communication', 'icone' => 'communication', 'entrees' => [
+        ['Agenda de la communication', 'frise', [], 'agenda', ['frise'], 'frise'],
         ['Tableau de bord éditorial', 'editorial', [], 'communication', ['editorial'], 'editorial'],
         ['Social Media', 'social', [], 'communication', ['social', 'communication:social'], 'social'],
         ['Newsletter', 'newsletter', [], 'communication', ['newsletter', 'communication:lettre'], 'newsletter'],
@@ -96,6 +98,7 @@ const NAVIGATION_AGENT = [
     'agent' => ['libelle' => 'Tableau de bord', 'icone' => 'tableau', 'entree' => ['Tableau de bord', 'agent', [], 'agent', ['agent', 'recherche'], 'tableau']],
     'concerts' => ['libelle' => 'Concerts', 'icone' => 'concerts', 'entrees' => [
         ['Concerts', 'agenda', [], 'agenda', ['agenda', 'concert'], 'concerts'],
+        ['Agenda de la communication', 'frise', [], 'agenda', ['frise'], 'frise'],
         ['Périodes d\'activité', 'periodes', [], 'agenda', ['periodes', 'periode'], 'calendrier'],
     ]],
     'espaces' => ['libelle' => 'Espaces médias', 'icone' => 'depot', 'entree' => ['Espaces médias', 'espaces', [], 'depots', ['espaces', 'depot', 'depots'], 'depot']],

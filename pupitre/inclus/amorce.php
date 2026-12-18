@@ -58,6 +58,7 @@ require_once __DIR__ . '/nuee.php';
 require_once __DIR__ . '/mailjet_campagne.php';
 require_once __DIR__ . '/import.php';
 require_once __DIR__ . '/communication.php';
+require_once __DIR__ . '/frise.php';
 require_once __DIR__ . '/metricool.php';
 require_once __DIR__ . '/metricool_ecriture.php';
 require_once __DIR__ . '/frequentation.php';

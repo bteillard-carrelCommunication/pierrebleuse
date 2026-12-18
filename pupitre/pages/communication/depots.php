@@ -93,9 +93,10 @@ $zones = depots_lister();
 $sans_contact = bd_lignes("SELECT c.id, c.titre_en, MIN(r.date) AS premiere FROM concerts c JOIN representations r ON r.concert_id = c.id
     WHERE r.statut <> 'annulee' AND c.type <> 'disque' AND c.contact_com_email = '' GROUP BY c.id, c.titre_en HAVING MIN(r.date) BETWEEN ? AND ? ORDER BY premiere", [aujourdhui(), ajouter_jours(aujourdhui(), 60)]);
 [$max, $max_envoi] = depot_limites();
+$agents = depot_agents();       // sans contact à l'orchestre, l'invitation va aux agents (18/12/2026)
 ?>
 <div class="titre"><h1>Images des concerts</h1><span class="titre__suite"><?= e(pluriel(count($zones), 'zone de dépôt', 'zones de dépôt')) ?></span></div>
-<p class="intro">Chaque concert a sa zone de dépôt : une adresse où son contact « communication » dépose photos et courtes vidéos, sans compte. La veille de la première date, Pupitre la lui envoie de lui-même. Le contact se saisit sur la fiche du concert.</p>
+<p class="intro">Chaque concert a sa zone de dépôt : une adresse où son contact « communication » dépose photos et courtes vidéos, sans compte. <?= e(depot_quand_texte()) ?>, Pupitre la lui envoie de lui-même. Le contact se saisit sur la fiche du concert ; sans contact à l'orchestre, <?= $agents ? 'l\'invitation part ' . (count($agents) > 1 ? 'aux agents' : 'à l\'agent') . ' (' . e(depot_noms(array_column($agents, 'nom'))) . ')' : 'aucune invitation ne part (aucun compte agent actif)' ?>.</p>
 
 <div class="deux">
 <div>
@@ -111,7 +112,7 @@ $sans_contact = bd_lignes("SELECT c.id, c.titre_en, MIN(r.date) AS premiere FROM
             <?php if ((int) $z['nouveaux']): ?><span class="puce puce--accent"><?= e(pluriel((int) $z['nouveaux'], 'nouveau fichier', 'nouveaux fichiers')) ?></span><?php endif; ?>
             <?= depot_ouvert($z) ? '' : '<span class="puce">fermée</span>' ?></span>
           <span class="discret"><?= $z['premiere'] ? e(date_fr($z['premiere'])) . ' · ' : '' ?><?= e(pluriel((int) $z['fichiers'], 'fichier', 'fichiers')) ?><?= $z['dernier'] ? ', le dernier ' . e(il_y_a($z['dernier'])) : '' ?>
-            · <?= $z['invite_le'] ? 'invitation envoyée le ' . e(date_fr(substr($z['invite_le'], 0, 10))) . ' à ' . e($z['invite_a']) : ($z['contact_com_email'] !== '' ? 'invitation pas encore envoyée' : 'pas de contact communication') ?><?= $z['ouvert_le'] ? ' · zone visitée' : '' ?></span>
+            · <?= $z['invite_le'] ? 'invitation envoyée le ' . e(date_fr(substr($z['invite_le'], 0, 10))) . ' à ' . e($z['invite_a']) : ($z['contact_com_email'] !== '' ? 'invitation pas encore envoyée' : ($agents && depot_ouvert($z) && $z['premiere'] && $z['premiere'] >= aujourdhui() ? 'invitation pas encore envoyée (aux agents)' : 'pas de contact communication')) ?><?= $z['ouvert_le'] ? ' · zone visitée' : '' ?></span>
         </li>
       <?php endforeach; ?>
     </ul>
@@ -122,7 +123,7 @@ $sans_contact = bd_lignes("SELECT c.id, c.titre_en, MIN(r.date) AS premiere FROM
   <div class="carte">
     <div class="carte__tete"><h2>Concerts sans contact</h2><span class="carte__compte"><?= count($sans_contact) ?></span></div>
     <?php if (!$sans_contact): ?><p class="rien">Tous les concerts des soixante prochains jours ont leur contact communication.</p><?php else: ?>
-    <p class="aide aide--haut">Dans les soixante jours : sans contact, aucune invitation ne partira.</p>
+    <p class="aide aide--haut">Dans les soixante jours, pas de contact communication à l'orchestre : <?= $agents ? 'l\'invitation partira ' . (count($agents) > 1 ? 'aux agents' : 'à l\'agent') . ', par défaut.' : 'aucune invitation ne partira.' ?></p>
     <ul class="items">
       <?php foreach ($sans_contact as $x): ?><li><a class="item__titre" href="<?= e(url('concert', ['id' => $x['id']])) ?>#contact-com"><?= e($x['titre_en']) ?></a><span class="discret"><?= e(date_fr($x['premiere'])) ?></span></li><?php endforeach; ?>
     </ul>

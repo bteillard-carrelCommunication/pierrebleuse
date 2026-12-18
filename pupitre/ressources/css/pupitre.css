@@ -1583,3 +1583,186 @@ th.est-filtree .entete__filtre { opacity: 1; color: var(--primaire-encre, var(--
 .rendu__page mark, .rendu__page .a-completer { background: none; color: #ffb38a; border-bottom: 1px dotted currentColor; }
 .rendu__page .legal__maj { margin-top: 1.4rem; font-size: var(--t-sm); color: #a8a297; }
 @media (max-width: 720px) { .rendu__page dl { display: block; } .rendu__page dd { margin-bottom: 0.7rem; } }
+
+/* ---------- Agenda de la communication (1.13) : la saison en frise (niveau 1), le parcours d'un concert (niveau 2) ----------
+   inclus/frise.php fait le balisage, ressources/js/frise.js le défilement. Une position sur la piste se donne en colonnes (--u) :
+   0 = le nœud du premier concert, 1 = celui du second… ; --colonne fait le reste. */
+.frise-carte { --colonne: 272px; --axe: 132px; padding-bottom: 1.1rem; }
+.frise-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-bottom: 0.5rem; }
+.frise-tete .onglets { margin: 0; }
+.frise-tete__titre { margin: 0; font-size: var(--t-lg); }
+.frise-tete__compte--alerte { background: var(--erreur-doux) !important; color: var(--erreur-encre); }
+.frise-tete__nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+/* l'état d'une étape : la même couleur partout (mini-frise, frise du concert, lettres, légende) */
+.e-fait { background: var(--ok); }
+.e-programme { background: var(--primaire-doux); box-shadow: inset 0 0 0 2px var(--primaire); }
+.e-afaire { background: var(--surface); box-shadow: inset 0 0 0 2px var(--texte); }
+.e-bientot, .e-bloque { background: #E0A100; }
+.e-retard { background: var(--erreur); }
+.e-avenir { background: var(--surface); box-shadow: inset 0 0 0 2px var(--trait-fort); }
+.e-na, .e-manque { background: var(--surface-creuse); box-shadow: inset 0 0 0 2px var(--trait); }
+.e-concert { background: var(--sombre-fond); }
+.e-jour { background: var(--primaire); box-shadow: inset 0 0 0 2px var(--texte); }
+.puce--avenir { background: transparent; color: var(--texte-doux); box-shadow: inset 0 0 0 1px var(--trait-fort); }
+.puce--na { background: transparent; color: var(--texte-doux); font-weight: 500; padding-left: 0; }
+.puce--jour { background: var(--primaire); color: var(--sur-primaire); }
+/* la saison en un coup d'œil : douze mois, chaque concert, aujourd'hui, et le cadre de ce que la frise montre */
+.frise-bande { position: relative; height: 54px; margin: 0.75rem 0.4rem 0.5rem; }
+.frise-bande__fond { position: absolute; left: 0; right: 0; top: 22px; height: 8px; border-radius: var(--r-rond); background: var(--surface-creuse); }
+.frise-bande__mois { position: absolute; top: 34px; font-size: 0.6875rem; color: var(--texte-doux); transform: translateX(2px); white-space: nowrap; }
+.frise-bande__mois::before { content: ""; position: absolute; left: -2px; top: -12px; height: 8px; border-left: 1px solid var(--trait-fort); }
+.frise-bande__fenetre { position: absolute; top: 16px; height: 20px; border: 2px solid var(--texte); border-radius: 6px; background: var(--primaire-tres-doux); opacity: 0.85; transition: left 0.2s ease, width 0.2s ease; pointer-events: none; }
+/* un concert sur la bande : une cible de 24 px (accessibilité), le repère visible de 12 px dessiné au milieu */
+.frise-bande__concert { position: absolute; top: 14px; height: 24px; min-width: 24px; margin-left: -12px; border-radius: var(--r-rond); }
+.frise-bande__concert::before { content: ""; position: absolute; left: 6px; right: 6px; top: 6px; height: 12px; border: 2px solid var(--surface); border-radius: var(--r-rond); background: var(--sombre-fond); }
+.frise-bande__concert--passe::before { background: var(--trait-fort); }
+.frise-bande__concert--alerte::before { background: var(--erreur); }
+.frise-bande__concert--choisi::before { box-shadow: 0 0 0 2px var(--primaire); }
+.frise-bande__jour { position: absolute; top: 2px; bottom: 18px; border-left: 2px dashed var(--texte); pointer-events: none; }
+.frise-bande__jour span { position: absolute; top: -4px; left: 5px; font-size: 0.6875rem; font-weight: 700; white-space: nowrap; }
+/* la piste : les lettres, les mois, aujourd'hui, les concerts */
+.frise-piste { position: relative; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; margin: 0 -1.5rem; padding: 0 1.5rem 0.5rem; scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 1.5rem, #000 calc(100% - 3rem), transparent); mask-image: linear-gradient(to right, transparent 0, #000 1.5rem, #000 calc(100% - 3rem), transparent); }
+.frise-piste:focus-visible { outline-offset: -3px; }
+.frise-piste__interieur { position: relative; width: calc(var(--n) * var(--colonne) + 24px); min-height: 440px; }
+.frise-piste__axe { position: absolute; left: 0; right: 0; top: var(--axe); border-top: 2px solid var(--texte); }
+.frise-piste__mois { position: absolute; top: calc(var(--axe) - 26px); left: calc(var(--u) * var(--colonne) + 56px); font-size: var(--t-xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--texte-doux); white-space: nowrap; }
+.frise-piste__repere { position: absolute; top: calc(var(--axe) - 12px); left: calc(var(--u) * var(--colonne) + 2px); height: 24px; border-left: 2px solid var(--trait-fort); }
+.frise-piste__jour { position: absolute; top: 0; bottom: 0; left: calc(var(--u) * var(--colonne) + 29px); border-left: 2px dashed var(--texte); z-index: 1; pointer-events: none; }
+.frise-piste__jour span { position: absolute; top: 0; left: 8px; font: 600 var(--t-sm)/1.2 var(--police-titre); white-space: nowrap; background: var(--surface); padding-right: 4px; }
+.frise-piste__liste { position: relative; display: flex; z-index: 2; }
+.frise-lettres { position: absolute; left: 0; right: 0; height: 24px; z-index: 2; }
+.frise-lettres--mois { top: 26px; }
+.frise-lettres--trimestre { top: 56px; }
+.frise-lettres::before { content: ""; position: absolute; left: 0; right: 0; top: 11px; border-top: 1px dashed var(--trait-fort); }
+.frise-lettres__nom { position: sticky; left: 0; z-index: 3; box-shadow: -1.5rem 0 0 var(--surface); display: inline-flex; align-items: center; gap: 0.35rem; height: 24px; padding: 0 0.6rem 0 0; background: var(--surface); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--texte-doux); }
+.frise-lettre { position: absolute; top: 0; left: calc(var(--u) * var(--colonne) + 23px); display: inline-flex; align-items: center; gap: 0.35rem; height: 24px; max-width: calc(var(--colonne) - 30px); padding-right: 0.4rem; background: var(--surface); font-size: var(--t-xs); color: var(--texte); text-decoration: none; white-space: nowrap; }
+a.frise-lettre:hover .frise-lettre__titre { text-decoration: underline; }
+.frise-lettre__point { flex: none; width: 12px; height: 12px; border-radius: 50%; }
+.frise-lettre__texte { overflow: hidden; text-overflow: ellipsis; }
+.frise-lettre__titre { font-weight: 700; }
+.frise-lettre__mot { color: var(--texte-doux); }
+.frise-concert { flex: 0 0 var(--colonne); width: var(--colonne); scroll-snap-align: start; padding: calc(var(--axe) - 17px) 18px 0.5rem 12px; }
+.noeud { position: relative; display: block; width: 34px; height: 34px; border: 3px solid var(--surface); border-radius: 50%; background: var(--sombre-fond); box-shadow: 0 0 0 2px var(--sombre-fond); transition: transform var(--transition); }
+.noeud:hover { transform: scale(1.08); }
+.frise-concert--passe .noeud { background: var(--surface); box-shadow: 0 0 0 2px var(--trait-fort); }
+.frise-concert--jour .noeud, .frise-concert--en_cours .noeud { background: var(--primaire); box-shadow: 0 0 0 2px var(--primaire); }
+.frise-concert--choisi .noeud { box-shadow: 0 0 0 2px var(--sombre-fond), 0 0 0 6px var(--primaire); }
+.noeud__une { position: absolute; inset: 0; display: grid; place-items: center; color: var(--sur-sombre); }
+.noeud__une .icone { width: 14px; height: 14px; fill: currentColor; stroke: none; }
+.frise-concert--passe .noeud__une { color: var(--texte-doux); }
+.frise-concert--jour .noeud__une, .frise-concert--en_cours .noeud__une { color: var(--texte); }
+.noeud__alertes { position: absolute; top: -9px; right: -11px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border: 2px solid var(--surface); border-radius: var(--r-rond); background: var(--erreur); color: #fff; font: 700 0.6875rem/1 var(--police); }
+.noeud__alertes--alerte { background: #E0A100; color: var(--texte); }
+.frise-fiche { margin-top: 0.7rem; padding: 0.7rem 0.75rem 0.75rem; border: 1px solid transparent; border-radius: var(--r-md); transition: background var(--transition), border-color var(--transition); }
+.frise-fiche:hover { background: var(--surface-douce); border-color: var(--trait); }
+.frise-concert--choisi .frise-fiche { background: var(--primaire-tres-doux); border-color: var(--primaire); }
+.frise-fiche h3 { margin: 0; font: inherit; }
+.frise-fiche__titre { min-height: 24px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 600 1.0625rem/1.25 var(--police-titre); letter-spacing: -0.01em; color: var(--texte); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+.frise-fiche__titre:hover { color: var(--accent); }
+.frise-fiche__date { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; margin-top: 0.35rem; font-size: var(--t-sm); font-weight: 700; font-variant-numeric: tabular-nums; }
+.frise-fiche__infos { margin-top: 0.4rem; font-size: var(--t-sm); color: var(--texte-doux); line-height: 1.4; }
+.frise-fiche__infos li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.frise-fiche__infos li:empty { display: none; }
+.frise-fiche__etats { margin-top: 0.7rem; padding-top: 0.6rem; border-top: 1px solid var(--trait); font-size: var(--t-sm); display: grid; gap: 0.55rem; }
+.frise-fiche__etats dt { margin-bottom: 0.2rem; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--texte-doux); }
+.frise-reseaux li { display: flex; align-items: center; gap: 0.4rem; min-height: 1.5rem; }
+.frise-reseaux li > .icone { width: 1rem; height: 1rem; color: var(--texte-doux); }
+.frise-reseaux__nom { min-width: 4.9rem; }
+.frise-reseaux a { text-decoration: none; }
+.frise-zone { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 24px; color: var(--texte); }
+.frise-zone .icone { width: 1rem; height: 1rem; color: var(--texte-doux); }
+.frise-zone--fait { font-weight: 600; }
+.frise-zone small { color: var(--texte-doux); font-size: var(--t-xs); }
+.frise-zone__ko { color: var(--erreur-encre); }
+/* le parcours du concert, en miniature : le pont vers le niveau 2 */
+.frise-mini { margin-top: 0.75rem; }
+.frise-mini__points { position: relative; display: flex; justify-content: space-between; align-items: center; height: 14px; }
+.frise-mini__points::before { content: ""; position: absolute; left: 4px; right: 4px; top: 6px; border-top: 2px solid var(--trait); }
+.frise-mini__point { position: relative; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--surface); }
+.frise-mini__resume { margin-top: 0.3rem; font-size: var(--t-xs); color: var(--texte-doux); }
+.frise-mini__resume strong { color: var(--erreur-encre); }
+.frise-mini__resume b { color: var(--alerte-encre); }
+.frise-legende { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; margin-top: 0.75rem; font-size: var(--t-sm); color: var(--texte-doux); }
+.frise-legende li { display: inline-flex; align-items: center; gap: 0.4rem; }
+.frise-legende i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; }
+/* niveau 2 : le parcours d'un concert */
+.frise-n2-carte { scroll-margin-top: calc(var(--tete-hauteur) + 1rem); }
+.frise-n2__tete { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.75rem 1.1rem; padding-bottom: 1.1rem; margin-bottom: 0.4rem; border-bottom: 1px solid var(--trait); }
+.frise-n2__noeud { flex: none; display: grid; place-items: center; width: 46px; height: 46px; margin-top: 0.25rem; border-radius: 50%; background: var(--sombre-fond); color: var(--sur-sombre); }
+.frise-n2__noeud--en_cours { background: var(--primaire); color: var(--texte); }
+.frise-n2__noeud--passe { background: var(--surface); box-shadow: inset 0 0 0 2px var(--trait-fort); color: var(--texte-doux); }
+.frise-n2__noeud .icone { width: 20px; height: 20px; }
+.frise-n2__titre { flex: 1 1 22rem; min-width: 0; }
+.frise-n2__titre .surtitre { font-size: var(--t-xs); font-weight: 700; letter-spacing: var(--approche-libelle); text-transform: uppercase; color: var(--texte-doux); }
+.frise-n2__titre h2 { margin: 0.15rem 0 0; font-size: var(--t-xl); line-height: 1.15; }
+.frise-n2__titre h2 a { color: var(--texte); text-decoration-thickness: 2px; }
+.frise-n2__infos { margin-top: 0.35rem; color: var(--texte-doux); font-size: var(--t-sm); }
+.frise-n2__infos strong { color: var(--texte); }
+.frise-n2__puces { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; }
+.frise-n2__gestes { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.frise-n2__cadre { overflow-x: auto; margin: 0 -1.5rem; padding: 0 1.5rem; }
+.frise-n2 { position: relative; min-width: max(920px, calc(var(--etapes) * 9.5rem)); padding-top: 3.1rem; }
+.frise-n2__axe { position: absolute; left: 0; right: 0; top: calc(3.1rem + 9px); border-top: 2px solid var(--texte-faible); }
+.frise-n2__axe--passe { right: auto; border-top-color: var(--texte); }
+.frise-n2__jour { position: absolute; top: 0.4rem; height: calc(2.7rem + 30px); border-left: 2px dashed var(--texte); z-index: 1; pointer-events: none; }
+.frise-n2__jour--sur { height: 2.2rem; }
+.frise-n2__jour span { position: absolute; top: 0; left: 8px; font: 600 var(--t-md)/1 var(--police-titre); white-space: nowrap; background: var(--surface); padding-right: 4px; }
+.frise-n2__jour--fin span { left: auto; right: 8px; padding: 0 0 0 4px; }
+.frise-n2__etapes { position: relative; z-index: 2; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.frise-etape { position: relative; min-width: 0; padding: 0 1.1rem 1rem 0; }
+.frise-etape__jour { display: none; }
+.frise-etape__point { display: grid; place-items: center; width: 20px; height: 20px; border: 3px solid var(--surface); border-radius: 50%; color: #fff; }
+.frise-etape__point .icone { width: 11px; height: 11px; stroke-width: 3.2; }
+.frise-etape--concert .frise-etape__point { width: 26px; height: 26px; margin: -3px 0 0 -3px; }
+.frise-etape__j { margin-top: 0.7rem; font-size: var(--t-xs); font-weight: 700; color: var(--texte-doux); font-variant-numeric: tabular-nums; }
+.frise-etape--concert .frise-etape__j { margin-top: 0.4rem; }
+.frise-etape__date { font-size: var(--t-xs); color: var(--texte-doux); font-variant-numeric: tabular-nums; }
+.frise-etape h3 { margin: 0.35rem 0 0; font: 700 var(--t-sm)/1.3 var(--police); letter-spacing: 0; }
+.frise-etape__sous { font-size: var(--t-sm); color: var(--texte-doux); line-height: 1.35; }
+.frise-etape__etat { margin-top: 0.55rem; }
+.frise-etape__etat .puce { white-space: normal; }
+.frise-etape__details { margin-top: 0.5rem; font-size: var(--t-sm); display: grid; gap: 0.15rem; }
+.frise-etape__details .frise-reseaux__nom { min-width: 4.6rem; }
+.frise-etape .frise-reseaux li { flex-wrap: wrap; gap: 0.1rem 0.4rem; }
+.frise-etape .puce { white-space: normal; text-align: left; }
+.frise-etape__note { margin-top: 0.4rem; font-size: var(--t-xs); color: var(--texte-doux); line-height: 1.4; }
+.frise-etape__gestes { display: grid; justify-items: start; gap: 0.3rem; margin-top: 0.55rem; }
+.frise-etape__gestes form { margin: 0; }
+.frise-etape__geste { display: inline-flex; align-items: center; min-height: 24px; padding: 0; border: 0; background: none; color: var(--accent); font: 600 var(--t-sm)/1.4 var(--police); text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; cursor: pointer; }
+.frise-etape__geste:hover { color: var(--texte); }
+.frise-deplacer summary { min-height: 24px; color: var(--accent); font-size: var(--t-sm); font-weight: 600; cursor: pointer; }
+.frise-deplacer form { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; margin-top: 0.35rem; }
+.frise-deplacer input[type="date"], .frise-n2__ajout input[type="date"] { width: auto; flex: none; min-height: 2.25rem; padding: 0.2rem 0.5rem; border: 1px solid var(--trait-champ); border-radius: var(--r-sm); font: inherit; font-size: var(--t-sm); background: var(--surface); color: var(--texte); }
+.frise-n2__ajout { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.6rem; padding-top: 0.9rem; border-top: 1px solid var(--trait); font-size: var(--t-sm); }
+.frise-n2__ajout label { font-weight: 600; }
+.frise-n2__ajout .aide { margin: 0; flex-basis: 100%; }
+.frise-n2__bas { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1rem; margin-top: 1.1rem; }
+.frise-reste { padding: 1rem 1.1rem; border-radius: var(--r-md); background: var(--surface-douce); border: 1px solid var(--trait); }
+.frise-reste h3 { margin: 0 0 0.5rem; font-size: var(--t-md); }
+.frise-reste li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.6rem; padding: 0.35rem 0; border-top: 1px solid var(--trait); font-size: var(--t-sm); }
+.frise-reste li:first-child { border-top: 0; }
+.frise-reste a { display: inline-flex; align-items: center; min-height: 24px; }
+.frise-reste__quand { min-width: 7.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.frise-reste .rien { font-size: var(--t-sm); }
+.frise-notes summary { cursor: pointer; font: 600 var(--t-md)/1.4 var(--police-titre); }
+.frise-notes[open] summary { margin-bottom: 0.75rem; }
+/* la fiche du concert : la carte « Parcours de communication » */
+.parcours-carte { scroll-margin-top: calc(var(--tete-hauteur) + 1rem); }
+.parcours-carte .frise-n2 { padding-top: 2.6rem; }
+.parcours-carte .frise-n2__axe { top: calc(2.6rem + 9px); }
+.parcours-carte .frise-n2__jour { height: calc(2.2rem + 30px); }
+@media (max-width: 760px) {
+  .frise-carte { --colonne: 248px; }
+  .frise-piste, .frise-n2__cadre { margin: 0 -1rem; padding-left: 1rem; padding-right: 1rem; }
+  .frise-tete__nav { margin-left: 0; }
+  .frise-n2 { min-width: 0; padding-top: 0.5rem !important; }
+  .frise-n2__axe, .frise-n2__jour { display: none; }
+  .frise-n2__etapes { display: block; margin-left: 9px; border-left: 2px solid var(--texte); }
+  .frise-etape { padding: 0 0 1.25rem 1.4rem; }
+  .frise-etape__point { position: absolute; left: -11px; top: 0; margin: 0; }
+  .frise-etape--concert .frise-etape__point { left: -14px; }
+  .frise-etape__j, .frise-etape--concert .frise-etape__j { margin-top: 0; }
+  .frise-etape__jour { display: block; position: relative; margin: 0 0 1.25rem -2px; padding: 0.2rem 0 0.2rem 1.4rem; border-top: 2px dashed var(--texte); font: 600 var(--t-sm)/1.2 var(--police-titre); }
+}
+@media (prefers-reduced-motion: reduce) { .frise-bande__fenetre, .noeud { transition: none; } }

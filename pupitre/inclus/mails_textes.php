@@ -97,9 +97,9 @@ const MAILS = [
     ],
     'depot' => [
         'libelle' => 'Invitation à déposer des images',
-        'quand' => 'Au contact « communication » d\'un concert, pour qu\'il dépose ses photos et vidéos (Espaces médias). Dans la langue du contact.',
+        'quand' => 'Au contact « communication » d\'un concert (à défaut, à chacun des agents), pour qu\'il dépose ses photos et vidéos (Espaces médias). Dans la langue choisie sur la fiche du concert.',
         'champs' => ['sujet', 'titre', 'texte', 'bouton'],
-        'variables' => ['nom' => ['le nom du contact', 'Anna Keller'], 'artiste' => ['le nom de l\'artiste', 'Pierre Bleuse'], 'concert' => ['le titre du concert', 'Mahler, Symphony No. 5'],
+        'variables' => ['nom' => ['le nom du contact (ou de l\'agent)', 'Anna Keller'], 'artiste' => ['le nom de l\'artiste', 'Pierre Bleuse'], 'concert' => ['le titre du concert', 'Mahler, Symphony No. 5'],
             'date' => ['la première date du concert', ['fr' => '12 janvier 2027', 'en' => '12 January 2027']], 'lieu' => ['la salle et la ville', 'Philharmonie, Paris'], 'taille' => ['la taille acceptée par fichier', '50 Mo'],
             'gros' => ['l\'adresse où envoyer par WeTransfer une vidéo plus lourde', 'communication@pierrebleuse.com'],
             'expire' => ['jusqu\'à quand l\'espace reste ouvert', ['fr' => '12 février 2027', 'en' => '12 February 2027']], 'lien' => ['l\'adresse de l\'espace de dépôt, portée par le bouton', 'https://exemple.test/depot']],

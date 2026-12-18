@@ -369,10 +369,12 @@ def partie_depot(c):
         aller(c, 'concert', id=concert)
         page_saine(c, 'fiche d\'un concert avec son contact communication')
         texte = c.js('document.querySelector("#depot").innerText') or ''
-        verifier('Camille Essai' in texte and 'partira d\'elle-même' in texte and 'la veille' in texte, 'la fiche du concert montre le contact et annonce l\'envoi de la veille')
-        verifier(php('echo depots_inviter_veille(7);') == '0', 'rien ne part avant neuf heures du matin')
-        verifier(php('echo depots_inviter_veille(10);') == '1', 'la veille du concert, l\'invitation part d\'elle-même')
-        verifier(php('echo depots_inviter_veille(11);') == '0', 'elle ne part qu\'une fois')
+        verifier('Camille Essai' in texte and 'partira d\'elle-même' in texte and 'J-2' in texte, 'la fiche du concert montre le contact et annonce l\'envoi automatique (J-2, 1.13)')
+        verifier(php('echo depots_inviter_avant(7);') == '0', 'rien ne part avant neuf heures du matin')
+        # (18/12/2026) le compte : au moins ce concert ; un autre concert proche sans contact peut partir avec, aux agents
+        verifier(int(php('echo depots_inviter_avant(10);') or 0) >= 1 and json.loads(php('echo json_encode(depot_de_concert(%d));' % concert))['invite_le'],
+                 'dans les deux jours qui précèdent le concert, l\'invitation part d\'elle-même')
+        verifier(php('echo depots_inviter_avant(11);') == '0', 'elle ne part qu\'une fois')
         z = json.loads(php('echo json_encode(depot_de_concert(%d));' % concert))
         journal = php('echo implode("", array_slice(file(STOCKAGE . "/journaux/mails.log"), -30));')
         verifier(z['invite_a'] == 'com@essai.pupitre.test' and 'Photos and videos: Concert d\'essai du dépôt' in journal and SITE + 'upload/?z=' + z['jeton'] in journal,
@@ -469,6 +471,81 @@ def partie_depot(c):
         shutil.rmtree(travail, ignore_errors=True)
         verifier(php('echo (int) bd_valeur("SELECT COUNT(*) FROM concerts WHERE titre_en = \'Concert d\\\'essai du dépôt\'") + (int) bd_valeur("SELECT COUNT(*) FROM depots d LEFT JOIN concerts c ON c.id = d.concert_id WHERE c.id IS NULL");') == '0',
                  'concert, zone et fichiers d\'essai retirés')
+
+
+# ---------------------------------------------------------------------------------------------------------
+def partie_agents(c):
+    print('Zone de dépôt : sans contact à l\'orchestre, les agents sont le contact par défaut (18/12/2026)')
+    import datetime
+    demain = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
+    concert = 0
+    agents, agents_actifs = [], []
+    try:
+        # un deuxième agent, le temps de l'essai : un mail chacun, à son nom
+        php('if (!bd_valeur("SELECT id FROM comptes WHERE email = \'agent-bis@essai.pupitre.test\'")) bd_inserer("comptes", ["email" => "agent-bis@essai.pupitre.test", "nom" => "Essai agent bis", "role" => "agent", "actif" => 1]);')
+        agents = json.loads(php('echo json_encode(depot_agents());'))
+        verifier({'agent@essai.pupitre.test', 'agent-bis@essai.pupitre.test'} <= {a['email'] for a in agents} and all(a['agent'] for a in agents), 'les agents : les comptes actifs au rôle « agent » (%s)' % [a['email'] for a in agents])
+        concert = int(php('[$id, $e] = concert_enregistrer(null, ["titre_en" => "Concert d\'essai sans contact", "ensemble_en" => "", "reps" => [["date" => "%s", "heure" => "20:00"]],'
+                          ' "contact_com_nom" => "", "contact_com_email" => "", "contact_com_langue" => "fr"]); if ($e) { fwrite(STDERR, implode(" ", $e)); exit(1); } echo $id;' % demain))
+        d = json.loads(php('echo json_encode(depot_destinataires(bd_ligne("SELECT * FROM concerts WHERE id = %d")));' % concert))
+        verifier([x['email'] for x in d] == [a['email'] for a in agents], 'sans contact à l\'orchestre, l\'invitation va aux agents')
+        verifier(php('echo depot_noms(["A", "B", "C"]), " | ", depot_noms(["A", "B"], "en"), " | ", depot_noms(["A"]);') == 'A, B et C | A and B | A', 'les noms en une phrase : « A, B et C », « A and B »')
+
+        aller(c, 'concert', id=concert)
+        page_saine(c, 'fiche d\'un concert sans contact')
+        texte = c.js('document.querySelector("#depot").innerText') or ''
+        verifier('Les agents, par défaut' in texte and 'Essai agent et Essai agent bis' in texte and 'mail en français' in texte and 'partira d\'elle-même' in texte,
+                 'la carte de dépôt nomme les agents, par défaut, dans la langue de la fiche, et annonce l\'envoi automatique')
+        aide = c.js('(document.querySelector("#contact-com + .aide") || {}).textContent') or ''
+        verifier('Sans contact à l\'orchestre' in aide and 'aux agents' in aide and 'Essai agent et Essai agent bis' in aide and 'chacun à son nom' in aide, 'sous « Contact communication », la fiche dit qui reçoit l\'invitation à défaut : %s' % aide[-140:])
+
+        php('alertes_recalculer();')
+        verifier(php('echo (int) bd_valeur("SELECT COUNT(*) FROM alertes WHERE cle = ?", ["depot:sans%d"]);' % concert) == '0',
+                 'aucune alerte « personne ne sera invité » : les agents le seront')
+
+        verifier(int(php('echo depots_inviter_avant(10);') or 0) >= 1, 'à J-2, l\'invitation part d\'elle-même, aux agents')
+        z = json.loads(php('echo json_encode(depot_de_concert(%d));' % concert))
+        verifier(bool(z) and z['invite_le'] and z['invite_a'] == php('echo depot_adresses(depot_agents());'), 'la zone retient les adresses des agents (%s)' % (z or {}).get('invite_a'))
+        journal = php('echo implode("", array_slice(file(STOCKAGE . "/journaux/mails.log"), -60));')
+        verifier('Essai agent <agent@essai.pupitre.test>' in journal and 'Essai agent bis <agent-bis@essai.pupitre.test>' in journal and 'Bonjour Essai agent,' in journal and 'Bonjour Essai agent bis,' in journal
+                 and journal.count('Photos et vidéos : Concert d\'essai sans contact') >= 2,
+                 'chaque agent reçoit le mail à son nom, en français (la langue de la fiche) ; adresse d\'essai : rien ne part')
+        j = json.loads(php('echo json_encode(bd_ligne("SELECT * FROM journal WHERE objet_type = \'depot\' AND objet_id = %d ORDER BY id DESC LIMIT 1"));' % concert) or 'null')
+        verifier(bool(j) and 'les agents, faute de contact' in (j.get('apres') or ''), 'le journal dit que l\'invitation est allée aux agents, faute de contact')
+
+        aller(c, 'concert', id=concert)
+        texte = c.js('document.querySelector("#depot").innerText') or ''
+        mailto = c.js('(document.querySelector("#depot a[href^=\'mailto:\']") || {}).href') or ''
+        verifier('Invitation envoyée le' in texte and ' à agent@' not in texte, 'la fiche dit l\'invitation envoyée, sans répéter les adresses des agents')
+        verifier('agent%40essai.pupitre.test' in mailto and 'agent-bis%40essai.pupitre.test' in mailto and 'Bonjour%20Essai%20agent%20et%20Essai%20agent%20bis' in mailto, '« Préparer le mail » s\'adresse aux agents, nommés ensemble dans la formule d\'appel')
+        aller(c, 'espaces')
+        page_saine(c, 'Espaces médias')
+        ligne = c.js('(function(){var l=document.getElementById("e-%d"); if(!l) return null; var a=l.querySelector("a[href^=\'mailto:\']"); return {texte: l.innerText, mail: a ? a.href : "", titre: a ? a.title : ""};})()' % concert)
+        verifier(bool(ligne) and 'agent-bis%40essai.pupitre.test' in ligne['mail'] and 'transmission, aux agents (Essai agent et Essai agent bis)' in ligne['titre'] and 'pas encore invité' not in ligne['texte'], 'Espaces médias : « Préparer le mail » va aux agents (%s)' % (ligne or {}).get('titre'))
+        aller(c, 'frise', concert=concert)
+        page_saine(c, 'agenda de la communication, parcours du concert sans contact')
+        verifier('aux agents' in (c.js('(document.querySelector("#parcours") || {}).innerText') or ''), 'la frise dit la zone partagée aux agents')
+
+        # sans aucun agent actif : personne à inviter, l'alerte revient, la fiche le dit
+        agents_actifs = json.loads(php('echo json_encode(bd_colonne("SELECT id FROM comptes WHERE role = \'agent\' AND actif = 1"));'))
+        php('bd_requete("UPDATE comptes SET actif = 0 WHERE role = \'agent\'"); bd_requete("UPDATE concerts SET contact_com_email = \'\' WHERE id = %d");' % concert)
+        verifier(php('echo json_encode(depot_destinataires(bd_ligne("SELECT * FROM concerts WHERE id = %d")));' % concert) == '[]', 'sans agent actif, personne ne remplace le contact')
+        verifier('aucun compte agent actif' in php('echo depot_inviter(%d);' % concert), 'l\'envoi à la main le dit')
+        php('alertes_recalculer();')
+        verifier(php('echo (int) bd_valeur("SELECT COUNT(*) FROM alertes WHERE cle = ?", ["depot:sans%d"]);' % concert) == '1', 'l\'alerte « concert proche sans contact » revient')
+        aller(c, 'concert', id=concert)
+        verifier('aucun compte agent actif' in (c.js('document.querySelector("#depot").innerText') or ''), 'la fiche le dit')
+    finally:
+        if agents_actifs:
+            php('bd_requete("UPDATE comptes SET actif = 1 WHERE id IN (%s)");' % ','.join(str(int(i)) for i in agents_actifs))
+        php('bd_requete("DELETE FROM comptes WHERE email = \'agent-bis@essai.pupitre.test\'");')
+        agents_actifs = [i for i in agents_actifs if php('echo (int) bd_valeur("SELECT COUNT(*) FROM comptes WHERE id = %d");' % int(i)) == '1']
+        if concert:
+            php('$z = depot_de_concert(%d); concert_supprimer(%d); if ($z) @rmdir(STOCKAGE . "/depots/" . (int) $z["id"]); alertes_recalculer();' % (concert, concert))
+        php('bd_requete("DELETE FROM courriers WHERE correspondant_email LIKE \'%@essai.pupitre.test\'");')
+        verifier(php('echo (int) bd_valeur("SELECT COUNT(*) FROM concerts WHERE titre_en = \'Concert d\\\'essai sans contact\'") + (int) bd_valeur("SELECT COUNT(*) FROM depots d LEFT JOIN concerts c ON c.id = d.concert_id WHERE c.id IS NULL");') == '0'
+                 and php('echo (int) bd_valeur("SELECT COUNT(*) FROM comptes WHERE role = \'agent\' AND actif = 1");') == str(len(agents_actifs) or len([a for a in agents if a['email'] != 'agent-bis@essai.pupitre.test'])),
+                 'concert d\'essai retiré, agents rétablis')
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -1421,7 +1498,7 @@ def partie_controle(c):
         print('(remise en état : actions d\'essai supprimées, réglages et dates prévues remis comme avant)')
 
 
-PARTIES = {'controle': partie_controle, 'modeles': partie_modeles, 'infos': partie_infos, 'regles': partie_regles, 'multi': partie_multi, 'gestes': partie_gestes, 'album': partie_album, 'apercu': partie_apercu, 'depot': partie_depot, 'connexions': partie_connexions}
+PARTIES = {'controle': partie_controle, 'modeles': partie_modeles, 'infos': partie_infos, 'regles': partie_regles, 'multi': partie_multi, 'gestes': partie_gestes, 'album': partie_album, 'apercu': partie_apercu, 'depot': partie_depot, 'agents': partie_agents, 'connexions': partie_connexions}
 
 
 def main():

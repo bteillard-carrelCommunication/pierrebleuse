@@ -129,7 +129,7 @@ AUDIT = r'''(function(){
     langue:document.documentElement.lang, reperes:{banniere:!!document.querySelector('header'), nav:!!document.querySelector('nav[aria-label]'), main:!!document.querySelector('main'), pied:!!document.querySelector('footer')}, imagesSansAlt:Array.prototype.filter.call(document.querySelectorAll('img'), function(i){return !i.hasAttribute('alt')}).length,
     deborde: document.documentElement.scrollWidth > window.innerWidth + 1}); })()'''
 
-PAGES_AUDIT = [('bord', {}), ('agenda', {}), ('concert', {'id': 'nouveau'}), ('periodes', {}), ('periode', {'id': 'nouvelle'}), ('espaces', {}), ('blocs', {}), ('bloc', {'cle': 'bio'}), ('visuels', {}), ('presse', {}), ('article', {'id': 'nouveau'}),
+PAGES_AUDIT = [('bord', {}), ('agenda', {}), ('frise', {}), ('concert', {'id': 'nouveau'}), ('periodes', {}), ('periode', {'id': 'nouvelle'}), ('espaces', {}), ('blocs', {}), ('bloc', {'cle': 'bio'}), ('visuels', {}), ('presse', {}), ('article', {'id': 'nouveau'}),
                ('disques', {}), ('musiques', {}), ('traductions', {}), ('traductions', {'section': 'concerts'}), ('site', {}), ('parcours', {}), ('orchestres', {}), ('carte', {'nouvelle': '1'}), ('annuaire', {}),
                ('medias', {}), ('nuee', {}), ('editorial', {}), ('social', {}), ('newsletter', {}), ('communication', {'id': 'nouvelle'}), ('modeles', {}), ('modeles_lettre', {}), ('notifications', {}), ('recherche', {'q': 'paris'}),
                ('comptes', {}), ('reglages', {}), ('base', {}), ('journal', {}), ('interface', {}), ('apparence', {}), ('imports', {})]

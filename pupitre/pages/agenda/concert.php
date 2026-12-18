@@ -120,7 +120,7 @@ if (est_post()) {
     } elseif ($c && str_starts_with($action, 'depot_') && peut('depots')) {
         // espace de dépôt médias : le générer (un seul par concert : le geste rend celui qui existe), inviter le contact, le fermer, le rouvrir
         if ($action === 'depot_ouvrir') { $existait = (bool) depot_de_concert($id); depot_de_concert($id, true); message('ok', $existait ? 'Ce concert a déjà son espace de dépôt médias : son adresse est à droite.' : 'Espace de dépôt médias généré : son adresse est à droite.'); }
-        elseif ($action === 'depot_inviter') { $e = depot_inviter($id); message($e === '' ? 'ok' : 'alerte', $e === '' ? 'Invitation envoyée à ' . $c['contact_com_email'] . '.' : $e); }
+        elseif ($action === 'depot_inviter') { $e = depot_inviter($id); message($e === '' ? 'ok' : 'alerte', $e === '' ? 'Invitation envoyée ' . depot_a_qui(depot_destinataires($c)) . '.' : $e); }
         elseif (($zone = depot_de_concert($id)) && in_array($action, ['depot_fermer', 'depot_rouvrir'], true)) {
             $ferme = $action === 'depot_fermer';
             // rouvrir donne un nouveau lien (1.12) : l'ancien ne rouvre rien
@@ -235,6 +235,16 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
 </div>
 <?php if ($c && $c['publication'] !== 'publie'): ?><p class="message message--alerte">Ce concert est « <?= e(mb_strtolower(PUBLICATIONS[$c['publication']])) ?> » : aucune de ses dates ne sort sur le site. <?= $c['publication'] === 'embargo' && $c['publier_le'] ? 'Il sera publié de lui-même le ' . e(horodatage_fr($c['publier_le'])) . '.' : 'Il n\'est pas supprimé, et paraîtra dès qu\'il sera publié (carte « Publication »).' ?></p><?php endif; ?>
 <?php if ($erreurs): ?><ul class="erreurs" role="alert"><?php foreach ($erreurs as $m): ?><li><?= e($m) ?></li><?php endforeach; ?></ul><?php endif; ?>
+<?php /* le parcours de communication du concert (1.13 : inclus/frise.php) : sa mise en ligne, son annonce, sa zone de dépôt, son « In pictures » */
+if ($c && ($c['type'] ?? '') !== 'disque' && ($parcours_com = frise_parcours((int) $c['id']))): ?>
+<section class="carte parcours-carte" id="parcours" aria-labelledby="parcours-titre">
+  <div class="carte__tete"><h2 id="parcours-titre">Parcours de communication</h2>
+    <span class="puce"><?= e($parcours_com['bilan']['faites'] . '/' . $parcours_com['bilan']['total'] . ' étapes faites') ?></span>
+    <?= $parcours_com['bilan']['retard'] ? '<span class="puce puce--erreur">' . e($parcours_com['bilan']['retard'] . ' en retard') . '</span>' : '' ?>
+    <a class="carte__suite" href="<?= e(url('frise', ['concert' => (int) $c['id']])) ?>#parcours"><?= icone('frise') ?>Voir dans l'agenda de la communication</a></div>
+  <?= frise_parcours_html($parcours_com, ['retour' => 'concert']) ?>
+</section>
+<?php endif; ?>
 
 <?= liste_choix('liste-ensembles', annuaire_noms(['orchestre', 'ensemble'])) ?>
 <?= liste_choix('liste-salles', annuaire_noms(['salle', 'festival'])) ?>
@@ -306,7 +316,8 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
     <?= champ_texte('notes_internes', 'Notes internes', $v('notes_internes'), ['aide' => 'Ne sortent jamais sur le site.']) ?>
 
     <h2 id="contact-com">Contact communication</h2>
-    <p class="aide aide--haut">La personne qui, chez l'organisateur, partagera les photos et les vidéos du concert. La veille de la première date, Pupitre lui envoie de lui-même l'adresse de la zone de dépôt du concert.</p>
+    <?php $agents = depot_agents(); ?>
+    <p class="aide aide--haut">La personne qui, chez l'organisateur, partagera les photos et les vidéos du concert. <?= e(depot_quand_texte()) ?>, Pupitre lui envoie de lui-même l'adresse de la zone de dépôt du concert. <?= $agents ? 'Sans contact à l\'orchestre, l\'invitation part ' . (count($agents) > 1 ? 'aux agents' : 'à l\'agent') . ', par défaut : ' . e(depot_noms(array_column($agents, 'nom'))) . (count($agents) > 1 ? ' (chacun à son nom' : ' (à son nom') . ', dans la langue choisie ici).' : 'Sans contact, aucune invitation ne part : aucun compte agent actif ne le remplace.' ?></p>
     <div class="colonnes">
       <?= champ('contact_com_nom', 'Nom', $v('contact_com_nom'), ['max' => 190]) ?>
       <?= champ('contact_com_email', 'Adresse e-mail', $v('contact_com_email'), ['type' => 'email', 'max' => 190, 'indication' => 'communication@…']) ?>
@@ -375,17 +386,23 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
       $recus = $zone ? depot_fichiers((int) $zone['id']) : [];
       $nouveaux = count(array_filter($recus, fn($x) => $x['statut'] === 'recu'));
       [$premiere_date] = depot_dates($id);
-      $contact = trim((string) $c['contact_com_email']) !== '';
+      $destinataires = depot_destinataires($c);
+      $contact = (bool) $destinataires;
   ?>
   <div class="carte" id="depot">
     <div class="carte__tete"><h2>Espace de dépôt médias</h2><span class="carte__compte"><?= count($recus) ?></span><?php if ($nouveaux): ?><span class="puce puce--accent"><?= e(pluriel($nouveaux, 'nouveau', 'nouveaux')) ?></span><?php endif; ?></div>
     <?php if (!$contact): ?>
-      <p class="rien">Pas de contact communication : renseignez-le <a href="#contact-com">dans la fiche</a> pour que l'adresse de la zone de dépôt lui soit envoyée la veille du concert.</p>
+      <p class="rien">Pas de contact communication, et aucun compte agent actif pour le remplacer : renseignez-le <a href="#contact-com">dans la fiche</a> pour que l'adresse de la zone de dépôt lui soit envoyée avant le concert (<?= e(frise_j(-regles()['depot']['jours'])) ?>).</p>
+    <?php elseif (depot_aux_agents($destinataires)): ?>
+      <p><span class="item__titre"><?= count($destinataires) > 1 ? 'Les agents, par défaut' : 'L\'agent, par défaut' ?></span><br><span class="discret"><?= e(depot_noms(array_map(fn($p) => $p['nom'] ?: $p['email'], $destinataires))) ?> · mail en <?= $c['contact_com_langue'] === 'fr' ? 'français' : 'anglais' ?></span></p>
+      <p class="discret">Pas de contact communication à l'orchestre : <a href="#contact-com">le saisir dans la fiche</a> pour que l'invitation aille directement chez l'organisateur.</p>
     <?php else: ?>
       <p><span class="item__titre"><?= e($c['contact_com_nom'] ?: $c['contact_com_email']) ?></span><br><span class="discret"><?= e($c['contact_com_email']) ?> · mail en <?= $c['contact_com_langue'] === 'fr' ? 'français' : 'anglais' ?></span></p>
+    <?php endif; ?>
+    <?php if ($contact): ?>
       <p class="discret">
-        <?php if ($zone && $zone['invite_le']): ?>Invitation envoyée le <?= e(horodatage_fr($zone['invite_le'])) ?><?= $zone['invite_a'] !== $c['contact_com_email'] ? ' à ' . e($zone['invite_a']) : '' ?>.
-        <?php elseif ($premiere_date && $premiere_date > aujourdhui()): ?>L'invitation partira d'elle-même le <?= e(date_fr(ajouter_jours($premiere_date, -1))) ?>, la veille de la première date.
+        <?php if ($zone && $zone['invite_le']): ?>Invitation envoyée le <?= e(horodatage_fr($zone['invite_le'])) ?><?= $zone['invite_a'] !== depot_adresses($destinataires) ? ' à ' . e($zone['invite_a']) : '' ?>.
+        <?php elseif ($premiere_date && $premiere_date > aujourdhui()): ?><?php $invitation_le = max(aujourdhui(), ajouter_jours($premiere_date, -regles()['depot']['jours'])); ?>L'invitation partira d'elle-même <?= $invitation_le === aujourdhui() ? 'aujourd\'hui, à partir de ' . DEPOT_HEURE_ENVOI . ' h' : 'le ' . e(date_fr($invitation_le)) ?> (<?= e(frise_j(-regles()['depot']['jours'])) ?> : <?= e(lcfirst(depot_quand_texte())) ?>).
         <?php elseif ($premiere_date): ?>La première date est passée ou a lieu aujourd'hui : envoyez l'invitation à la main.
         <?php else: ?>Aucune date : l'invitation ne partira pas d'elle-même.<?php endif; ?>
       </p>
@@ -396,13 +413,13 @@ $hors_annuaire = function (string $cle, string $nom, ?int $fiche_id, string $cat
       <div class="actions">
         <button type="button" class="bouton bouton--petit" data-copier="#lien-depot" data-copie="Adresse copiée"><?= icone('copier') ?>Copier le lien</button>
         <a class="bouton bouton--petit" href="<?= e(depot_adresse($zone)) ?>" target="_blank" rel="noopener"><?= icone('externe') ?>Ouvrir</a>
-        <?php if ($contact): [$sujet_mail, $texte_mail] = depot_mail($c, $zone); ?><a class="bouton bouton--petit" href="mailto:<?= e(rawurlencode($c['contact_com_email'])) ?>?subject=<?= e(rawurlencode($sujet_mail)) ?>&amp;body=<?= e(rawurlencode($texte_mail)) ?>" title="Ouvre votre messagerie avec le mail de transmission prêt à envoyer"><?= icone('envoyer') ?>Préparer le mail</a><?php endif; ?>
+        <?php if ($contact): ?><a class="bouton bouton--petit" href="<?= e(depot_mailto($c, $zone)) ?>" title="Ouvre votre messagerie avec le mail de transmission prêt à envoyer, <?= e(depot_a_qui($destinataires)) ?>"><?= icone('envoyer') ?>Préparer le mail</a><?php endif; ?>
         <?php if ($recus): ?><a class="bouton bouton--petit bouton--doux" href="<?= e(url('depot', ['concert' => $id])) ?>"><?= icone('medias') ?>Voir les fichiers déposés</a><?php endif; ?>
       </div>
     <?php endif; ?>
     <form method="post" class="actions"><?= champ_csrf() ?>
       <?php if (!$zone): ?><button type="submit" name="action" value="depot_ouvrir" class="bouton bouton--petit bouton--doux"><?= icone('depot') ?>Générer un espace de dépôt médias</button><?php endif; ?>
-      <?php if ($contact && (!$zone || depot_ouvert($zone))): ?><button type="submit" name="action" value="depot_inviter" class="bouton bouton--petit" data-confirmer="Envoyer maintenant à <?= e($c['contact_com_email']) ?> l'adresse de la zone de dépôt ?"><?= icone('envoyer') ?><?= $zone && $zone['invite_le'] ? 'Renvoyer l\'invitation' : 'Envoyer l\'invitation maintenant' ?></button><?php endif; ?>
+      <?php if ($contact && (!$zone || depot_ouvert($zone))): ?><button type="submit" name="action" value="depot_inviter" class="bouton bouton--petit" data-confirmer="Envoyer maintenant <?= e(depot_a_qui($destinataires)) ?> l'adresse de la zone de dépôt ?"><?= icone('envoyer') ?><?= $zone && $zone['invite_le'] ? 'Renvoyer l\'invitation' : 'Envoyer l\'invitation maintenant' ?></button><?php endif; ?>
       <?php if ($zone && depot_ouvert($zone)): ?><button type="submit" name="action" value="depot_fermer" class="bouton bouton--petit" data-confirmer="Fermer la zone de dépôt ? Son adresse ne recevra plus rien ; les fichiers déjà déposés restent.">Fermer la zone</button>
       <?php elseif ($zone): ?><button type="submit" name="action" value="depot_rouvrir" class="bouton bouton--petit" title="La zone rouvre sous un nouveau lien, à transmettre">Rouvrir la zone (nouveau lien)</button><?php endif; ?>
     </form>

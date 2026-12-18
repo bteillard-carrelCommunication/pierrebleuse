@@ -100,7 +100,7 @@ if (est_post()) {
     rediriger(recu('retour') === 'notifications' ? url('notifications', $filtres_retour) : url('bord'));
 }
 
-travaux_reguliers();         // sur un poste sans cron : aperçus expirés, invitations de la veille
+travaux_reguliers();         // sur un poste sans cron : aperçus expirés, invitations à déposer des images (J-2)
 
 // ---------- ce que l'écran montre ----------
 $fuseau_artiste = reglage('fuseau');

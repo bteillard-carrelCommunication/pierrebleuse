@@ -19,6 +19,8 @@ if (est_post()) {
                 'trimestres' => array_map('intval', is_array($_POST['trimestres'] ?? null) ? $_POST['trimestres'] : [])],
             'annonce' => ['active' => empty($_POST['annonce_active']) ? 0 : 1, 'jours' => (int) recu('annonce_jours'), 'ia' => empty($_POST['annonce_ia']) ? 0 : 1,
                 'canaux' => array_values(array_filter(is_array($_POST['canaux'] ?? null) ? $_POST['canaux'] : [], 'is_string'))],
+            'depot' => ['jours' => (int) recu('depot_jours')],
+            'retour' => ['jours' => (int) recu('retour_jours')],
         ];
         reglage_ecrire('regles_communication', json_encode($nouvelles));
         $apres = regles();
@@ -84,6 +86,13 @@ $verrou = peut('reglages') ? '' : ' disabled';
     </ul></fieldset>
   <?= champ_case('annonce_ia', 'Faire proposer le texte par l\'IA, en anglais, d\'après la fiche du concert', (bool) $r['annonce']['ia'], ['aide' => ia_configuree() ? 'Le texte est une proposition, à relire sur la publication. Le visuel s\'y ajoute par un fichier.' : 'L\'IA n\'est pas configurée sur ce poste : les publications seront préparées sans texte.']) ?>
   <p class="aide">Seuls les concerts annoncés par leur organisateur sont concernés. Une publication déjà prévue à la main pour le même concert sur le même réseau vaut l'annonce : rien n'est doublé.</p>
+
+  <h2>Autour du concert</h2>
+  <div class="colonnes">
+    <?= champ('depot_jours', 'Zone de dépôt des images : combien de jours avant', (string) $r['depot']['jours'], ['type' => 'number', 'classe' => 'champ--court', 'aide' => 'La zone est générée et l\'invitation part d\'elle-même au contact « communication », à partir de 9 h, ce nombre de jours avant la première date (0 : le jour même).']) ?>
+    <?= champ('retour_jours', 'In pictures : combien de jours après', (string) $r['retour']['jours'], ['type' => 'number', 'classe' => 'champ--court', 'aide' => 'La date proposée pour le retour en images, après la dernière date. Elle se déplace à la main, et l\'on en ajoute autant qu\'il faut, depuis l\'agenda de la communication.']) ?>
+  </div>
+  <p class="aide">Ces deux repères placent les étapes sur la frise de chaque concert. « In pictures » n'est pas préparé de lui-même : il attend les images de l'organisateur.</p>
   <?php if (peut('reglages')): ?><div class="actions"><button type="submit" class="bouton bouton--plein"><?= $en_service ? 'Enregistrer les règles' : 'Enregistrer et mettre en service' ?></button></div>
   <?php else: ?><p class="aide">Le réglage des règles revient au pilote.</p><?php endif; ?>
 </form>

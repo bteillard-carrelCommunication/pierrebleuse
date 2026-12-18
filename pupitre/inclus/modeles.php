@@ -203,10 +203,12 @@ function gabarit_donnees(array $a): array
 
 /**
  * Ce qu'un modèle propose au départ d'une publication : le titre, les concerts, la date prévue, le mois présenté, le texte de repli.
- * $concert_id : le concert (annonce, retour) ; $mois : AAAA-MM (« Les concerts du mois » ; par défaut le mois prochain).
+ * $concert_id : le concert (annonce, retour) ; $mois : AAAA-MM (« Les concerts du mois » ; par défaut le mois prochain) ;
+ * $date : la date voulue (AAAA-MM-JJ, au plus tôt aujourd'hui), à la place de celle du modèle (1.13 : un « In pictures » de plus, à sa date).
  * Rend [valeurs, message d'erreur] : une liste vide et un message quand il n'y a rien à présenter.
+ * La date du retour (« In pictures ») : tant de jours après la dernière date (regles()['retour'], J+3 ; J+2 avant la 1.13).
  */
-function modele_valeurs_depart(array $modele, ?int $concert_id, ?string $mois = null): array
+function modele_valeurs_depart(array $modele, ?int $concert_id, ?string $mois = null, ?string $date = null): array
 {
     $jour = aujourdhui();
     $demain = ajouter_jours($jour, 1);
@@ -224,9 +226,10 @@ function modele_valeurs_depart(array $modele, ?int $concert_id, ?string $mois = 
         sort($dates);
         if (!$dates) return [[], 'Ce concert n\'a aucune date : il n\'y a rien à annoncer.'];
         $v['concerts'] = [(int) $concert['id']];
-        if ($modele['disposition'] === 'retour') { $v['titre'] = mb_substr('Retour sur ' . $concert['titre_en'], 0, 255); $v['date_prevue'] = max($demain, ajouter_jours(end($dates), 2)); }
+        if ($modele['disposition'] === 'retour') { $v['titre'] = mb_substr('Retour sur ' . $concert['titre_en'], 0, 255); $v['date_prevue'] = max($demain, ajouter_jours(end($dates), regles()['retour']['jours'])); }
         else { $v['titre'] = mb_substr('Annonce · ' . $concert['titre_en'], 0, 255); $v['date_prevue'] = max($demain, ajouter_jours($dates[0], -regles()['annonce']['jours'])); }
     }
+    if ($date !== null && $date !== '' && date_valide($date)) $v['date_prevue'] = max($jour, $date);
     $v['texte_repli'] = publication_texte_repli(['modele_id' => (int) $modele['id'], 'concerts' => $v['concerts'], 'periode' => $v['periode'], 'prevue_le' => $v['date_prevue'] . ' 10:00:00']);
     return [$v, ''];
 }
@@ -234,7 +237,8 @@ function modele_valeurs_depart(array $modele, ?int $concert_id, ?string $mois = 
 /**
  * Prévoit une publication à partir d'un modèle, d'un geste : une action par réseau, reliées entre elles, avec la date, les concerts et le
  * modèle. Le texte de chaque réseau est demandé à l'IA (tâche de fond) ; sans IA, c'est le texte de repli du modèle.
- * $o : concert (identifiant) ou mois (AAAA-MM), modele (clé, facultative : à défaut, celui qui convient à la date du concert).
+ * $o : concert (identifiant) ou mois (AAAA-MM), modele (clé, facultative : à défaut, celui qui convient à la date du concert), date
+ * (AAAA-MM-JJ, facultative : à la place de la date proposée par le modèle).
  * Rend [identifiants des actions, tâches (identifiant d'action => identifiant de tâche), message d'erreur].
  */
 function communications_prevoir(array $o): array
@@ -243,7 +247,7 @@ function communications_prevoir(array $o): array
     $modele = !empty($o['modele']) ? modele_par_cle((string) $o['modele']) : null;
     if (!$modele) $modele = $concert ? modele_pour_concert($concert) : modele_par_cle('mois');
     if (!$modele) return [[], [], 'Aucun modèle de publication n\'est disponible : voyez l\'écran « Modèles de publication ».'];
-    [$d, $erreur] = modele_valeurs_depart($modele, $concert ? (int) $concert['id'] : null, $o['mois'] ?? null);
+    [$d, $erreur] = modele_valeurs_depart($modele, $concert ? (int) $concert['id'] : null, $o['mois'] ?? null, $o['date'] ?? null);
     if ($erreur !== '') return [[], [], $erreur];
     $f = ['statut' => 'a_preparer', 'heure_prevue' => '10:00', 'modele_id' => (int) $modele['id'], 'notes' => 'Préparée à partir du modèle « ' . $modele['nom'] . ' ».',
         'titre' => $d['titre'], 'concerts' => $d['concerts'], 'periode' => $d['periode'], 'date_prevue' => $d['date_prevue'], 'texte' => ''];

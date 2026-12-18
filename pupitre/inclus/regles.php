@@ -13,6 +13,12 @@
  *   annonce de concert   pour chaque concert annoncé, une publication par réseau choisi, prévue tant de
  *                        jours avant sa première date ; l'IA en propose le texte, en anglais, d'après la fiche.
  *
+ * Deux repères, réglés sur le même écran, sans rien préparer d'eux-mêmes (1.13) :
+ *   depot                la zone de dépôt des images est créée et partagée avec le contact « communication »
+ *                        tant de jours avant la première date (2 : J-2 ; depot.php, depots_inviter_avant) ;
+ *   retour               « In pictures », le retour en images, se prévoit tant de jours après la dernière date
+ *                        (3 : J+3) ; c'est la date proposée, qui se déplace à la main (agenda de la communication).
+ *
  * Chaque occurrence d'une règle a une clé (« lettre-mois:2026-12 », « annonce:c12:instagram ») gardée dans
  * `regles_occurrences` : elle n'est préparée qu'une fois, et une action supprimée à la main ne revient pas.
  * Une action créée à la main pour le même concert et le même réseau vaut l'occurrence : rien n'est doublé.
@@ -25,6 +31,8 @@ defined('PUPITRE') or exit;
 const REGLES_DEFAUT = [
     'lettre' => ['active' => 1, 'jour' => 20, 'envoi' => 28, 'trimestres' => [1, 4, 7, 10]],
     'annonce' => ['active' => 1, 'jours' => 14, 'canaux' => ['instagram', 'facebook'], 'ia' => 1],
+    'depot' => ['jours' => 2],
+    'retour' => ['jours' => 3],
 ];
 const MOIS_EN_LETTRES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 /** Formats de visuel attendus par réseau : [libellé, largeur, hauteur]. Le premier est celui du fil. */
@@ -43,11 +51,15 @@ function regles(): array
     $r = is_array($r) ? $r : [];
     $l = array_merge(REGLES_DEFAUT['lettre'], is_array($r['lettre'] ?? null) ? $r['lettre'] : []);
     $a = array_merge(REGLES_DEFAUT['annonce'], is_array($r['annonce'] ?? null) ? $r['annonce'] : []);
+    $d = array_merge(REGLES_DEFAUT['depot'], is_array($r['depot'] ?? null) ? $r['depot'] : []);
+    $t = array_merge(REGLES_DEFAUT['retour'], is_array($r['retour'] ?? null) ? $r['retour'] : []);
     return [
         'lettre' => ['active' => (int) !empty($l['active']), 'jour' => max(1, min(28, (int) $l['jour'])), 'envoi' => max(1, min(28, (int) $l['envoi'])),
             'trimestres' => array_values(array_filter(array_map('intval', (array) $l['trimestres']), fn($m) => $m >= 1 && $m <= 12))],
         'annonce' => ['active' => (int) !empty($a['active']), 'jours' => max(1, min(90, (int) $a['jours'])), 'ia' => (int) !empty($a['ia']),
             'canaux' => array_values(array_intersect(array_keys(canaux_de('social')), (array) $a['canaux']))],
+        'depot' => ['jours' => max(0, min(30, (int) $d['jours']))],
+        'retour' => ['jours' => max(0, min(60, (int) $t['jours']))],
     ];
 }
 
@@ -123,6 +135,7 @@ function regles_appliquer(?string $jour = null, bool $a_blanc = false): array
     // ---- une publication d'annonce par concert annoncé et par réseau choisi
     if ($r['annonce']['active'] && $r['annonce']['canaux']) {
         $horizon = ajouter_jours($jour, $r['annonce']['jours'] + 30);
+        $modeles = bd_table_existe('modeles_publication');
         // un concert s'annonce avant sa première date : celui qui a déjà commencé (ou qui a lieu aujourd'hui) ne s'annonce plus
         foreach (bd_lignes("SELECT c.id, c.titre_en, MIN(r.date) AS premiere FROM concerts c JOIN representations r ON r.concert_id = c.id
                 WHERE r.statut IN ('annoncee', 'publiee') AND c.type <> 'disque' AND c.publie = 1 GROUP BY c.id, c.titre_en HAVING MIN(r.date) > ? AND MIN(r.date) <= ? ORDER BY premiere", [$jour, $horizon]) as $c) {
@@ -130,8 +143,11 @@ function regles_appliquer(?string $jour = null, bool $a_blanc = false): array
             foreach ($r['annonce']['canaux'] as $canal) {
                 $cle = 'annonce:c' . $c['id'] . ':' . $canal;
                 if (regle_faite($cle)) continue;
-                // une publication déjà prévue à la main pour ce concert sur ce réseau vaut l'annonce
-                $deja = bd_valeur('SELECT k.id FROM communications k JOIN communications_concerts x ON x.communication_id = k.id WHERE x.concert_id = ? AND k.canal = ? ORDER BY k.id LIMIT 1', [$c['id'], $canal]);
+                // une publication déjà prévue à la main pour ce concert sur ce réseau vaut l'annonce ; pas un « In pictures » (modèle « retour »),
+                // qui se prévoit désormais à l'avance depuis l'agenda de la communication (1.13)
+                $deja = bd_valeur('SELECT k.id FROM communications k JOIN communications_concerts x ON x.communication_id = k.id'
+                    . ($modeles ? ' LEFT JOIN modeles_publication m ON m.id = k.modele_id' : '') . ' WHERE x.concert_id = ? AND k.canal = ?'
+                    . ($modeles ? " AND COALESCE(m.disposition, '') <> 'retour'" : '') . ' ORDER BY k.id LIMIT 1', [$c['id'], $canal]);
                 if ($deja) { if (!$a_blanc) bd_requete('INSERT IGNORE INTO regles_occurrences (cle, communication_id) VALUES (?, ?)', [$cle, $deja]); continue; }
                 $quand = max(ajouter_jours($jour, 1), ajouter_jours($c['premiere'], -$r['annonce']['jours']));
                 if ($a_blanc) { $faites[] = [$cle, 0, (CANAUX[$canal][0] ?? $canal) . ' · ' . $c['titre_en'], $quand]; continue; }

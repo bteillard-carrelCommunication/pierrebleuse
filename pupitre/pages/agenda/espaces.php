@@ -90,7 +90,7 @@ $retour_fiche = fn(array $l) => url('concert', ['id' => $l['id']]);
     <a class="bouton" href="<?= e(url('agenda')) ?>"><?= icone('concerts') ?>Concerts</a>
   </div>
 </div>
-<p class="intro">Chaque concert peut avoir son espace de dépôt médias : une adresse externe, sans compte, où l'organisateur dépose photos et courtes vidéos. L'espace ne montre que sa page de dépôt : rien de Pupitre, rien d'un autre concert. Copiez le lien, ou « Préparer le mail » ouvre votre messagerie avec le texte de transmission prêt, dans la langue du contact.</p>
+<p class="intro">Chaque concert peut avoir son espace de dépôt médias : une adresse externe, sans compte, où l'organisateur dépose photos et courtes vidéos. L'espace ne montre que sa page de dépôt : rien de Pupitre, rien d'un autre concert. Copiez le lien, ou « Préparer le mail » ouvre votre messagerie avec le texte de transmission prêt, dans la langue du contact : adressé au contact communication de l'orchestre ou, à défaut, aux agents.</p>
 
 <form method="get" class="filtres">
   <input type="hidden" name="page" value="espaces">
@@ -124,7 +124,7 @@ $retour_fiche = fn(array $l) => url('concert', ['id' => $l['id']]);
     <th role="columnheader" class="tableau__col-dates">Dates</th><th role="columnheader">Concert, orchestre, lieu</th><th role="columnheader" class="tableau__col-espace">Espace</th><th role="columnheader" class="tableau__col-lien">Lien externe et documents</th>
   </tr></thead>
   <tbody role="rowgroup">
-  <?php foreach ($lignes as $l): $z = $l['depot_id'] ? ['id' => $l['depot_id'], 'jeton' => $l['jeton'], 'expire_le' => $l['expire_le'], 'ferme' => $l['ferme']] : null; $ouvert = $z && depot_ouvert($z); $contact = filter_var((string) $l['contact_com_email'], FILTER_VALIDATE_EMAIL); ?>
+  <?php foreach ($lignes as $l): $z = $l['depot_id'] ? ['id' => $l['depot_id'], 'jeton' => $l['jeton'], 'expire_le' => $l['expire_le'], 'ferme' => $l['ferme']] : null; $ouvert = $z && depot_ouvert($z); $destinataires = depot_destinataires($l); $contact = (bool) $destinataires; ?>
     <tr role="row" id="e-<?= (int) $l['id'] ?>"<?= $l['premiere'] && $l['premiere'] < $jour ? ' class="passee"' : '' ?>>
       <?php if ($cochable): ?><td role="cell" class="tableau__case"><?php if (!$z || !$ouvert): ?><input type="checkbox" form="lot-espaces" name="sel[]" value="<?= (int) $l['id'] ?>" aria-label="Cocher <?= e($l['titre_en']) ?>"><?php endif; ?></td><?php endif; ?>
       <td role="cell" class="date"><?php if ($l['premiere']): ?><strong><?= e(date_fr($l['premiere'], false, false)) ?></strong><?php if ($l['derniere'] && $l['derniere'] !== $l['premiere']): ?><br><span class="discret">au <?= e(date_fr($l['derniere'], false, false)) ?></span><?php endif; ?><br><span class="discret"><?= e(substr($l['premiere'], 0, 4)) ?></span><?php else: ?><span class="discret">sans date</span><?php endif; ?></td>
@@ -140,7 +140,7 @@ $retour_fiche = fn(array $l) => url('concert', ['id' => $l['id']]);
           <?= $ouvert ? '<span class="puce puce--ok">ouvert jusqu\'au ' . e(date_fr(substr((string) $l['expire_le'], 0, 10), false, false)) . '</span>' : '<span class="puce puce--alerte">fermé</span>' ?>
           <?php if (!$ouvert): ?><form method="post" class="item__actions"><?= champ_csrf() ?><input type="hidden" name="action" value="rouvrir"><input type="hidden" name="concert" value="<?= (int) $l['id'] ?>"><button type="submit" class="bouton bouton--petit" title="L'espace rouvre sous un nouveau lien, à transmettre">Rouvrir</button></form><?php endif; ?>
           <?php if ((int) $l['nouveaux']): ?> <span class="puce puce--accent"><?= e(pluriel((int) $l['nouveaux'], 'nouveau fichier', 'nouveaux fichiers')) ?></span><?php endif; ?>
-          <br><span class="discret"><?= $l['invite_le'] ? 'invité le ' . e(date_fr(substr($l['invite_le'], 0, 10), false, false)) : ($contact ? 'pas encore invité' : 'sans contact com.') ?><?= $l['ouvert_le'] ? ' · visité' : '' ?></span>
+          <br><span class="discret"><?= $l['invite_le'] ? 'invité le ' . e(date_fr(substr($l['invite_le'], 0, 10), false, false)) : ($contact ? 'pas encore invité' . (depot_aux_agents($destinataires) ? ' (agents)' : '') : 'sans contact com.') ?><?= $l['ouvert_le'] ? ' · visité' : '' ?></span>
         <?php endif; ?>
       </td>
       <td role="cell">
@@ -149,10 +149,10 @@ $retour_fiche = fn(array $l) => url('concert', ['id' => $l['id']]);
           <div class="actions actions--serrees">
             <button type="button" class="bouton bouton--petit" data-copier="#lien-<?= (int) $l['id'] ?>" data-copie="Lien copié"><?= icone('copier') ?>Copier</button>
             <a class="bouton bouton--petit" href="<?= e($adresse) ?>" target="_blank" rel="noopener"><?= icone('externe') ?>Ouvrir</a>
-            <?php if ($contact): [$sujet_mail, $texte_mail] = depot_mail($l + ['contact_com_langue' => $l['contact_com_langue']], $z + ['expire_le' => $l['expire_le']]); ?>
-              <a class="bouton bouton--petit" href="mailto:<?= e(rawurlencode($l['contact_com_email'])) ?>?subject=<?= e(rawurlencode($sujet_mail)) ?>&amp;body=<?= e(rawurlencode($texte_mail)) ?>" title="Votre messagerie s'ouvre avec le mail de transmission, à <?= e($l['contact_com_email']) ?>"><?= icone('envoyer') ?>Préparer le mail</a>
+            <?php if ($contact): ?>
+              <a class="bouton bouton--petit" href="<?= e(depot_mailto($l, $z)) ?>" title="Votre messagerie s'ouvre avec le mail de transmission, <?= e(depot_a_qui($destinataires)) ?>"><?= icone('envoyer') ?>Préparer le mail</a>
             <?php else: ?>
-              <a class="bouton bouton--petit" href="<?= e($retour_fiche($l)) ?>#contact-com" title="Pas de contact communication sur la fiche : à renseigner pour préparer le mail"><?= icone('envoyer') ?>Contact à saisir</a>
+              <a class="bouton bouton--petit" href="<?= e($retour_fiche($l)) ?>#contact-com" title="Pas de contact communication sur la fiche, ni d'agent pour le remplacer : à renseigner pour préparer le mail"><?= icone('envoyer') ?>Contact à saisir</a>
             <?php endif; ?>
             <?php if ((int) $l['fichiers']): ?><a class="bouton bouton--petit<?= (int) $l['nouveaux'] ? ' bouton--doux' : '' ?>" href="<?= e(url('depot', ['concert' => $l['id']])) ?>"><?= icone('medias') ?><?= e(pluriel((int) $l['fichiers'], 'document', 'documents')) ?></a><?php else: ?><span class="discret">aucun document</span><?php endif; ?>
           </div>

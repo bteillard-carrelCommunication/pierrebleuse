@@ -60,6 +60,7 @@ const PAGES = [
     'communication' => ['communication/action.php', 'communication'],
     'resultats' => ['communication/resultats.php', 'communication'],
     'comptes_sociaux' => ['communication/comptes_sociaux.php', 'communication'],
+    'frise' => ['communication/frise.php', 'agenda'],           // agenda de la communication (1.13) : lisible par l'agent
     'regles' => ['communication/regles.php', 'communication'],
     'prevoir' => ['communication/prevoir.php', 'communication'],
     'modeles' => ['communication/modeles.php', 'communication'],

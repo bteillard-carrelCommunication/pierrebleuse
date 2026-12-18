@@ -169,6 +169,37 @@ passe d'un bouton. Les migrations en place :
 | 025 | logos des médias : `medias.cadre` (la boîte du dessin), `medias.origine` (« logo_ia » : trouvé par la recherche automatique) ; les logos de `assets/presse/logos_media/` inscrits et rattachés | chaque média dont un fichier porte le nom reçoit son logo, sauf s'il en a déjà un ; le capital et le siège écrits par la première forme de la 024 sont retirés des mentions légales |
 | 026 | un seul statut par concert : `representations.masquee` (la date ne sort pas sur le site) ; reprise sans effet sur le site (date sous embargo → masquée, concert « publié » sans date qui sorte → « à valider ») |
 
+## Agenda de la communication (18/12/2026, version 1.13, sans migration)
+
+Un écran, « Pilotage de la communication › Agenda de la communication » (`page=frise`, droit `agenda` :
+pilote, éditeur, agent), et une carte en tête de la fiche du concert (`#parcours`). Maquette d'origine :
+`docs/pupitre/maquettes/timeline-concerts.html`.
+
+- **Niveau 1** : les concerts d'une saison (septembre à août ; albums exclus), une colonne chacun dans
+  l'ordre des dates, la ligne « aujourd'hui », la bande de la saison avec le cadre de ce qui est visible ;
+  au-dessus, deux lignes de lettres (mensuelles, trimestrielles), indépendantes des concerts : celles qui
+  existent (canal `lettre`, genre lu sur `regle`, `modeles_lettre.nature` ou le titre) et celles que la
+  règle « lettre » préparera. Filtres `voir=traiter|une`, saison `saison=2026`.
+- **Niveau 2** : le parcours d'un concert, `frise_parcours()` : site (statut de publication), annonce
+  (lots au modèle `annonce` ou de règle `annonce:` ; sinon l'échéance de la règle), zone de dépôt
+  (`depots`, J-n), concert, In pictures (lots au modèle `retour`, autant qu'il y en a ; sinon l'échéance
+  J+n), autres publications rattachées. États : `ETATS_FRISE`. Rien n'est stocké : tout est recalculé.
+- **Gestes** : « Préparer / Ajouter un In pictures » poste vers `prevoir` avec `date` (nouveau paramètre
+  de `communications_prevoir()`) ; « Déplacer la date » (`action=deplacer`, `frise_deplacer()`) change
+  `prevue_le` de chaque réseau d'une publication, sauf ce qui est publié ou déjà envoyé à Metricool.
+  Droit `communication` pour ces gestes ; l'agent lit sans geste.
+- **Réglages** : `regles_communication` (JSON) gagne `depot.jours` (2) et `retour.jours` (3), sans
+  migration (fusion avec `REGLES_DEFAUT`). L'invitation automatique de la zone de dépôt part J-2
+  (`depots_inviter_avant()`, ex-`depots_inviter_veille()`).
+- **Contact par défaut : les agents.** Sans contact communication à l'orchestre (`concerts.contact_com_email`
+  vide), l'invitation va aux comptes actifs au rôle `agent` (`depot_agents()`, `depot_destinataires()`) :
+  un mail par agent, à son nom, dans la langue choisie sur la fiche ; `depots.invite_a` garde les adresses.
+  « Préparer le mail » (`depot_mailto()`) les met tous en destinataires. L'alerte « concert proche sans
+  contact » ne sort plus que s'il n'y a aucun agent.
+- Code : `inclus/frise.php`, `pages/communication/frise.php`, `ressources/js/frise.js` (défilement,
+  boutons, clavier, cadre de la saison), section « Agenda de la communication » de `pupitre.css`.
+  Essai : `tests/frise.py`.
+
 ## Logos des médias et son du site (12/12/2026, version 1.8, migration 025)
 
 - **Le format d'un logo de média.** Un PNG de 800 × 450, le dessin en blanc sur fond transparent, centré, dans une zone utile
@@ -321,11 +352,11 @@ publications (Metricool), recherche des comptes d'une fiche par l'IA, recherche 
 ou d'un album (`objet_infos`), rédaction du texte d'une publication (`publication_redaction`),
 collecte de la veille, relevé de la boîte aux lettres. À chaque passage, le même script contrôle la
 parution des publications programmées (Metricool relié : voir « Évolutions du 29/11/2026 »), retire les aperçus expirés, envoie les
-invitations de la veille des concerts (à partir de neuf heures) et, toutes les demi-heures, relève la
+invitations à déposer des images (J-2, réglable ; à partir de neuf heures) et, toutes les demi-heures, relève la
 boîte aux lettres si elle est reliée. Une fois par nuit, il recalcule les alertes, lance la collecte
 de la veille et le relevé des publications, et efface les lectures d'articles de plus de deux
 jours. Sur un poste sans cron, l'ouverture du tableau de bord fait le strict nécessaire (aperçus
-expirés, invitations de la veille). Une requête web ne porte jamais un travail long (MAMP coupe à trente secondes).
+expirés, invitations à déposer des images). Une requête web ne porte jamais un travail long (MAMP coupe à trente secondes).
 
 ```
 0-59/5 * * * * /chemin/vers/php /chemin/vers/pupitre/cron/taches.php >/dev/null 2>&1
@@ -821,8 +852,9 @@ de ce qui serait publié) dit, sur l'écran de publication, si ce qu'on s'apprê
 ce qui a été validé. C'est une signature électronique simple, pas une signature qualifiée.
 
 **Zones de dépôt** (`inclus/depot.php`, `depot.php`, « Images des concerts »). La fiche d'un concert
-porte un contact « communication » (nom, adresse, langue du mail). La veille de la première date, à
-partir de neuf heures, le cron lui envoie l'adresse de la zone de dépôt du concert ; la fiche permet
+porte un contact « communication » (nom, adresse, langue du mail). Deux jours avant la première date
+(J-2, `regles()['depot']['jours']`, réglable ; la veille avant la 1.13), à partir de neuf heures, le cron
+(`depots_inviter_avant()`) lui envoie l'adresse de la zone de dépôt du concert ; la fiche permet
 aussi de l'envoyer à la main, de la copier, de fermer la zone. La page de dépôt, sans compte, en
 français ou en anglais, reçoit photos et courtes vidéos : le type est relu sur le fichier, jamais
 sur son nom. Les fichiers sont rangés dans `stockage/depots/`, hors du web ; « Retenir » en met une
@@ -1618,7 +1650,7 @@ qui lisent du français le demandent par `?lang=fr`. Le témoin d'avant l'interv
 - Éprouver l'import des concerts sur les documents réels de l'agence, quand ils seront transmis :
   la lecture par l'IA tourne (essais sur des extraits fictifs), le format réel reste à voir.
 - Renseigner Mailjet pour que les liens partent par mail ; installer le cron sur le serveur (il porte
-  aussi l'invitation de la veille des concerts, la veille de la nuit et le relevé de la boîte).
+  aussi l'invitation à déposer des images, J-2, la veille de la nuit et le relevé de la boîte).
 - Relier Metricool (`METRICOOL_JETON`, `METRICOOL_UTILISATEUR`), choisir les deux marques dans les
   réglages ; relier la boîte de l'expéditeur (`IMAP_*`). Les deux connexions ont été écrites d'après
   la documentation et éprouvées sur de faux services : un premier relevé réel reste à faire.

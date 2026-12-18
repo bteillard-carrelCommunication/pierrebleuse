@@ -141,7 +141,7 @@ function taches_en_cours(): int
 
 /**
  * Travaux réguliers : ce qui se fait dans la journée, sans attendre la nuit. Les aperçus expirés sont
- * retirés ; les invitations à déposer des images partent la veille des concerts. Appelés à chaque
+ * retirés ; les invitations à déposer des images partent avant les concerts (J-2, réglable). Appelés à chaque
  * passage du cron et, sur un poste sans cron, à l'ouverture du tableau de bord (au plus une fois par
  * quart d'heure, sauf $forcer). Les règles de préparation de la communication y sont appliquées
  * (inclus/regles.php), et la parution des publications programmées est contrôlée sur Metricool (inclus/metricool.php : au cron ;
@@ -156,7 +156,7 @@ function travaux_reguliers(bool $forcer = false): array
         reglage_ecrire('travaux_le', (string) time());
         // les publications programmées d'abord : un concert ou une période sous embargo dont l'échéance est arrivée devient « publié »
         $programmees = (function_exists('concerts_publier_programmes') ? concerts_publier_programmes() : 0) + (function_exists('periodes_publier_programmees') ? periodes_publier_programmees() : 0);
-        $fait = array_filter(['programmees' => $programmees, 'apercus' => apercus_purger(), 'invitations' => depots_inviter_veille(), 'regles' => count(regles_appliquer()), 'publications' => publications_controle_lancer(),
+        $fait = array_filter(['programmees' => $programmees, 'apercus' => apercus_purger(), 'invitations' => depots_inviter_avant(), 'regles' => count(regles_appliquer()), 'publications' => publications_controle_lancer(),
             'sources' => function_exists('veille_sources_lancer') ? veille_sources_lancer() : 0,
             'point' => function_exists('point_lancer') ? point_lancer() : 0,
             'lettres' => function_exists('lettres_envois_verifier') ? lettres_envois_verifier() : 0]);

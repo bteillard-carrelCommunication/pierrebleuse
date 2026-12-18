@@ -101,6 +101,7 @@ $sommaire = [
         'faire-concert' => 'Inscrire un concert et le faire paraître',
         'faire-import' => 'Importer l\'extrait de l\'agence',
         'faire-communication' => 'Préparer la communication d\'un concert',
+        'faire-agenda' => 'Suivre la communication de la saison',
         'multi-reseaux' => 'Publier sur plusieurs réseaux en une fois',
         'modeles-publication' => 'Les modèles de publication',
         'controle-parution' => 'Savoir si une publication a bien paru',
@@ -442,6 +443,18 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <li>Quand tout est prêt, passez le « Statut » à « Programmée » (une date prévue est requise), et programmez la publication dans Metricool (ou publiez sur le réseau lui-même). Pupitre vérifie ensuite qu'elle a bien paru : voir <a href="#controle-parution">Savoir si une publication a bien paru</a>.</li>
     </ol>
     <p class="aide-note">« Publication libre », à côté du bouton « Prévoir une action », ouvre le formulaire vide, pour une publication sans modèle. Pupitre prépare, garde la trace et contrôle ; il ne publie rien sur les réseaux à votre place.</p>
+  </section>
+
+  <section class="carte aide-carte" id="faire-agenda">
+    <h3>Suivre la communication de la saison</h3>
+    <p><?= $ecran('Agenda de la communication', 'frise') ?> (depuis la version 1.13) montre la saison sur une frise : les concerts dans l'ordre des dates, la ligne « aujourd'hui », et pour chacun où en est sa communication. Rien ne s'y saisit : tout est lu dans les fiches des concerts, leurs publications et leurs zones de dépôt.</p>
+    <ol class="aide-etapes">
+      <li><strong>La frise de la saison.</strong> Chaque concert montre son statut sur le site, sa publication du moment (l'annonce avant le concert, « In pictures » après) réseau par réseau, ses images, et son parcours en miniature : un point par étape, à la couleur de son état. Un nombre rouge sur le concert dit ce qui est en retard. « À traiter » ne garde que les concerts qui demandent une action, « À la une » les grandes dates. « Précédents », « Aujourd'hui », « Suivants » (ou les flèches du clavier) font défiler la frise ; la bande de la saison, au-dessus, montre où l'on est.</li>
+      <li><strong>Les lettres</strong> ont leurs deux lignes au-dessus des concerts, car elles n'appartiennent à aucun : les mensuelles et les trimestrielles. Une lettre en pointillés sera préparée par la règle ; un clic ouvre une lettre existante.</li>
+      <li><strong>Le parcours d'un concert.</strong> Un clic sur un concert ouvre son parcours, étape par étape : la mise en ligne sur le site ; l'annonce « Next concert » (J-<?= (int) $jours_annonce ?>) ; la zone de dépôt, créée et partagée d'elle-même J-<?= (int) $r['depot']['jours'] ?> ; le concert ; « In pictures », le retour en images, J+<?= (int) $r['retour']['jours'] ?> après la dernière date. Chaque étape dit son état : fait, programmé, à faire, à faire bientôt, en retard, en attente (« In pictures » attend les images), pas encore préparé (une règle ou un geste viendra), non applicable. Sous la frise : ce qui reste à faire, par échéance, et les lettres qui citent le concert. La même carte, « Parcours de communication », est en tête de la fiche du concert.</li>
+      <li><strong>In pictures, à la date voulue.</strong> « Préparer In pictures », sous le parcours, prépare la publication à la date choisie (une par réseau, au modèle « Retour sur un concert » ; l'IA en propose le texte). « Déplacer la date », sur l'étape, la change pour tous ses réseaux, tant qu'elle n'est pas publiée ni envoyée à Metricool. « Ajouter un In pictures » en prépare un autre : une tournée, un second temps fort.</li>
+    </ol>
+    <p class="aide-note">L'agent consulte l'agenda depuis son menu « Concerts », sans les gestes de communication. Un concert terminé depuis plus de <?= (int) (defined('FRISE_CLOS') ? FRISE_CLOS : 30) ?> jours ne compte plus en retard ce qui n'a pas été fait : l'étape dit « non fait ».</p>
   </section>
 
   <section class="carte aide-carte" id="multi-reseaux">
@@ -802,12 +815,12 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
   <section class="carte aide-carte" id="faire-photos">
     <h3>Récupérer les photos d'un concert</h3>
     <ol class="aide-etapes">
-      <li>Sur la fiche du concert, « Contact communication » : le « Nom », l'« Adresse e-mail » et la « Langue du mail » de la personne qui, chez l'organisateur, partagera photos et vidéos.</li>
-      <li>La veille de la première date, à partir de <?= (int) $depot_heure ?> heures, Pupitre lui envoie de lui-même l'adresse de la zone de dépôt du concert. Vous pouvez aussi l'envoyer à la main (« Envoyer l'invitation maintenant ») ou la copier (« Copier »), depuis la carte « Images du concert ».</li>
+      <li>Sur la fiche du concert, « Contact communication » : le « Nom », l'« Adresse e-mail » et la « Langue du mail » de la personne qui, chez l'organisateur, partagera photos et vidéos. Laissé vide, ce sont les agents (les comptes « Agent » actifs) qui sont le contact par défaut : chacun reçoit l'invitation à son nom, dans la langue choisie sur la fiche.</li>
+      <li><?= e(function_exists('depot_quand_texte') ? depot_quand_texte() : 'Deux jours avant la première date') ?>, à partir de <?= (int) $depot_heure ?> heures, Pupitre lui envoie de lui-même l'adresse de la zone de dépôt du concert. Vous pouvez aussi l'envoyer à la main (« Envoyer l'invitation maintenant ») ou la copier (« Copier »), depuis la carte « Images du concert ».</li>
       <li>Le contact dépose ses fichiers sans compte, sur une page du site (<code>pierrebleuse.com/upload/…</code>), en français ou en anglais, jusqu'à 50 Mo par fichier. Pour une vidéo plus lourde, la page et le mail l'invitent à l'envoyer par WeTransfer à communication@pierrebleuse.com.</li>
       <li>Une alerte « Images déposées » vous prévient. Ouvrez <?= $ecran('Images des concerts', 'depots') ?>, puis le concert : « Retenir » met une copie dans la médiathèque, avec le crédit indiqué par le déposant ; « Écarter » laisse le fichier dans la zone sans plus le signaler ; « Télécharger » et « Supprimer » font ce qu'ils disent.</li>
     </ol>
-    <p class="aide-note">Une zone reste ouverte <?= (int) $depot_jours ?> jours après la dernière représentation ; « Fermer la zone » l'arrête plus tôt. « Rouvrir la zone (nouveau lien) » la rétablit sous une nouvelle adresse : l'ancienne ne mène plus à rien, il faut transmettre la nouvelle (ou renvoyer l'invitation). Concerts › Espaces médias rouvre aussi plusieurs zones d'un coup. Les liens d'avant la version 1.12 (sous <code>pupitre/depot.php</code>) ne servent plus. Un concert sans contact communication ne reçoit aucune invitation : l'écran « Images des concerts » liste ces concerts.</p>
+    <p class="aide-note">Une zone reste ouverte <?= (int) $depot_jours ?> jours après la dernière représentation ; « Fermer la zone » l'arrête plus tôt. « Rouvrir la zone (nouveau lien) » la rétablit sous une nouvelle adresse : l'ancienne ne mène plus à rien, il faut transmettre la nouvelle (ou renvoyer l'invitation). Concerts › Espaces médias rouvre aussi plusieurs zones d'un coup. Les liens d'avant la version 1.12 (sous <code>pupitre/depot.php</code>) ne servent plus. Un concert sans contact communication à l'orchestre fait inviter les agents ; s'il n'y a aucun compte agent actif, aucune invitation ne part. L'écran « Images des concerts » liste ces concerts.</p>
   </section>
 
   <section class="carte aide-carte" id="faire-suivre">
@@ -836,6 +849,8 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
       <div><dt>Éditions trimestrielles</dt><dd><?= $trimestres ? e(implode(', ', $trimestres)) : 'aucune' ?></dd></div>
       <div><dt>Annonce de chaque concert</dt><dd><?= $r['annonce']['active'] && $reseaux_regle ? e($jours_annonce . ' jours avant, sur ' . implode(', ', $reseaux_regle)) : 'non préparée' ?></dd></div>
       <div><dt>Texte proposé par l'IA</dt><dd><?= $r['annonce']['ia'] ? 'oui' . ($relie['ia'] ? '' : ' (l\'IA n\'est pas configurée sur ce poste)') : 'non' ?></dd></div>
+      <div><dt>Zone de dépôt des images</dt><dd><?= e('partagée d\'elle-même J-' . (int) ($r['depot']['jours'] ?? 2) . ', à partir de ' . (int) $depot_heure . ' h') ?></dd></div>
+      <div><dt>In pictures</dt><dd><?= e('attendu J+' . (int) ($r['retour']['jours'] ?? 3) . ' après la dernière date (date proposée, à déplacer au besoin)') ?></dd></div>
     </dl>
   </div>
 
@@ -983,13 +998,13 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
         <tr><th scope="row">Concert annoncé sans aucune communication</th><td><?= (int) $delai_communication ?> jours avant le concert</td></tr>
         <tr><th scope="row">Publication ou lettre « à préparer »</th><td><?= (int) $delai_preparation ?> jours avant sa date prévue</td></tr>
         <tr><th scope="row">Embargo qui va se lever</th><td>7 jours avant l'échéance</td></tr>
-        <tr><th scope="row">Concert proche sans contact communication</th><td>7 jours avant la première date</td></tr>
+        <tr><th scope="row">Concert proche sans contact communication (seulement sans aucun agent)</th><td>7 jours avant la première date</td></tr>
         <tr><th scope="row">Extrait de l'agence tenu pour ancien</th><td>au-delà de <?= (int) $delai_extrait ?> jours</td></tr>
         <tr><th scope="row">Contrôle de la parution : premier passage</th><td>10 minutes après l'heure prévue ; puis toutes les 10 minutes (en attente) ou 30 minutes (KO), pendant 48 heures</td></tr>
         <tr><th scope="row">Contrôle de la parution : publication tenue pour KO</th><td>non retrouvée 90 minutes après l'heure prévue ; bloquée dans Metricool depuis 2 heures ; publiée mais jamais confirmée sur le téléphone après 6 heures</td></tr>
         <tr><th scope="row">Contrôle de la parution : « parution non contrôlée »</th><td>un jour après l'heure prévue, sans aucun verdict</td></tr>
         <tr><th scope="row">Report d'une alerte</th><td>une semaine</td></tr>
-        <tr><th scope="row">Zone de dépôt d'un concert</th><td>invitation la veille à partir de <?= (int) $depot_heure ?> heures ; ouverte <?= (int) $depot_jours ?> jours après la dernière représentation</td></tr>
+        <tr><th scope="row">Zone de dépôt d'un concert</th><td>invitation <?= e(function_exists('frise_j') ? frise_j(-regles()['depot']['jours']) : 'J-2') ?> (réglable : <?= $ecran('Règles de préparation', 'regles') ?>), à partir de <?= (int) $depot_heure ?> heures ; ouverte <?= (int) $depot_jours ?> jours après la dernière représentation</td></tr>
       </tbody>
     </table></div>
   </div>
@@ -1047,7 +1062,7 @@ $retour = '<p class="aide-retour"><a href="#sommaire">↑ Retour au sommaire</a>
         <tr><th scope="row">Doublon probable</th><td>Deux concerts le même jour qui se ressemblent, ou deux fiches de l'annuaire.</td><td>Action</td></tr>
         <tr><th scope="row">Orchestre non référencé</th><td>L'orchestre d'un concert n'est pas dans la collection des orchestres.</td><td>Action</td></tr>
         <tr><th scope="row">Aperçu du site</th><td>Un aperçu a été validé (le site peut être publié) ; des corrections sont demandées ; ou un aperçu va expirer sans décision.</td><td>Action ; information pour l'expiration</td></tr>
-        <tr><th scope="row">Images déposées</th><td>Des fichiers attendent d'être vus dans une zone de dépôt ; ou un concert dans les 7 jours n'a pas de contact communication.</td><td>Action ; information pour le contact</td></tr>
+        <tr><th scope="row">Images déposées</th><td>Des fichiers attendent d'être vus dans une zone de dépôt ; ou un concert dans les 7 jours n'a pas de contact communication, et aucun agent ne peut le remplacer.</td><td>Action ; information pour le contact</td></tr>
         <tr><th scope="row">Courrier</th><td>Des mails n'ont pas été remis, des réponses attendent ; ou d'autres retours sont à lire.</td><td>Action ; information pour les autres retours</td></tr>
         <tr><th scope="row">Source suivie</th><td>Une adresse annoncée vient de paraître (le signalement est dans la veille) ; ou une source suivie ne répond plus depuis trois relevés ; ou la date attendue d'une adresse annoncée est passée sans parution.</td><td>Action pour la parution ; information pour le reste</td></tr>
         <tr><th scope="row">Écart entre Pupitre et le site</th><td>Des modifications attendent : une publication est à faire.</td><td>Action</td></tr>
@@ -1212,7 +1227,7 @@ $statuts_objets = [
     <li><strong>Créer un compte</strong> (pilote) : <?= $ecran('Comptes', 'comptes') ?>, « Nouveau compte », puis « Créer et envoyer le lien ». Le même écran change un rôle, renvoie un lien et désactive un compte sans le supprimer.</li>
     <li><strong>La vue de l'artiste</strong> montre « Prochain concert », « Cette semaine » et « La saison à venir ». Sous un concert, « Laisser une note » envoie un mot à l'agence : il arrive au tableau de bord, dans « À valider », et sur la fiche du concert.</li>
     <li>Un éditeur voit certains réglages sans pouvoir les changer : les règles de préparation, ce que la veille cherche, les langues du site.</li>
-    <li><strong>L'agent</strong> (depuis le 7 décembre 2026) arrive sur son tableau de bord : les repères du point de l'équipe, les prochains concerts, ce qui attend une validation (validation en masse), ce qui est sous embargo et les publications programmées, les espaces médias. Son menu a quatre entrées : Tableau de bord, Concerts (avec les périodes d'activité), Espaces médias, Annuaire. Les réglages, les comptes, les contenus du site, la communication, la médiathèque, l'import de l'agence et l'IA lui sont fermés, aussi quand il tape l'adresse d'un écran (page refusée).</li>
+    <li><strong>L'agent</strong> (depuis le 7 décembre 2026) arrive sur son tableau de bord : les repères du point de l'équipe, les prochains concerts, ce qui attend une validation (validation en masse), ce qui est sous embargo et les publications programmées, les espaces médias. Son menu a quatre entrées : Tableau de bord, Concerts (avec les périodes d'activité et, depuis la 1.13, l'agenda de la communication, en lecture seule), Espaces médias, Annuaire. Les réglages, les comptes, les contenus du site, la communication, la médiathèque, l'import de l'agence et l'IA lui sont fermés, aussi quand il tape l'adresse d'un écran (page refusée).</li>
   </ul>
   <?= $retour ?>
 </section>
