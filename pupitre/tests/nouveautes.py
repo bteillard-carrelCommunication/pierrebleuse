@@ -425,6 +425,38 @@ def partie_depot(c):
         verifier(len(fichiers) == 1 and fichiers[0]['credit'] == '© Camille Essai' and fichiers[0]['type'] == 'image/jpeg'
                  and os.path.isfile(os.path.join(RACINE, 'pupitre', 'stockage', 'depots', str(z['id']), fichiers[0]['fichier'])), 'elle est rangée hors du web, avec son crédit')
         verifier('Concert photo 1.jpg' in texte and not c.js('!!document.querySelector("img[src*=depot-fichier]")'), 'la page liste ce qui a été déposé, sans rien en montrer')
+        # 1.14 : des liens, de zéro à plusieurs, avec des fichiers ou à leur place
+        c.ouvrir(adresse, 0.6)
+        verifier(c.js('!document.querySelector("#fichiers").required') and c.js('document.querySelectorAll(\'input[name="liens[]"]\').length') == 1 and not c.js('document.querySelector("[data-depot-lien-ajouter]").hidden'),
+                 'la page propose de laisser des liens (une case, et « Add a link ») ; les fichiers ne sont plus obligatoires')
+        verifier(c.js('document.querySelector(\'form[data-depot] button[type="submit"]\').disabled'), 'sans fichier ni lien, l\'envoi reste fermé')
+        c.js('document.querySelector("[data-depot-lien-ajouter]").click(); document.querySelector("[data-depot-lien-ajouter]").click();')
+        cases = c.js('Array.prototype.map.call(document.querySelectorAll(\'input[name="liens[]"]\'), function (i) { return i.getAttribute("aria-label") || i.id; })')
+        verifier(cases == ['lien-1', 'Link 2', 'Link 3'], '« Add a link » ajoute une case, nommée pour les lecteurs d\'écran (%s)' % cases)
+        c.js('(function (v) { Array.prototype.forEach.call(document.querySelectorAll(\'input[name="liens[]"]\'), function (i, n) { i.value = v[n]; i.dispatchEvent(new Event("input", {bubbles: true})); }); })(%s)'
+             % json.dumps(['we.tl/t-Essai123', 'javascript:alert(1)', 'https://drive.google.com/drive/folders/essai']))
+        verifier(not c.js('document.querySelector(\'form[data-depot] button[type="submit"]\').disabled'), 'un lien suffit à ouvrir l\'envoi, sans fichier')
+        remplir(c, {'credit': '© Lien Essai'})
+        envoyer(c, 'form[data-depot] button[type="submit"]')
+        texte = c.js('document.body.innerText') or ''
+        liens = json.loads(php('echo json_encode(depot_liens(%d));' % int(z['id'])))
+        verifier(sorted(l['url'] for l in liens) == ['https://drive.google.com/drive/folders/essai', 'https://we.tl/t-Essai123'] and all(l['credit'] == '© Lien Essai' for l in liens),
+                 'les deux adresses web sont reçues (https:// ajouté quand il manque), avec le crédit ; l\'autre non (%s)' % [l['url'] for l in liens])
+        verifier('2 links received' in texte and 'javascript:alert(1): this is not a web address' in texte, 'la page dit ce qui est reçu, et ce qui ne l\'est pas')
+        revoir = c.js('Array.prototype.map.call(document.querySelectorAll(\'input[name="liens[]"]\'), function (i) { return i.value; })')
+        verifier(revoir == ['javascript:alert(1)'], 'seul le lien refusé revient dans sa case, à corriger (%s)' % revoir)
+        recus = c.js('document.querySelector(".depot__recus") ? document.querySelector(".depot__recus").innerText : ""') or ''
+        verifier('Link: we.tl' in recus and 'Link: drive.google.com' in recus and 'Essai123' not in recus, 'les liens reçus sont listés par leur site, sans l\'adresse entière')
+        # renvoyer un lien déjà reçu : rien en double, et merci quand même
+        c.js('(function (i) { i.value = "https://we.tl/t-Essai123"; i.dispatchEvent(new Event("input", {bubbles: true})); })(document.querySelector(\'input[name="liens[]"]\'))')
+        envoyer(c, 'form[data-depot] button[type="submit"]')
+        texte = c.js('document.body.innerText') or ''
+        verifier(len(json.loads(php('echo json_encode(depot_liens(%d));' % int(z['id'])))) == 2 and 'Thank you: 1 link received' in texte and 'Please choose files' not in texte,
+                 'un lien déjà reçu, renvoyé, n\'est pas rangé deux fois, et l\'envoi n\'est pas refusé')
+        # sans script : la page marche pareil (une case par envoi) ; un envoi vide est refusé
+        r = c.js('''(function () { var f = new FormData(); f.append('formulaire', document.querySelector('[name="formulaire"]').value); f.append('deposant', 'Essai'); f.append('liens[]', '');
+          return fetch(location.href, {method: 'POST', body: f}).then(function (r) { return r.text(); }); })()''')
+        verifier('Please choose files, or leave a link.' in (r or ''), 'ni fichier ni lien : la page le dit')
         c.ouvrir(P + 'depot-fichier.php?id=%d' % int(fichiers[0]['id']), 0.6)
         verifier('connexion.php' in c.js('location.href'), 'hors connexion, un fichier déposé ne se consulte pas')
         c.ouvrir(SITE + 'upload/?z=' + '0' * 40, 0.5)
@@ -435,12 +467,25 @@ def partie_depot(c):
         connecter(c, 'pilote')
         php('alertes_recalculer();')
         aller(c, 'notifications')
-        verifier('attend d\'être vu pour « Concert d\'essai du dépôt »' in (c.js('document.body.innerText') or ''), 'une notification signale le dépôt')
+        notes = c.js('document.body.innerText') or ''
+        verifier('1 fichier déposé et 2 liens laissés attendent d\'être vus pour « Concert d\'essai du dépôt »' in notes, 'une notification signale le dépôt, fichiers et liens')
         aller(c, 'depots')
         page_saine(c, 'écran « Images des concerts »')
         aller(c, 'depot', concert=concert)
         page_saine(c, 'fichiers déposés d\'un concert')
         verifier(c.js('(function(){var i=document.querySelector(".vignette--depot img"); return !!i && i.complete && i.naturalWidth > 0;})()'), 'connecté, le pilote voit l\'image déposée')
+        l = c.js('''(function () { var a = document.querySelectorAll('#liens .items--liens-depot a.item__titre'); return { n: a.length, compte: (document.querySelector('#liens .carte__compte') || {}).textContent,
+          cible: Array.prototype.every.call(a, function (x) { return x.target === '_blank' && /noopener/.test(x.rel) && /noreferrer/.test(x.rel) && /^https:/.test(x.href); }),
+          texte: (document.querySelector('#liens') || {}).innerText || '' }; })()''')
+        verifier(l['n'] == 2 and l['compte'] == '2' and l['cible'] and 'crédit : © Lien Essai' in l['texte'] and 'https://we.tl/t-Essai123' in l['texte'],
+                 'la carte « Liens laissés » montre chaque lien, entier, avec son crédit ; il s\'ouvre à part, sans transmettre d\'où il vient')
+        envoyer(c, '#liens li:first-child button[value="ecarter"]')
+        verifier(int(php('echo (int) bd_valeur("SELECT COUNT(*) FROM depots_liens WHERE depot_id = %d AND statut = \'ecarte\'");' % int(z['id']))) == 1 and 'écarté' in (c.js('document.querySelector("#liens").innerText') or ''),
+                 '« Écarter » un lien le garde, marqué écarté')
+        aller(c, 'espaces')
+        page_saine(c, 'écran « Espaces médias » avec des liens')
+        verifier('2 liens' in (c.js('document.body.innerText') or ''), 'l\'écran « Espaces médias » compte les liens avec les documents')
+        aller(c, 'depot', concert=concert)
         envoyer(c, '.vignette--depot button[value="retenir"]')
         media = php('echo (int) bd_valeur("SELECT media_id FROM depots_fichiers WHERE id = %d");' % int(fichiers[0]['id']))
         m = json.loads(php('echo json_encode(bd_ligne("SELECT type, credit, droits FROM medias WHERE id = %s"));' % (media or '0')) or 'null')
@@ -1268,6 +1313,10 @@ def partie_modeles(c):
                 if r.returncode != 0:
                     raise SystemExit('php : ' + r.stderr.strip() + r.stdout.strip())
                 return r.stdout.strip()
+            # 1.14 : une seule annonce par concert : la seconde demande rend celle qui existe, sans rien créer
+            r = json.loads(phpx('echo json_encode(communications_prevoir(["concert" => %d]));' % futur))
+            verifier(len(r) == 4 and r[3] is True and sorted(int(i) for i in r[0]) == sorted(ids_a.values()) and r[1] == [], '« Prévoir » l\'annonce d\'un concert qui l\'a déjà rend celle qui existe : rien n\'est créé en double')
+            php('foreach (concert_annonces(%d) as $i) communication_supprimer($i);' % futur)
             r = json.loads(phpx('echo json_encode(communications_prevoir(["concert" => %d]));' % futur))
             phpx('taches_executer();')
             props = json.loads(php('echo json_encode(bd_colonne("SELECT proposition FROM communications WHERE id IN (%s) ORDER BY id"));' % ','.join(str(i) for i in r[0])))

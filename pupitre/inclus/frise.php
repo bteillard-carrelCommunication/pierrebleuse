@@ -21,6 +21,16 @@
  * L'état d'une étape (ETATS_FRISE) : fait, programme, afaire, bientot (sous FRISE_BIENTOT jours, ou en attente d'un geste),
  * retard, bloque (attend autre chose : les images), avenir (pas encore préparée : une règle ou un geste viendra), na (non
  * applicable), manque (passée sans être faite, sur un concert clos depuis FRISE_CLOS jours), concert, jour.
+ *
+ * 1.14 (19/12/2026) :
+ *   - la fiche d'un concert montre toujours « Next concert » et « In pictures », une pastille par réseau (FRISE_PASTILLES),
+ *     colorée selon l'échéance (frise_pastille) : rouge en retard, orange J-1 et J, vert fait (plein) ou à deux jours et plus
+ *     (contour) ;
+ *   - les concerts passés restent sur la frise, accessibles, grisés (CSS .frise-concert--passe) ;
+ *   - l'annonce « Next concert » est UNE étape par concert, même si ses publications forment plusieurs lots : deux actions
+ *     sur le même réseau y sont signalées « en double », avec un lien vers chacune (avant : une étape par lot, d'où
+ *     l'annonce affichée deux fois) ;
+ *   - la zone de dépôt compte aussi les liens laissés (table depots_liens, migration 032).
  */
 
 defined('PUPITRE') or exit;
@@ -29,6 +39,9 @@ const FRISE_BIENTOT = 7;          // jours : une étape à faire si proche devie
 const FRISE_CLOS = 30;            // jours après la dernière date : ce qui n'a pas été fait n'est plus « en retard », mais « non fait »
 const FRISE_ATTENTE_IMAGES = 3;   // jours après la dernière date : une zone partagée sans image devient une étape en retard
 const FRISE_RESEAUX = ['instagram', 'facebook', 'linkedin'];      // montrés sur chaque publication, même sans action (« non applicable »)
+const FRISE_PASTILLES = ['instagram', 'facebook'];                // la fiche d'un concert sur la frise : Next concert et In pictures, toujours (1.14)
+/** couleur d'une pastille => son sens, pour la légende */
+const FRISE_COULEURS = ['fait' => 'Publié ou programmé', 'avenir' => 'Échéance à deux jours ou plus', 'proche' => 'Échéance demain ou aujourd\'hui (J-1, J)', 'retard' => 'En retard'];
 /** état => [libellé, classe de la puce, pictogramme] */
 const ETATS_FRISE = [
     'fait' => ['Fait', 'puce--ok', 'coche'],
@@ -146,19 +159,36 @@ function frise_reseaux_selon(array $reseaux, string $etat): array
 
 /**
  * Une publication du concert (ses actions, une par réseau, reliées en lot) devenue étape : ses réseaux, son état.
- * $genre : annonce, retour, publication.
+ * $genre : annonce, retour, publication. « Next concert » (1.14) : TOUTES les annonces du concert font une seule étape,
+ * même publiées en plusieurs fois ; deux actions sur le même réseau y sont signalées « en double » (doublons).
  */
 function frise_etape_lot(array $lot, string $genre, array $ctx): array
 {
     $jour = $ctx['jour'];
-    $par_canal = [];
-    foreach ($lot as $a) $par_canal[$a['canal']] ??= $a;
+    // par réseau : l'action la plus avancée (publiée, puis programmée, puis à préparer ; une publication KO en dernier)
+    $rang = fn(array $a) => ($a['controle'] ?? '') === 'ko' ? 0 : match ($a['statut']) { 'publiee' => 3, 'programmee' => 2, default => 1 };
+    $par_canal = $tous = [];
+    foreach ($lot as $a) {
+        $tous[$a['canal']][] = $a;
+        if (!isset($par_canal[$a['canal']]) || $rang($a) > $rang($par_canal[$a['canal']])) $par_canal[$a['canal']] = $a;
+    }
     $reseaux = [];
     foreach (array_unique(array_merge(FRISE_RESEAUX, array_keys($par_canal))) as $canal) {
         if (!isset(CANAUX[$canal])) continue;
         [$classe, $mot] = frise_reseau_etat($par_canal[$canal] ?? null);
+        if (count($tous[$canal] ?? []) > 1) { $classe = 'puce--alerte'; $mot .= ' · en double (' . count($tous[$canal]) . ')'; }
         $reseaux[] = ['canal' => $canal, 'classe' => $classe, 'mot' => $mot, 'id' => isset($par_canal[$canal]) ? (int) $par_canal[$canal]['id'] : null];
     }
+    // pour la fiche de la frise (pastilles) : chaque action de chaque réseau, son état et sa date ; les doublons
+    $actions = [];
+    foreach ($tous as $canal => $l) {
+        foreach ($l as $a) {
+            $d = communication_date($a);
+            $actions[$canal][] = ['id' => (int) $a['id'], 'statut' => $a['statut'], 'date' => $d ? substr($d, 0, 10) : null,
+                'etat' => ($a['controle'] ?? '') === 'ko' ? 'ko' : (in_array($a['statut'], ['publiee', 'programmee'], true) ? 'fait' : 'afaire')];
+        }
+    }
+    $doublons = array_map(fn($l) => array_map(fn($a) => (int) $a['id'], $l), array_filter($tous, fn($l) => count($l) > 1));
     $dates = array_filter(array_map(fn($a) => communication_date($a), $lot));
     $date = $dates ? substr(min($dates), 0, 10) : null;
     $ko = array_filter($lot, fn($a) => ($a['controle'] ?? '') === 'ko');
@@ -175,6 +205,10 @@ function frise_etape_lot(array $lot, string $genre, array $ctx): array
         $note = 'Attend les images de la zone de dépôt.';
         if ($etat === 'retard') $etat = 'bloque';
     }
+    if ($doublons) {
+        $note = trim($note . ' En double : ' . implode(', ', array_map(fn($canal, $ids) => count($ids) . ' publications ' . (CANAUX[$canal][0] ?? $canal), array_keys($doublons), $doublons))
+            . '. Gardez-en une par réseau : supprimez l\'autre depuis sa page, sinon les deux partiront.');
+    }
     $premier = $lot[0];
     $mot = match ($etat) {
         'fait' => 'Publié', 'programme' => 'Programmé', 'manque' => 'Non publié', 'bloque' => 'En attente des images',
@@ -182,11 +216,13 @@ function frise_etape_lot(array $lot, string $genre, array $ctx): array
     };
     // déplacer la date : seulement ce qui n'est ni publié ni envoyé à Metricool (sinon la date se change sur la publication, avec Metricool)
     $mobiles = array_filter($lot, fn($a) => $a['statut'] !== 'publiee' && empty($a['metricool_le']));
+    // plusieurs publications réunies (les annonces) : la date ne se déplace que publication par publication, depuis chacune
+    $lots = array_unique(array_map(fn($a) => (int) ($a['lot'] ?: $a['id']), $lot));
     return ['cle' => $genre, 'titre' => match ($genre) { 'annonce' => 'Annonce « Next concert »', 'retour' => 'In pictures', default => communication_libelle($premier) },
         'sous' => match ($genre) { 'annonce' => 'Publication sur les réseaux sociaux', 'retour' => 'Publication du retour en images', default => 'Publication sur les réseaux sociaux' },
-        'date' => $date, 'etat' => $etat, 'mot' => $mot, 'reseaux' => $reseaux, 'note' => $note,
+        'date' => $date, 'etat' => $etat, 'mot' => $mot, 'reseaux' => $reseaux, 'note' => $note, 'actions' => $actions, 'doublons' => $doublons,
         'lien' => url('communication', ['id' => (int) $premier['id']]), 'lot' => (int) ($premier['lot'] ?: $premier['id']),
-        'deplacable' => (bool) $mobiles && $etat !== 'fait', 'metricool' => count($mobiles) < count(array_filter($lot, fn($a) => $a['statut'] !== 'publiee'))];
+        'deplacable' => (bool) $mobiles && $etat !== 'fait' && count($lots) === 1, 'metricool' => count($mobiles) < count(array_filter($lot, fn($a) => $a['statut'] !== 'publiee'))];
 }
 
 /**
@@ -213,7 +249,9 @@ function frise_parcours(int $id, ?string $jour = null): ?array
     // la zone de dépôt et ce qu'elle a reçu
     $zone = depot_de_concert($id);
     $fichiers = $zone ? bd_ligne("SELECT COUNT(*) AS n, COALESCE(SUM(statut = 'retenu'), 0) AS retenus FROM depots_fichiers WHERE depot_id = ? AND statut <> 'ecarte'", [$zone['id']]) : null;
-    $images = (int) ($fichiers['n'] ?? 0);
+    // les liens laissés (1.14) comptent comme des images reçues : la zone a servi, « In pictures » n'attend plus
+    $liens = $zone && bd_table_existe('depots_liens') ? (int) bd_valeur("SELECT COUNT(*) FROM depots_liens WHERE depot_id = ? AND statut <> 'ecarte'", [$zone['id']]) : 0;
+    $images = (int) ($fichiers['n'] ?? 0) + $liens;
     // à qui va l'invitation : le contact « communication » de l'orchestre ; à défaut, les agents (18/12/2026)
     $destinataires = depot_destinataires($c);
     $contact = (bool) $destinataires;
@@ -249,9 +287,10 @@ function frise_parcours(int $id, ?string $jour = null): ?array
         default => ['sous' => 'Le concert ne sort pas sur le site', 'date' => null, 'etat' => 'na', 'mot' => 'Non publié'],
     };
 
-    // 2. l'annonce « next concert » : ses publications, ou l'échéance de la règle
+    // 2. l'annonce « next concert » : UNE étape, qui réunit toutes les publications d'annonce du concert (1.14 : deux
+    //    publications en faisaient deux étapes), ou l'échéance de la règle
     $annonces = array_values(array_filter($lots, fn($l) => $genre($l) === 'annonce'));
-    foreach ($annonces as $l) $etapes[] = frise_etape_lot($l, 'annonce', $ctx);
+    if ($annonces) $etapes[] = frise_etape_lot(array_merge(...$annonces), 'annonce', $ctx);
     if (!$annonces) {
         $echeance = ajouter_jours($premiere, -$R['annonce']);
         $prepare_le = ajouter_jours($premiere, -($R['annonce'] + 30));          // la règle prépare l'annonce trente jours avant son échéance
@@ -287,7 +326,9 @@ function frise_parcours(int $id, ?string $jour = null): ?array
         $geste = $zone['invite_le'] ? null : ($contact ? 'Envoyer l\'invitation' : 'Saisir le contact');
         if ($images) {
             $retenus = (int) $fichiers['retenus'];
-            $puce = $retenus ? ['puce--ok', pluriel($images, 'image reçue', 'images reçues') . ' · ' . pluriel($retenus, 'retenue', 'retenues')] : ['puce--alerte', pluriel($images, 'image reçue', 'images reçues') . ' · à trier'];
+            $n_fichiers = $images - $liens;
+            $recu = implode(' · ', array_filter([$n_fichiers ? pluriel($n_fichiers, 'image reçue', 'images reçues') : '', $liens ? pluriel($liens, 'lien reçu', 'liens reçus') : '']));
+            $puce = $retenus ? ['puce--ok', $recu . ' · ' . pluriel($retenus, 'retenue', 'retenues')] : ['puce--alerte', $recu . ' · à trier'];
             $geste = $retenus ? 'Voir les images' : 'Trier les images';
             $z['lien'] = url('depot', ['concert' => $id]);
         } elseif ($zone['invite_le']) {
@@ -331,7 +372,7 @@ function frise_parcours(int $id, ?string $jour = null): ?array
 
     // l'ordre du temps ; ce qui n'a pas de date (le site) vient en tête
     foreach ($etapes as $i => &$e) {
-        $e += ['fin' => null, 'note' => '', 'reseaux' => [], 'details' => [], 'puce' => null, 'geste' => null, 'lien' => null, 'prevoir' => null, 'deplacable' => false, 'metricool' => false, 'echeance' => null, 'dates' => [], 'lot' => null];
+        $e += ['fin' => null, 'note' => '', 'reseaux' => [], 'details' => [], 'puce' => null, 'geste' => null, 'lien' => null, 'prevoir' => null, 'deplacable' => false, 'metricool' => false, 'echeance' => null, 'dates' => [], 'lot' => null, 'actions' => [], 'doublons' => []];
         $e['rang'] = $i;
         $e['j'] = $e['date'] === null ? null : ($e['cle'] === 'retour' || ($e['cle'] === 'publication' && $e['date'] > $derniere) ? frise_ecart($derniere, $e['date']) : frise_ecart($premiere, $e['date']));
     }
@@ -343,7 +384,7 @@ function frise_parcours(int $id, ?string $jour = null): ?array
         'id' => $id, 'titre' => $c['titre_en'], 'type' => $c['type'], 'ensemble' => $c['ensemble_en'], 'salle' => implode(' · ', $salles), 'lieu' => implode(', ', $villes) . ($pays ? ', ' . implode(', ', $pays) : ''),
         'une' => (bool) $c['temps_fort'], 'publication' => $c['publication'], 'publier_le' => $c['publier_le'],
         'reps' => $reps, 'premiere' => $premiere, 'derniere' => $derniere, 'moment' => $moment, 'aujourdhui' => $aujourdhui, 'clos' => $clos,
-        'zone' => $zone, 'images' => $images, 'retenues' => (int) ($fichiers['retenus'] ?? 0), 'contact' => $contact,
+        'zone' => $zone, 'images' => $images, 'liens' => $liens, 'retenues' => (int) ($fichiers['retenus'] ?? 0), 'contact' => $contact,
         'etapes' => $etapes, 'lettres' => $lettres, 'jour' => $jour,
         'bilan' => ['faites' => count(array_filter($actions, fn($e) => $e['etat'] === 'fait')), 'total' => count($actions),
             'retard' => count(array_filter($etapes, fn($e) => $e['etat'] === 'retard')), 'bientot' => count(array_filter($etapes, fn($e) => in_array($e['etat'], ['bientot', 'bloque'], true)))],
@@ -507,20 +548,68 @@ function frise_dates_courtes(array $p): string
     return frise_date($p['premiere']) . ' → ' . frise_date($p['derniere'], true) . ' · ' . count($p['reps']) . ' dates';
 }
 
+/**
+ * Où en est un réseau pour « Next concert » (annonce) ou « In pictures » (retour), sur la fiche de la frise (1.14, demande
+ * du 19/12/2026) : [couleur, date, identifiant de l'action, libellé]. Couleurs : « retard » (rouge) passé l'échéance sans être
+ * fait ; « proche » (orange) l'échéance est aujourd'hui ou demain (J-1 et J) ; « fait » (vert plein) publié ou programmé ;
+ * « avenir » (vert) l'échéance est encore à deux jours ou plus. L'échéance : la date prévue de l'action la plus proche qui
+ * n'est pas faite ; sans action sur ce réseau, celle de l'étape (la règle, J-n avant ou J+n après le concert).
+ */
+function frise_pastille(array $etapes, string $canal, string $jour): array
+{
+    $actions = [];
+    foreach ($etapes as $e) foreach ($e['actions'][$canal] ?? [] as $a) $actions[] = $a;
+    $reste = array_values(array_filter($actions, fn($a) => $a['etat'] !== 'fait'));
+    if ($actions && !$reste) {
+        usort($actions, fn($a, $b) => (string) $b['date'] <=> (string) $a['date']);
+        $a = $actions[0];
+        return ['fait', $a['date'], $a['id'], ($a['statut'] === 'publiee' ? 'publiée' : 'programmée') . ($a['date'] ? ' le ' . frise_date($a['date']) : '')];
+    }
+    usort($reste, fn($a, $b) => [(string) ($a['date'] ?? '9999'), $a['id']] <=> [(string) ($b['date'] ?? '9999'), $b['id']]);
+    $a = $reste[0] ?? null;
+    $date = $a['date'] ?? null;
+    if ($date === null) { $dates = array_filter(array_column($etapes, 'date')); $date = $dates ? min($dates) : null; }
+    $id = $a['id'] ?? null;
+    if ($a && $a['etat'] === 'ko') return ['retard', $date, $id, 'publication KO'];
+    $quoi = $a ? 'à publier' : 'pas encore préparée';
+    if ($date === null) return ['avenir', null, $id, $quoi];
+    $n = frise_ecart($jour, $date);
+    return match (true) {
+        $n < 0 => ['retard', $date, $id, 'en retard : attendue le ' . frise_date($date) . ', ' . $quoi],
+        $n <= 1 => ['proche', $date, $id, $quoi . ' ' . frise_dans($n) . ' (' . frise_date($date) . ')'],
+        default => ['avenir', $date, $id, $quoi . ', le ' . frise_date($date) . ' (' . frise_dans($n) . ')'],
+    };
+}
+
+/** Une ligne de la fiche : « Next concert » ou « In pictures », son échéance, une pastille par réseau (FRISE_PASTILLES). */
+function frise_pastilles_html(array $p, string $cle): string
+{
+    $etapes = array_values(array_filter($p['etapes'], fn($e) => $e['cle'] === $cle));
+    $com = peut('communication');
+    $s = '';
+    $attente = $faites = [];
+    foreach (FRISE_PASTILLES as $canal) {
+        [$couleur, $date, $id, $mot] = frise_pastille($etapes, $canal, $p['jour']);
+        if ($date !== null) { if ($couleur === 'fait') $faites[] = $date; else $attente[] = $date; }
+        $nom = CANAUX[$canal][0] ?? $canal;
+        $contenu = icone(CANAUX[$canal][1] ?? 'social') . '<span class="sr">' . e($nom . ' : ' . $mot) . '</span>';
+        $attr = ' class="frise-pastille frise-pastille--' . $couleur . '" title="' . e($nom . ' : ' . $mot) . '"';
+        $s .= '<li>' . ($com && $id ? '<a href="' . e(url('communication', ['id' => $id])) . '"' . $attr . '>' . $contenu . '</a>' : '<span' . $attr . '>' . $contenu . '</span>') . '</li>';
+    }
+    $quand = $attente ? min($attente) : ($faites ? max($faites) : null);
+    $repere = $quand === null ? '' : frise_j(frise_ecart($cle === 'annonce' ? $p['premiere'] : $p['derniere'], $quand)) . ' · ' . frise_date($quand);
+    return '<div class="frise-pub frise-pub--' . e($cle) . '"><dt>' . e($cle === 'annonce' ? 'Next concert' : 'In pictures') . ($repere !== '' ? ' <small>' . e($repere) . '</small>' : '') . '</dt>'
+        . '<dd><ul class="frise-pastilles">' . $s . '</ul></dd></div>';
+}
+
 /** La fiche d'un concert sur la piste de l'agenda (niveau 1). $lien : l'adresse qui ouvre son parcours. */
 function frise_colonne_html(array $p, bool $choisi, string $lien): string
 {
     $b = $p['bilan'];
     $alerte = $b['retard'] ? '<span class="noeud__alertes">' . $b['retard'] . '</span>' : ($b['bientot'] ? '<span class="noeud__alertes noeud__alertes--alerte">' . $b['bientot'] . '</span>' : '');
-    $etiquette = $p['titre'] . ', ' . frise_dates_courtes($p) . ($b['retard'] ? ', ' . $b['retard'] . ' en retard' : '') . ($b['bientot'] ? ', ' . $b['bientot'] . ' à faire bientôt' : '');
-    // les publications qui comptent maintenant : l'annonce avant le concert, In pictures pendant et après
-    $cle = $p['moment'] === 'avenir' ? 'annonce' : 'retour';
-    $etapes = array_values(array_filter($p['etapes'], fn($e) => $e['cle'] === $cle));
-    $etape = $cle === 'retour' ? (array_values(array_filter($etapes, fn($e) => $e['etat'] !== 'fait'))[0] ?? end($etapes)) : $etapes[0];
-    $titre_pub = $cle === 'annonce' ? 'Annonce · ' . ($etape['j'] !== null ? frise_j($etape['j']) : '') : 'In pictures · ' . ($etape['j'] !== null ? frise_j($etape['j']) : '');
-    $reseaux = $etape['etat'] === 'bloque' ? array_map(fn($r) => $r['classe'] === 'puce--na' ? $r : ['classe' => 'puce--alerte', 'mot' => 'Attend les images'] + $r, $etape['reseaux']) : $etape['reseaux'];
+    $etiquette = $p['titre'] . ', ' . frise_dates_courtes($p) . ($p['moment'] === 'passe' ? ', passé' : '') . ($b['retard'] ? ', ' . $b['retard'] . ' en retard' : '') . ($b['bientot'] ? ', ' . $b['bientot'] . ' à faire bientôt' : '');
     // la zone de dépôt, en une ligne
-    if ($p['images']) $zone = '<a class="frise-zone frise-zone--fait" href="' . e(peut('depots') ? url('depot', ['concert' => $p['id']]) : $lien) . '">' . icone('medias') . 'Images reçues (' . $p['images'] . ')</a>' . ($p['retenues'] ? '' : ' <span class="puce puce--alerte">à trier</span>');
+    if ($p['images']) $zone = '<a class="frise-zone frise-zone--fait" href="' . e(peut('depots') ? url('depot', ['concert' => $p['id']]) : $lien) . '">' . icone('medias') . ($p['images'] > $p['liens'] ? 'Images reçues (' . ($p['images'] - $p['liens']) . ')' . ($p['liens'] ? ' · ' . pluriel($p['liens'], 'lien', 'liens') : '') : pluriel($p['liens'], 'lien reçu', 'liens reçus')) . '</a>' . ($p['retenues'] ? '' : ' <span class="puce puce--alerte">à trier</span>');
     elseif (!$p['zone'] && !$p['contact']) $zone = '<span class="frise-zone">' . icone('depot') . '<span>Pas de zone de partage' . ($p['moment'] === 'avenir' ? ' <small>· contact à saisir</small>' : '') . '</span></span>';
     elseif (!$p['zone']) $zone = '<span class="frise-zone">' . icone('depot') . '<span>' . ($p['moment'] === 'avenir' ? 'Zone prévue le ' . e(frise_date(ajouter_jours($p['premiere'], -frise_regles()['zone']))) : 'Zone non partagée') . '</span></span>';
     elseif ($p['zone']['invite_le']) $zone = '<span class="frise-zone">' . icone('depot') . '<span>Zone partagée · ' . (array_filter($p['etapes'], fn($e) => $e['cle'] === 'zone' && $e['etat'] === 'retard') ? '<strong class="frise-zone__ko">aucune image</strong>' : 'en attente des images') . '</span></span>';
@@ -534,7 +623,7 @@ function frise_colonne_html(array $p, bool $choisi, string $lien): string
         . '<ul class="frise-fiche__infos"><li>' . e($p['ensemble']) . '</li><li title="' . e($p['salle']) . '">' . e($p['salle']) . '</li><li>' . e($p['lieu']) . '</li></ul>'
         . '<dl class="frise-fiche__etats">'
         . '<div><dt>Site</dt><dd>' . frise_puce_site($p) . '</dd></div>'
-        . '<div><dt>' . e(trim($titre_pub, ' ·')) . '</dt><dd>' . frise_reseaux_html($reseaux) . '</dd></div>'
+        . frise_pastilles_html($p, 'annonce') . frise_pastilles_html($p, 'retour')
         . '<div><dt>Images</dt><dd>' . $zone . '</dd></div>'
         . '</dl>' . frise_mini_html($p) . '</article></li>';
 }
@@ -665,6 +754,13 @@ function frise_parcours_html(array $p, array $o = []): string
         }
         if ($e['dates']) { $corps .= '<ul class="frise-etape__details">'; foreach ($e['dates'] as $d) $corps .= '<li>' . e($d) . '</li>'; $corps .= '</ul>'; }
         if ($e['note'] !== '') $corps .= '<p class="frise-etape__note">' . e($e['note']) . '</p>';
+        if ($e['doublons'] && $com) {
+            $corps .= '<ul class="frise-etape__details frise-etape__doublons">';
+            foreach ($e['doublons'] as $canal => $ids) {
+                $corps .= '<li>' . e(CANAUX[$canal][0] ?? $canal) . ' : ' . implode(', ', array_map(fn($k, $id) => '<a href="' . e(url('communication', ['id' => $id])) . '">publication ' . ($k + 1) . '</a>', array_keys($ids), $ids)) . '</li>';
+            }
+            $corps .= '</ul>';
+        }
         // les gestes : chacun selon le droit qu'il demande
         $gestes = '';
         if (in_array($e['cle'], ['annonce', 'retour', 'publication'], true) && $e['lien'] && $com) $gestes .= '<a class="frise-etape__geste" href="' . e($e['lien']) . '">' . ($e['etat'] === 'fait' ? 'Voir la publication' : 'Ouvrir la publication') . '</a>';

@@ -13,6 +13,22 @@
 defined('PUPITRE') or exit;
 
 const NOTES_DE_VERSION = [
+    '1.14' => [
+        'date' => '2026-12-19',
+        'titre' => 'Agenda de la communication : pastilles Next concert et In pictures, concerts passés grisés ; liens dans les zones de dépôt',
+        'evolutions' => [
+            'Agenda de la communication : chaque fiche montre « Next concert » et « In pictures », avec une pastille Instagram et une pastille Facebook. Rouge : en retard ; orange : demain ou aujourd\'hui ; vert : fait, ou à deux jours et plus.',
+            'Agenda de la communication : les concerts passés restent sur la frise, grisés ; ils reprennent leurs couleurs au survol, et « Précédents » y ramène.',
+            'Next concert : une seule étape par concert, même publiée en plusieurs fois. Deux publications sur un même réseau sont signalées « en double », avec un lien vers chacune.',
+            'Next concert : « Préparer » ne crée plus de seconde annonce pour un concert qui en a déjà une ; il ouvre celle qui existe.',
+            'Zone de dépôt : le contact peut laisser des liens (WeTransfer, Google Drive, Dropbox…), autant qu\'il en faut, avec ses fichiers ou à leur place.',
+            'Images d\'un concert : les liens laissés s\'y lisent, en tête ; on les ouvre, les écarte, les supprime. Espaces médias et l\'alerte « Images déposées » les comptent.',
+            'Zones de dépôt des prochains concerts remises à zéro : Pupitre les régénère sous la bonne adresse (pierrebleuse.com/upload/), invitation J-2 ; une zone qui a reçu des fichiers les garde, sous un nouveau lien. Concerts passés inchangés.',
+        ],
+        'corrections' => [
+            'Agenda de la communication : l\'annonce « Next concert » n\'apparaît plus deux fois quand elle a été préparée en deux publications.',
+        ],
+    ],
     '1.13' => [
         'date' => '2026-12-18',
         'titre' => 'Agenda de la communication : la saison en frise, et le parcours de chaque concert',

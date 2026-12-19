@@ -712,6 +712,7 @@ function concert_supprimer(int $id): void
         // sa zone de dépôt part avec lui ; les images déjà retenues restent dans la médiathèque
         if (bd_table_existe('depots_fichiers')) {
             foreach (bd_lignes('SELECT f.id FROM depots_fichiers f JOIN depots d ON d.id = f.depot_id WHERE d.concert_id = ?', [$id]) as $x) depot_fichier_supprimer((int) $x['id']);
+            if (bd_table_existe('depots_liens')) bd_requete('DELETE l FROM depots_liens l JOIN depots d ON d.id = l.depot_id WHERE d.concert_id = ?', [$id]);      // ses liens laissés (1.14)
             bd_supprimer('depots', ['concert_id' => $id]);
         }
         bd_supprimer('concerts', ['id' => $id]);

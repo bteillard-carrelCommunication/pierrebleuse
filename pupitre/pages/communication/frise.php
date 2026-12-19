@@ -90,6 +90,12 @@ $scripts = [chemin_pupitre() . '/ressources/js/frise.js?v=' . VERSION_PUPITRE . 
       <li><i class="e-<?= $etat ?>"></i><?= e($nom) ?></li>
     <?php endforeach; ?>
   </ul>
+  <ul class="frise-legende frise-legende--pastilles" aria-label="Légende des pastilles « Next concert » et « In pictures »">
+    <li><strong>Next concert, In pictures</strong></li>
+    <?php foreach (FRISE_COULEURS as $couleur => $nom): ?>
+      <li><i class="frise-pastille frise-pastille--<?= $couleur ?> frise-legende__pastille"></i><?= e($nom) ?></li>
+    <?php endforeach; ?>
+  </ul>
 </section>
 
 <?php if ($parcours): ?>
@@ -107,7 +113,9 @@ $scripts = [chemin_pupitre() . '/ressources/js/frise.js?v=' . VERSION_PUPITRE . 
   <p class="aide">Rien ne se saisit ici : la frise lit ce que Pupitre tient déjà. Les repères se règlent sur l'écran <?= peut('communication') ? '<a href="' . e(url('regles')) . '">Règles de préparation</a>' : '« Règles de préparation »' ?>.</p>
   <dl class="memo">
     <dt>Mise en ligne</dt><dd>Le statut de publication du concert (fiche du concert, carte « Publication ») : publié, sous embargo avec ou sans échéance, à valider.</dd>
-    <dt>Annonce « Next concert »</dt><dd>Les publications du concert au modèle « Annonce de concert », une par réseau. Sans elles, l'échéance de la règle « annonce » (J-<?= frise_regles()['annonce'] ?>) : la règle les prépare d'elle-même trente jours avant, pour un concert publié.</dd>
+    <dt>Annonce « Next concert »</dt><dd>Les publications du concert au modèle « Annonce de concert », une par réseau, réunies en une seule étape. Sans elles, l'échéance de la règle « annonce » (J-<?= frise_regles()['annonce'] ?>) : la règle les prépare d'elle-même trente jours avant, pour un concert publié. Il n'y a qu'une annonce par concert : deux publications sur le même réseau sont signalées « en double », et « Préparer » n'en crée jamais une seconde.</dd>
+    <dt>Pastilles des fiches</dt><dd>Sur chaque fiche, « Next concert » et « In pictures » ont une pastille Instagram et une pastille Facebook : rouge en retard, orange quand l'échéance est demain ou aujourd'hui (J-1, J), verte quand c'est publié ou programmé (pleine) ou que l'échéance est encore à deux jours ou plus (cerclée). Un clic ouvre la publication.</dd>
+    <dt>Concerts passés</dt><dd>Ils restent sur la frise, grisés : on y revient en faisant défiler la frise vers la gauche (« Précédents ») ; ils reprennent leurs couleurs au survol.</dd>
     <dt>Zone de dépôt</dt><dd>Générée et partagée d'elle-même avec le contact « communication » du concert, J-<?= frise_regles()['zone'] ?>, à partir de <?= DEPOT_HEURE_ENVOI ?> h ; puis les images reçues, retenues ou à trier.</dd>
     <dt>In pictures</dt><dd>Les publications au modèle « Retour sur un concert ». Sans elles, l'échéance J+<?= frise_regles()['retour'] ?> après la dernière date ; elle attend les images de la zone. Leur date se déplace, et l'on en ajoute autant qu'il faut.</dd>
     <dt>Lettres</dt><dd>Les lettres envoyées ou prévues, sur deux lignes : mensuelles et trimestrielles. Celles que la règle « lettre » préparera sont en pointillés.</dd>

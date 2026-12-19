@@ -39,6 +39,11 @@ img { display: block; max-width: 100%; height: auto; }
 .aide { font-size: .86rem; color: var(--muted); }
 .aide a { color: var(--froid); }
 .depot__gros { color: var(--froid); }
+/* 1.14 : les liens, une case chacun */
+.depot__liens-liste { list-style: none; display: grid; gap: .5rem; }
+.depot__liens-liste input { width: 100%; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .22); border-radius: 0; padding: .7rem .8rem; color: var(--fg); font: inherit; font-weight: 400; }
+.depot__liens-liste input:focus { border-color: var(--froid); outline: none; }
+.depot__liens-liste input::placeholder { color: var(--muted); }
 
 .depot__liste, .depot__recus { list-style: none; display: grid; gap: .25rem; font-size: .9rem; }
 .depot__liste:empty { display: none; }
@@ -49,6 +54,10 @@ img { display: block; max-width: 100%; height: auto; }
 .bouton { display: inline-block; padding: .85rem 1.6rem; border: 1px solid var(--fg); background: var(--fg); color: var(--bg, #000); font: inherit; font-size: .78rem; font-weight: 500; letter-spacing: .24em; text-transform: uppercase; cursor: pointer; }
 .bouton:hover { background: transparent; color: var(--fg); }
 .bouton:disabled { opacity: .45; cursor: default; background: var(--fg); color: var(--bg, #000); }
+/* 1.14 : « Ajouter un lien », un bouton secondaire (après .bouton, qu'il nuance) */
+.bouton--discret { padding: .55rem 1rem; border-color: rgba(255, 255, 255, .35); background: transparent; color: var(--fg); }
+.bouton--discret:hover { border-color: var(--fg); background: transparent; color: var(--fg); }
+.bouton[hidden] { display: none; }
 
 .message { margin: 1.2rem 0; padding: .9rem 1rem; border-left: 2px solid var(--froid); background: rgba(255, 255, 255, .05); list-style: none; }
 .message--ok { border-color: var(--ok); }

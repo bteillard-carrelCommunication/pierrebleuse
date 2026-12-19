@@ -383,7 +383,7 @@ if ($c && ($c['type'] ?? '') !== 'disque' && ($parcours_com = frise_parcours((in
   <?php endif; ?>
   <?php if (peut('depots') && $c['type'] !== 'disque'):
       $zone = depot_de_concert($id);
-      $recus = $zone ? depot_fichiers((int) $zone['id']) : [];
+      $recus = $zone ? array_merge(depot_fichiers((int) $zone['id']), depot_liens((int) $zone['id'])) : [];        // fichiers et liens (1.14)
       $nouveaux = count(array_filter($recus, fn($x) => $x['statut'] === 'recu'));
       [$premiere_date] = depot_dates($id);
       $destinataires = depot_destinataires($c);
@@ -414,7 +414,7 @@ if ($c && ($c['type'] ?? '') !== 'disque' && ($parcours_com = frise_parcours((in
         <button type="button" class="bouton bouton--petit" data-copier="#lien-depot" data-copie="Adresse copiée"><?= icone('copier') ?>Copier le lien</button>
         <a class="bouton bouton--petit" href="<?= e(depot_adresse($zone)) ?>" target="_blank" rel="noopener"><?= icone('externe') ?>Ouvrir</a>
         <?php if ($contact): ?><a class="bouton bouton--petit" href="<?= e(depot_mailto($c, $zone)) ?>" title="Ouvre votre messagerie avec le mail de transmission prêt à envoyer, <?= e(depot_a_qui($destinataires)) ?>"><?= icone('envoyer') ?>Préparer le mail</a><?php endif; ?>
-        <?php if ($recus): ?><a class="bouton bouton--petit bouton--doux" href="<?= e(url('depot', ['concert' => $id])) ?>"><?= icone('medias') ?>Voir les fichiers déposés</a><?php endif; ?>
+        <?php if ($recus): ?><a class="bouton bouton--petit bouton--doux" href="<?= e(url('depot', ['concert' => $id])) ?>"><?= icone('medias') ?>Voir ce qui a été déposé</a><?php endif; ?>
       </div>
     <?php endif; ?>
     <form method="post" class="actions"><?= champ_csrf() ?>

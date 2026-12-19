@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""frise.py : essai, dans un vrai navigateur, de l'agenda de la communication (1.13, 18/12/2026 ; Chrome headless, outils/cdp.py du site).
+"""frise.py : essai, dans un vrai navigateur, de l'agenda de la communication (1.13, 18/12/2026, et 1.14 ; Chrome headless, outils/cdp.py du site).
 
     python3 pupitre/tests/frise.py
 
@@ -7,7 +7,8 @@ Un concert d'essai, publié, dans vingt jours, avec un contact « communication 
 (niveau 1), son parcours (niveau 2) : la zone de dépôt partagée J-2, « In pictures » J+3 ; un « In pictures » préparé à une date
 choisie, puis déplacé, puis un second ; la règle d'annonce qui n'en est pas gênée ; les boutons et le clavier de la frise ; la
 carte « Parcours de communication » de la fiche du concert ; les deux repères de l'écran « Règles de préparation » ; la frise
-verticale d'un petit écran ; la lecture seule de l'agent.
+verticale d'un petit écran ; la lecture seule de l'agent. 1.14 : les pastilles « Next concert » et « In pictures » de chaque
+fiche et leurs couleurs, les concerts passés grisés mais ouvrables, une annonce en double réunie en une étape et signalée.
 
 Comme tests/nouveautes.py : des comptes d'essai en .test créés puis retirés, de vrais clics en coordonnées réelles, et tout ce que
 l'essai crée (le concert, ses publications) supprimé à la fin. Aucun mail ne part, aucune IA n'est appelée si pupitre/.env n'a pas
@@ -108,6 +109,26 @@ def essai_pilote(c, concert, premiere):
     verifier(c.js('!document.querySelector("[data-frise-boutons]").hidden && !document.querySelector("[data-frise-fenetre]").hidden'), 'avec le script : les boutons Précédents, Aujourd\'hui, Suivants, et le cadre de la saison')
     largeur_cadre = c.js('parseFloat(getComputedStyle(document.querySelector("[data-frise-fenetre]")).width)')
     verifier(largeur_cadre and largeur_cadre > 10, 'le cadre de la bande de la saison couvre ce que la frise montre')
+    # 1.14 : la fiche montre toujours « Next concert » et « In pictures », une pastille par réseau
+    lignes = c.js('Array.prototype.map.call(document.querySelectorAll(".frise-concert"), function(l){return [l.querySelectorAll(".frise-pub--annonce .frise-pastille").length, l.querySelectorAll(".frise-pub--retour .frise-pastille").length]})')
+    verifier(bool(lignes) and all(l == [2, 2] for l in lignes), 'chaque fiche montre « Next concert » et « In pictures », une pastille Instagram et une Facebook (%d fiches)' % len(lignes or []))
+    pastilles = c.js('Array.prototype.map.call(document.querySelectorAll(\'.frise-concert[data-id="%d"] .frise-pastille\'), function(p){return p.className.match(/frise-pastille--(\\w+)/)[1]})' % concert)
+    verifier(pastilles == ['avenir'] * 4, 'le concert d\'essai, dans vingt jours : quatre pastilles vertes, l\'échéance est loin (%s)' % pastilles)
+    verifier(c.js('!!document.querySelector(".frise-legende--pastilles")'), 'la légende dit le sens de chaque couleur')
+    # les couleurs, échéance par échéance (le 10/01, action attendue le 09, le 10, le 11, le 12 ; faite ; KO ; pas encore préparée, attendue le 11)
+    couleurs = php('$j = "2027-01-10"; $e = fn($d, $etat = "afaire") => [["date" => "2027-01-20", "actions" => ["instagram" => [["id" => 1, "statut" => $etat === "fait" ? "programmee" : "a_preparer", "date" => $d, "etat" => $etat]]]]];'
+                   ' echo implode(",", array_map(fn($x) => frise_pastille($x, "instagram", $j)[0], [$e("2027-01-09"), $e("2027-01-10"), $e("2027-01-11"), $e("2027-01-12"), $e("2027-01-05", "fait"), $e("2027-01-20", "ko"), [["date" => "2027-01-11", "actions" => []]]]));')
+    verifier(couleurs == 'retard,proche,proche,avenir,fait,retard,proche', 'pastilles : rouge en retard, orange J et J-1, vert à J-2 et plus, vert fait, rouge KO ; sans action, la date de la règle (%s)' % couleurs)
+    passe = c.js('(function(){var l=document.querySelector(".frise-concert--passe"); if(!l) return null; var f=l.querySelector(".frise-fiche"), s=getComputedStyle(f); return [l.getAttribute("data-id"), parseFloat(s.opacity), s.filter, !!f.querySelector("a.frise-fiche__titre[href]")];})()')
+    if passe:
+        verifier(passe[1] < 1 and 'grayscale' in passe[2] and passe[3], 'les concerts passés restent sur la frise, grisés, et s\'ouvrent toujours (%s)' % passe[1:3])
+        aller(c, 'frise', '#parcours', concert=passe[0])
+        page_saine(c, 'le parcours d\'un concert passé s\'ouvre')
+        verifier(c.js('!!document.querySelector("#parcours h2")') and c.js('parseFloat(getComputedStyle(document.querySelector(".frise-concert--choisi .frise-fiche")).opacity)') == 1,
+                 'choisi, un concert passé se lit en pleine couleur')
+        aller(c, 'frise')
+    else:
+        print('  (aucun concert passé dans la saison : grisé non vérifié)')
     # Suivants, Aujourd'hui, flèches
     x0 = c.js('document.querySelector("[data-frise-piste]").scrollLeft')
     cliquer(c, '[data-frise-nav="suiv"]')
@@ -180,6 +201,20 @@ def essai_pilote(c, concert, premiere):
                   ' bd_requete("DELETE FROM regles_occurrences WHERE cle LIKE \'annonce:c%d:%%\'"); echo implode(",", array_column(regles_appliquer(null, true), 0));' % (concert, concert))
     verifier(('annonce:c%d:instagram' % concert) in a_blanc, 'un « In pictures » prévu à l\'avance n\'empêche pas la règle de préparer l\'annonce du concert')
 
+    print('Next concert : une seule étape, même en double')
+    # l'annonce, préparée comme depuis la frise, puis une seconde à la main, sur le même réseau (un doublon)
+    double = int(php('[$ids, , $err] = communications_prevoir(["concert" => %d, "modele" => "annonce"]); if (!$ids) { fwrite(STDERR, $err); exit(1); } $k = bd_ligne("SELECT * FROM communications WHERE id = ?", [$ids[0]]);'
+                     ' $n = bd_inserer("communications", ["canal" => $k["canal"], "titre" => $k["titre"], "statut" => "a_preparer", "prevue_le" => $k["prevue_le"], "modele_id" => $k["modele_id"], "origine" => "main"]);'
+                     ' bd_inserer("communications_concerts", ["communication_id" => $n, "concert_id" => %d]); echo $n;' % (concert, concert)))
+    aller(c, 'frise', '#parcours', concert=concert, essai='double')       # un paramètre de plus : la même adresse ne se rechargerait pas
+    page_saine(c, 'le parcours avec deux annonces sur un même réseau')
+    verifier(c.js('document.querySelectorAll("#parcours .frise-etape--annonce").length') == 1, 'deux publications « Next concert » : une seule étape sur le parcours')
+    annonce = c.js('document.querySelector("#parcours .frise-etape--annonce").innerText') or ''
+    liens = c.js('document.querySelectorAll(\'#parcours .frise-etape--annonce .frise-etape__doublons a[href*="page=communication"]\').length')
+    verifier('en double' in annonce and liens == 2, 'le doublon est signalé, avec un lien vers chacune des deux publications (%s lien(s))' % liens + ('' if liens == 2 else ' → ' + annonce[:400].replace('\n', ' | ')))
+    verifier(c.js('document.querySelectorAll(\'.frise-concert[data-id="%d"] .frise-pub--annonce\').length' % concert) == 1, 'et la fiche n\'a toujours qu\'une ligne « Next concert »')
+    php('communication_supprimer(%d);' % double)
+
     print('La fiche du concert, les règles')
     aller(c, 'concert', id=concert)
     page_saine(c, 'la fiche du concert, avec sa carte « Parcours de communication »')
@@ -208,6 +243,7 @@ def essai_agent(c, concert):
     verifier(c.js('!!document.querySelector(\'a[href*="page=frise"]\')'), 'son menu porte l\'entrée')
     verifier(c.js('document.querySelectorAll(\'form[action*="page=prevoir"], .frise-deplacer, .frise-n2__ajout\').length') == 0, 'aucun geste de communication : ni préparer, ni déplacer, ni ajouter')
     verifier(c.js('document.querySelectorAll(\'.frise-reseaux a[href*="page=communication"]\').length') == 0, 'les publications se lisent, sans lien vers l\'écran de communication')
+    verifier(c.js('document.querySelectorAll(".frise-pastille").length') > 0 and c.js('document.querySelectorAll("a.frise-pastille").length') == 0, 'les pastilles se lisent, sans lien')
 
 
 def main():

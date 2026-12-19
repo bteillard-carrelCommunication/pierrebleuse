@@ -169,6 +169,35 @@ passe d'un bouton. Les migrations en place :
 | 025 | logos des médias : `medias.cadre` (la boîte du dessin), `medias.origine` (« logo_ia » : trouvé par la recherche automatique) ; les logos de `assets/presse/logos_media/` inscrits et rattachés | chaque média dont un fichier porte le nom reçoit son logo, sauf s'il en a déjà un ; le capital et le siège écrits par la première forme de la 024 sont retirés des mentions légales |
 | 026 | un seul statut par concert : `representations.masquee` (la date ne sort pas sur le site) ; reprise sans effet sur le site (date sous embargo → masquée, concert « publié » sans date qui sorte → « à valider ») |
 
+## Frise, Next concert, liens déposés (19/12/2026, version 1.14, migration 032)
+
+- **Fiche d'un concert sur la frise** : « Next concert » et « In pictures » toujours montrés, une pastille
+  Instagram et une Facebook chacun (`FRISE_PASTILLES`, `frise_pastille()`, `frise_pastilles_html()`).
+  Couleur selon l'échéance de l'action la plus proche qui n'est pas faite (sans action : la date de la
+  règle) : rouge en retard ou publication KO, orange le jour même et la veille, vert plein publié ou
+  programmé, vert contour à deux jours et plus. Légende `FRISE_COULEURS`. Le pilote ouvre l'action d'un
+  clic sur sa pastille ; l'agent la lit sans lien.
+- **Concerts passés** : toujours sur la frise et ouvrables, grisés (`.frise-concert--passe`), en pleine
+  couleur au survol, au focus et une fois choisis.
+- **« Next concert » en double** : le parcours faisait une étape par lot de publications ; deux
+  publications d'annonce pour un concert (la règle, plus une préparée à la main) en faisaient deux.
+  Désormais une seule étape réunit toutes les annonces du concert (`frise_etape_lot()`), et deux actions
+  sur un même réseau y sont signalées « en double », avec un lien vers chacune (`doublons`). Préparer
+  l'annonce d'un concert qui en a déjà une rend celle qui existe (`concert_annonces()`,
+  `communications_prevoir()` → quatrième valeur `true`) au lieu d'en créer une seconde.
+- **Liens déposés** : la page de dépôt reçoit de zéro à plusieurs liens (`depots_liens`,
+  `DEPOT_MAX_LIENS` par envoi, `DEPOT_MAX_LIENS_ZONE` par zone), avec ou sans fichiers : http ou https
+  seulement (`depot_lien_normaliser()` ajoute `https://` s'il manque), jamais ouverts par Pupitre.
+  Après une erreur, seuls les liens refusés reviennent dans leurs cases ; un lien déjà reçu n'est pas
+  rangé deux fois. Pupitre les montre dans « Images des concerts » (carte « Liens laissés » : écarter,
+  remettre, supprimer), les compte dans « Espaces médias », la frise et la notification de dépôt.
+- **Migration 032** : crée `depots_liens` ; les zones des concerts À VENIR (première date non annulée à
+  partir du jour de la migration) sont remises à zéro : sans fichier, supprimées (régénérées d'elles-mêmes
+  sous `upload/`, invitation J-2) ; avec fichiers, gardées et rouvertes sous un nouveau jeton, invitation
+  à refaire. Les zones des concerts passés ne bougent pas. La trace (`reglages.migration_032`) permet de
+  tout défaire.
+- Essais : `tests/frise.py` (pastilles, couleurs, grisé, doublon), `tests/nouveautes.py depot` (liens).
+
 ## Agenda de la communication (18/12/2026, version 1.13, sans migration)
 
 Un écran, « Pilotage de la communication › Agenda de la communication » (`page=frise`, droit `agenda` :
@@ -864,7 +893,9 @@ sur le domaine du site : `upload/?z=…` (dossier `upload/` à la racine du site
 `depot_porte_servir()`), sans session (un jeton de formulaire signé la remplace), 50 Mo par fichier
 (`upload/.user.ini`, lu par PHP en CGI ou FPM ; `upload/.htaccess` ferme le dossier au listage et à l'indexation), et l'adresse communication@pierrebleuse.com pour envoyer
 le plus lourd par WeTransfer. `pupitre/depot.php` répond 410. Rouvrir une zone lui donne un nouveau
-jeton (`depot_rouvrir()`) ; la migration 031 a fermé toutes les zones ouvertes. Google Drive : non fait. Il
+jeton (`depot_rouvrir()`) ; la migration 031 a fermé toutes les zones ouvertes. **Depuis la 1.14**, le déposant peut aussi
+laisser des liens (WeTransfer, Google Drive…), avec ou sans fichiers (table `depots_liens`) ; la migration 032
+a remis à zéro les zones des concerts à venir. Google Drive : non fait. Il
 faudrait un compte de service Google, membre d'un Drive partagé (un compte de service n'a pas
 d'espace de stockage à lui), et l'envoi par l'API Drive ; le stockage sur le serveur ne dépend de
 personne et suffit pour commencer.

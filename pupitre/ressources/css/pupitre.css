@@ -83,6 +83,7 @@
   --pp-succes: #1E7B4F; --pp-succes-texte: #17603D; --pp-succes-fond: #DDF2E6;
   --pp-alerte-texte: #7A4F00; --pp-alerte-fond: #FFEFC2;
   --pp-erreur: #B3261E; --pp-erreur-texte: #8C1D18; --pp-erreur-fond: #FBE3E1;
+  --pp-orange: #C25400;           /* l'échéance de demain ou d'aujourd'hui (pastilles de la frise, 1.14) : 4.6:1 avec le blanc */
   --pp-info-texte: #12263F; --pp-info-fond: #E3EAF3;
 
   /* 2.2 Rôles */
@@ -114,6 +115,7 @@
   --ok: var(--pp-succes); --ok-encre: var(--pp-succes-texte); --ok-doux: var(--pp-succes-fond);
   --alerte: var(--pp-alerte-texte); --alerte-encre: var(--pp-alerte-texte); --alerte-doux: var(--pp-alerte-fond);
   --erreur: var(--pp-erreur); --erreur-encre: var(--pp-erreur-texte); --erreur-doux: var(--pp-erreur-fond);
+  --proche: var(--pp-orange);
   --info: var(--pp-marine); --info-encre: var(--pp-info-texte); --info-doux: var(--pp-info-fond);
   --sombre: #14151f;                       /* aperçus du site, qui est sombre : ce n'est pas une couleur de Pupitre */
 
@@ -1670,6 +1672,27 @@ a.frise-lettre:hover .frise-lettre__titre { text-decoration: underline; }
 .frise-reseaux li > .icone { width: 1rem; height: 1rem; color: var(--texte-doux); }
 .frise-reseaux__nom { min-width: 4.9rem; }
 .frise-reseaux a { text-decoration: none; }
+/* 1.14 : « Next concert » et « In pictures » sur chaque fiche, une pastille par réseau (rouge en retard, orange J-1 et J,
+   vert fait ou à deux jours et plus : vert plein quand c'est fait, cerclé quand c'est à venir) */
+.frise-pub { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.frise-pub dt { margin: 0 !important; }
+.frise-pub dt small { display: block; margin-top: 0.1rem; white-space: nowrap; font-size: var(--t-xs); font-weight: 600; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+.frise-pastilles { display: flex; gap: 0.35rem; }
+.frise-pastille { display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid currentColor; border-radius: 50%; color: #fff; text-decoration: none; }
+.frise-pastille .icone { width: 14px; height: 14px; }
+.frise-pastille--fait { background: var(--ok); border-color: var(--ok); }
+.frise-pastille--avenir { background: var(--surface); color: var(--ok); }
+.frise-pastille--proche { background: var(--proche); border-color: var(--proche); }
+.frise-pastille--retard { background: var(--erreur); border-color: var(--erreur); }
+a.frise-pastille:hover { box-shadow: 0 0 0 3px var(--trait); }
+.frise-legende__pastille { width: 14px !important; height: 14px !important; border: 2px solid currentColor; }
+.frise-etape__doublons a { font-weight: 600; }
+/* 1.14 : les liens laissés dans une zone de dépôt (Images d'un concert) */
+.items--liens-depot .item__titre .icone { width: 1rem; height: 1rem; margin-right: 0.3rem; vertical-align: -2px; }
+.lien-depot__adresse { overflow-wrap: anywhere; }
+/* 1.14 : un concert passé reste sur la frise, grisé ; il reprend ses couleurs au survol, au clavier, ou quand on l'a choisi */
+.frise-concert--passe .frise-fiche { opacity: 0.55; filter: grayscale(0.9); transition: opacity var(--transition), filter var(--transition), background var(--transition), border-color var(--transition); }
+.frise-concert--passe .frise-fiche:hover, .frise-concert--passe .frise-fiche:focus-within, .frise-concert--passe.frise-concert--choisi .frise-fiche { opacity: 1; filter: none; }
 .frise-zone { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 24px; color: var(--texte); }
 .frise-zone .icone { width: 1rem; height: 1rem; color: var(--texte-doux); }
 .frise-zone--fait { font-weight: 600; }

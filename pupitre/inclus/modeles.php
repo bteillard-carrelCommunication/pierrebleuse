@@ -235,6 +235,16 @@ function modele_valeurs_depart(array $modele, ?int $concert_id, ?string $mois = 
 }
 
 /**
+ * Les actions d'annonce (« Next concert ») d'un concert, quel que soit leur état : au modèle « Annonce de concert », ou
+ * préparées par la règle « annonce ». Dans l'ordre de création.
+ */
+function concert_annonces(int $concert_id): array
+{
+    return array_map('intval', bd_colonne("SELECT k.id FROM communications k JOIN communications_concerts x ON x.communication_id = k.id
+        LEFT JOIN modeles_publication m ON m.id = k.modele_id WHERE x.concert_id = ? AND (m.disposition = 'annonce' OR k.regle LIKE 'annonce:%') ORDER BY k.id", [$concert_id]));
+}
+
+/**
  * Prévoit une publication à partir d'un modèle, d'un geste : une action par réseau, reliées entre elles, avec la date, les concerts et le
  * modèle. Le texte de chaque réseau est demandé à l'IA (tâche de fond) ; sans IA, c'est le texte de repli du modèle.
  * $o : concert (identifiant) ou mois (AAAA-MM), modele (clé, facultative : à défaut, celui qui convient à la date du concert), date
@@ -247,6 +257,9 @@ function communications_prevoir(array $o): array
     $modele = !empty($o['modele']) ? modele_par_cle((string) $o['modele']) : null;
     if (!$modele) $modele = $concert ? modele_pour_concert($concert) : modele_par_cle('mois');
     if (!$modele) return [[], [], 'Aucun modèle de publication n\'est disponible : voyez l\'écran « Modèles de publication ».'];
+    // « Next concert » : une seule annonce par concert (1.14, 19/12/2026) ; la préparer une seconde fois rend celle qui existe
+    // (quatrième valeur : true), au lieu d'en créer une autre qui partirait aussi
+    if ($concert && ($modele['disposition'] ?? '') === 'annonce' && ($deja = concert_annonces((int) $concert['id']))) return [$deja, [], '', true];
     [$d, $erreur] = modele_valeurs_depart($modele, $concert ? (int) $concert['id'] : null, $o['mois'] ?? null, $o['date'] ?? null);
     if ($erreur !== '') return [[], [], $erreur];
     $f = ['statut' => 'a_preparer', 'heure_prevue' => '10:00', 'modele_id' => (int) $modele['id'], 'notes' => 'Préparée à partir du modèle « ' . $modele['nom'] . ' ».',

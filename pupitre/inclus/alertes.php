@@ -207,9 +207,21 @@ function alertes_calculer(): array
     // zones de dépôt : des fichiers viennent d'arriver ; un concert tout proche n'a pas de contact « communication » (et
     // aucun agent ne le remplace : depuis le 18/12/2026, l'invitation va par défaut aux agents)
     if (bd_table_existe('depots_fichiers')) {
+        // fichiers et liens (1.14) reçus, pas encore vus : une alerte par concert
+        $attente = [];
         foreach (bd_lignes("SELECT d.concert_id, c.titre_en, COUNT(*) AS n, MAX(f.depose_le) AS dernier FROM depots_fichiers f JOIN depots d ON d.id = f.depot_id JOIN concerts c ON c.id = d.concert_id
-                            WHERE f.statut = 'recu' GROUP BY d.concert_id, c.titre_en") as $z) {
-            $ajouter('depot', 'c' . $z['concert_id'], pluriel((int) $z['n'], 'fichier déposé attend', 'fichiers déposés attendent') . ' d\'être vu pour « ' . $z['titre_en'] . ' » (dernier dépôt le ' . horodatage_fr($z['dernier']) . ').', 'page=depot&concert=' . (int) $z['concert_id']);
+                            WHERE f.statut = 'recu' GROUP BY d.concert_id, c.titre_en") as $z) $attente[(int) $z['concert_id']] = ['titre' => $z['titre_en'], 'fichiers' => (int) $z['n'], 'liens' => 0, 'dernier' => $z['dernier']];
+        if (bd_table_existe('depots_liens')) {
+            foreach (bd_lignes("SELECT d.concert_id, c.titre_en, COUNT(*) AS n, MAX(l.depose_le) AS dernier FROM depots_liens l JOIN depots d ON d.id = l.depot_id JOIN concerts c ON c.id = d.concert_id
+                                WHERE l.statut = 'recu' GROUP BY d.concert_id, c.titre_en") as $z) {
+                // (pas « $a » : c'est la liste des alertes, tenue par $ajouter)
+                $deja = $attente[(int) $z['concert_id']] ?? ['titre' => $z['titre_en'], 'fichiers' => 0, 'liens' => 0, 'dernier' => ''];
+                $attente[(int) $z['concert_id']] = ['liens' => (int) $z['n'], 'dernier' => max((string) $deja['dernier'], (string) $z['dernier'])] + $deja;
+            }
+        }
+        foreach ($attente as $concert_id => $z) {
+            $quoi = implode(' et ', array_filter([$z['fichiers'] ? pluriel($z['fichiers'], 'fichier déposé', 'fichiers déposés') : '', $z['liens'] ? pluriel($z['liens'], 'lien laissé', 'liens laissés') : '']));
+            $ajouter('depot', 'c' . $concert_id, ucfirst($quoi) . ' ' . ($z['fichiers'] + $z['liens'] > 1 ? 'attendent' : 'attend') . ' d\'être vu' . ($z['fichiers'] + $z['liens'] > 1 ? 's' : '') . ' pour « ' . $z['titre'] . ' » (dernier dépôt le ' . horodatage_fr($z['dernier']) . ').', 'page=depot&concert=' . $concert_id);
         }
         foreach ((function_exists('depot_agents') && depot_agents()) ? [] : bd_lignes("SELECT c.id, c.titre_en, MIN(r.date) AS premiere FROM concerts c JOIN representations r ON r.concert_id = c.id
                             WHERE r.statut <> 'annulee' AND c.type <> 'disque' AND c.contact_com_email = '' GROUP BY c.id, c.titre_en HAVING MIN(r.date) BETWEEN ? AND ?", [$jour, ajouter_jours($jour, 7)]) as $x) {

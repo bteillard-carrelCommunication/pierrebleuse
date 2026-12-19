@@ -4,7 +4,7 @@
  * inclus/depot.php), pour l'équipe et pour l'agent.
  *
  * Par concert : ses dates, son titre, l'orchestre ou l'institution, la salle et la ville, l'état de l'espace (ouvert
- * jusqu'au…, fermé, aucun), le lien externe à transmettre, les documents reçus. Gestes : copier le lien, l'ouvrir,
+ * jusqu'au…, fermé, aucun), le lien externe à transmettre, les documents reçus (fichiers et, depuis la 1.14, liens laissés). Gestes : copier le lien, l'ouvrir,
  * préparer le mail de transmission (la messagerie de la personne s'ouvre avec le texte de l'invitation, dans la langue
  * du contact), voir les documents, générer l'espace d'un concert qui n'en a pas, un par un ou en masse. Un concert n'a
  * jamais qu'un espace : depot_de_concert() rend celui qui existe. Filtres : période, institution, lieu, avec ou sans
@@ -80,11 +80,12 @@ $sans = count($lignes) - $avec;
 $fermes = count(array_filter($lignes, fn($l) => $l['depot_id'] && !depot_ouvert(['ferme' => $l['ferme'], 'expire_le' => $l['expire_le']])));
 $cochable = $sans || $fermes;
 $nouveaux = array_sum(array_map(fn($l) => (int) $l['nouveaux'], $lignes));
+$nouveaux_liens = array_sum(array_map(fn($l) => (int) $l['liens_nouveaux'], $lignes));       // 1.14 : les liens laissés dans les zones
 $retour_fiche = fn(array $l) => url('concert', ['id' => $l['id']]);
 ?>
 <div class="titre">
   <h1>Espaces médias</h1>
-  <span class="titre__suite"><?= e(pluriel(count($lignes), 'concert', 'concerts')) ?> · <?= $avec ?> avec espace, <?= $sans ?> sans<?php if ($nouveaux): ?> · <span class="puce puce--accent"><?= e(pluriel($nouveaux, 'nouveau fichier', 'nouveaux fichiers')) ?></span><?php endif; ?></span>
+  <span class="titre__suite"><?= e(pluriel(count($lignes), 'concert', 'concerts')) ?> · <?= $avec ?> avec espace, <?= $sans ?> sans<?php if ($nouveaux): ?> · <span class="puce puce--accent"><?= e(pluriel($nouveaux, 'nouveau fichier', 'nouveaux fichiers')) ?></span><?php endif; ?><?php if ($nouveaux_liens): ?> · <span class="puce puce--accent"><?= e(pluriel($nouveaux_liens, 'nouveau lien', 'nouveaux liens')) ?></span><?php endif; ?></span>
   <div class="titre__actions">
     <?php if (peut('communication')): ?><a class="bouton" href="<?= e(url('depots')) ?>"><?= icone('medias') ?>Images des concerts</a><?php endif; ?>
     <a class="bouton" href="<?= e(url('agenda')) ?>"><?= icone('concerts') ?>Concerts</a>
@@ -140,6 +141,7 @@ $retour_fiche = fn(array $l) => url('concert', ['id' => $l['id']]);
           <?= $ouvert ? '<span class="puce puce--ok">ouvert jusqu\'au ' . e(date_fr(substr((string) $l['expire_le'], 0, 10), false, false)) . '</span>' : '<span class="puce puce--alerte">fermé</span>' ?>
           <?php if (!$ouvert): ?><form method="post" class="item__actions"><?= champ_csrf() ?><input type="hidden" name="action" value="rouvrir"><input type="hidden" name="concert" value="<?= (int) $l['id'] ?>"><button type="submit" class="bouton bouton--petit" title="L'espace rouvre sous un nouveau lien, à transmettre">Rouvrir</button></form><?php endif; ?>
           <?php if ((int) $l['nouveaux']): ?> <span class="puce puce--accent"><?= e(pluriel((int) $l['nouveaux'], 'nouveau fichier', 'nouveaux fichiers')) ?></span><?php endif; ?>
+          <?php if ((int) $l['liens_nouveaux']): ?> <span class="puce puce--accent"><?= e(pluriel((int) $l['liens_nouveaux'], 'nouveau lien', 'nouveaux liens')) ?></span><?php endif; ?>
           <br><span class="discret"><?= $l['invite_le'] ? 'invité le ' . e(date_fr(substr($l['invite_le'], 0, 10), false, false)) : ($contact ? 'pas encore invité' . (depot_aux_agents($destinataires) ? ' (agents)' : '') : 'sans contact com.') ?><?= $l['ouvert_le'] ? ' · visité' : '' ?></span>
         <?php endif; ?>
       </td>
@@ -154,7 +156,7 @@ $retour_fiche = fn(array $l) => url('concert', ['id' => $l['id']]);
             <?php else: ?>
               <a class="bouton bouton--petit" href="<?= e($retour_fiche($l)) ?>#contact-com" title="Pas de contact communication sur la fiche, ni d'agent pour le remplacer : à renseigner pour préparer le mail"><?= icone('envoyer') ?>Contact à saisir</a>
             <?php endif; ?>
-            <?php if ((int) $l['fichiers']): ?><a class="bouton bouton--petit<?= (int) $l['nouveaux'] ? ' bouton--doux' : '' ?>" href="<?= e(url('depot', ['concert' => $l['id']])) ?>"><?= icone('medias') ?><?= e(pluriel((int) $l['fichiers'], 'document', 'documents')) ?></a><?php else: ?><span class="discret">aucun document</span><?php endif; ?>
+            <?php if ((int) $l['fichiers'] || (int) $l['liens']): ?><a class="bouton bouton--petit<?= (int) $l['nouveaux'] || (int) $l['liens_nouveaux'] ? ' bouton--doux' : '' ?>" href="<?= e(url('depot', ['concert' => $l['id']])) ?>"><?= icone('medias') ?><?= e(implode(' · ', array_filter([(int) $l['fichiers'] ? pluriel((int) $l['fichiers'], 'document', 'documents') : '', (int) $l['liens'] ? pluriel((int) $l['liens'], 'lien', 'liens') : '']))) ?></a><?php else: ?><span class="discret">aucun document</span><?php endif; ?>
           </div>
         <?php else: ?><span class="discret">—</span><?php endif; ?>
       </td>

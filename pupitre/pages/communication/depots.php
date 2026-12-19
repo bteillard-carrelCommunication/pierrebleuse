@@ -5,7 +5,8 @@
  *   sans paramètre   toutes les zones, celle qui vient de recevoir d'abord, et les concerts à venir
  *                    qui n'ont pas encore de contact « communication » ;
  *   concert=…        les fichiers déposés pour un concert : les voir, les télécharger, les retenir
- *                    (ils rejoignent la médiathèque avec leur crédit), les écarter, les supprimer.
+ *                    (ils rejoignent la médiathèque avec leur crédit), les écarter, les supprimer ; et les
+ *                    liens laissés avec eux ou à leur place (1.14) : les ouvrir, les écarter, les supprimer.
  *
  * La zone d'un concert s'ouvre et se règle sur sa fiche (carte « Images du concert »).
  */
@@ -19,8 +20,18 @@ $titre = $concert ? 'Images · ' . $concert['titre_en'] : 'Images des concerts';
 
 if (est_post() && $zone) {
     $f = bd_ligne('SELECT * FROM depots_fichiers WHERE id = ? AND depot_id = ?', [recu_entier('fichier') ?? 0, $zone['id']]);
+    $lien = recu_entier('lien') && bd_table_existe('depots_liens') ? bd_ligne('SELECT * FROM depots_liens WHERE id = ? AND depot_id = ?', [recu_entier('lien'), $zone['id']]) : null;
     $action = recu('action');
-    if ($f && $action === 'retenir' && peut('medias')) {
+    if ($lien && in_array($action, ['ecarter', 'recevoir'], true)) {
+        bd_modifier('depots_liens', ['statut' => $action === 'ecarter' ? 'ecarte' : 'recu'], ['id' => $lien['id']]);
+        $GLOBALS['donnees_modifiees'] = true;
+        message('ok', $action === 'ecarter' ? 'Lien écarté : il reste dans la liste, sans plus demander d\'attention.' : 'Lien remis parmi les reçus.');
+    } elseif ($lien && $action === 'supprimer') {
+        bd_supprimer('depots_liens', ['id' => $lien['id']]);
+        $GLOBALS['donnees_modifiees'] = true;
+        journaliser('suppression', 'depot', (int) $concert['id'], $concert['titre_en'] . ' : lien déposé (' . depot_lien_hote($lien['url']) . ')', ['lien' => $lien['url']], null);
+        message('ok', 'Lien supprimé.');
+    } elseif ($f && $action === 'retenir' && peut('medias')) {
         $r = depot_fichier_retenir((int) $f['id']);
         if (is_int($r)) message('ok', '« ' . $f['nom'] . ' » est dans la médiathèque, avec son crédit. Complétez son texte alternatif avant de l\'employer sur le site.');
         else message('alerte', $r);
@@ -34,8 +45,9 @@ if (est_post() && $zone) {
         message('ok', 'Fichier supprimé.');
     } elseif ($action === 'tout_ecarter') {
         bd_requete("UPDATE depots_fichiers SET statut = 'ecarte' WHERE depot_id = ? AND statut = 'recu'", [$zone['id']]);
+        if (bd_table_existe('depots_liens')) bd_requete("UPDATE depots_liens SET statut = 'ecarte' WHERE depot_id = ? AND statut = 'recu'", [$zone['id']]);
         $GLOBALS['donnees_modifiees'] = true;
-        message('ok', 'Les fichiers restés « reçus » sont écartés.');
+        message('ok', 'Les fichiers et les liens restés « reçus » sont écartés.');
     }
     rediriger(url('depot', ['concert' => $concert['id']]));
 }
@@ -43,16 +55,38 @@ if (est_post() && $zone) {
 // ---------- les fichiers d'un concert ----------
 if ($concert):
     $fichiers = $zone ? depot_fichiers((int) $zone['id']) : [];
+    $liens = $zone ? depot_liens((int) $zone['id']) : [];
     $base = chemin_pupitre() . '/depot-fichier.php?id=';
 ?>
 <p class="fil"><a href="<?= e(peut('communication') ? url('depots') : url('espaces')) ?>"><?= peut('communication') ? 'Images des concerts' : 'Espaces médias' ?></a></p>
 <div class="titre">
   <h1><?= e($concert['titre_en']) ?></h1>
-  <span class="titre__suite"><?= e(pluriel(count($fichiers), 'fichier déposé', 'fichiers déposés')) ?><?= $zone ? ' · zone ' . (depot_ouvert($zone) ? 'ouverte jusqu\'au ' . e(date_fr(substr((string) $zone['expire_le'], 0, 10))) : 'fermée') : '' ?></span>
+  <span class="titre__suite"><?= e(implode(' · ', array_filter([$fichiers || !$liens ? pluriel(count($fichiers), 'fichier déposé', 'fichiers déposés') : '', $liens ? pluriel(count($liens), 'lien laissé', 'liens laissés') : '']))) ?><?= $zone ? ' · zone ' . (depot_ouvert($zone) ? 'ouverte jusqu\'au ' . e(date_fr(substr((string) $zone['expire_le'], 0, 10))) : 'fermée') : '' ?></span>
   <div class="titre__actions"><a class="bouton" href="<?= e(url('concert', ['id' => $concert['id']])) ?>#depot"><?= icone('concerts') ?>Fiche du concert</a></div>
 </div>
+<?php if ($liens): ?>
+  <section class="carte" id="liens" aria-labelledby="liens-titre">
+    <div class="carte__tete"><h2 id="liens-titre">Liens laissés</h2><span class="carte__compte"><?= count($liens) ?></span></div>
+    <p class="aide aide--haut">Des adresses données par le déposant (WeTransfer, Google Drive, Dropbox…) : ouvrez-les pour récupérer les images. Pupitre ne les ouvre jamais lui-même ; un lien WeTransfer expire au bout de quelques jours.</p>
+    <ul class="items items--liens-depot">
+      <?php foreach ($liens as $l): ?>
+        <li id="l-<?= (int) $l['id'] ?>">
+          <span class="en-ligne"><a class="item__titre" href="<?= e($l['url']) ?>" target="_blank" rel="noopener noreferrer nofollow"><?= icone('externe') ?><?= e(depot_lien_hote($l['url'])) ?></a>
+            <span class="puce <?= $l['statut'] === 'recu' ? 'puce--accent' : '' ?>"><?= $l['statut'] === 'recu' ? 'reçu' : 'écarté' ?></span></span>
+          <span class="discret lien-depot__adresse"><?= e(couper($l['url'], 120)) ?></span>
+          <span class="discret"><?= e(horodatage_fr($l['depose_le'])) ?><?= $l['deposant'] !== '' ? ' · ' . e($l['deposant']) : '' ?><?= $l['credit'] !== '' ? ' · crédit : ' . e($l['credit']) : ' · crédit non indiqué' ?><?= $l['legende'] !== '' ? ' · « ' . e($l['legende']) . ' »' : '' ?></span>
+          <form method="post" class="actions actions--serrees"><?= champ_csrf() ?><input type="hidden" name="lien" value="<?= (int) $l['id'] ?>">
+            <?php if ($l['statut'] === 'recu'): ?><button type="submit" name="action" value="ecarter" class="bouton bouton--petit">Écarter</button>
+            <?php else: ?><button type="submit" name="action" value="recevoir" class="bouton bouton--petit">Remettre en « reçu »</button><?php endif; ?>
+            <button type="submit" name="action" value="supprimer" class="bouton bouton--petit bouton--danger" data-confirmer="Supprimer ce lien (<?= e(depot_lien_hote($l['url'])) ?>) ?">Supprimer</button>
+          </form>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+  </section>
+<?php endif; ?>
 <?php if (!$fichiers): ?>
-  <div class="carte"><?= etat_vide('depot', 'Rien n\'a encore été déposé', $zone ? 'Les photos et les vidéos déposées par le contact communication apparaîtront ici.' : 'Ce concert n\'a pas encore de zone de dépôt : ouvrez-la depuis sa fiche.') ?></div>
+  <?php if (!$liens): ?><div class="carte"><?= etat_vide('depot', 'Rien n\'a encore été déposé', $zone ? 'Les photos et les vidéos déposées par le contact communication, et les liens qu\'il laisse, apparaîtront ici.' : 'Ce concert n\'a pas encore de zone de dépôt : ouvrez-la depuis sa fiche.') ?></div><?php endif; ?>
 <?php else: ?>
   <p class="intro">Ces fichiers ne sont visibles que d'ici.<?= peut('medias') ? ' « Retenir » en met une copie dans la médiathèque, avec le crédit indiqué par le déposant ;' : '' ?> « Écarter » <?= peut('medias') ? 'le' : 'laisse un fichier' ?> dans la zone, sans plus le signaler.</p>
   <div class="grille-medias grille-medias--depot">
@@ -81,10 +115,10 @@ if ($concert):
       </article>
     <?php endforeach; ?>
   </div>
-  <?php if (array_filter($fichiers, fn($f) => $f['statut'] === 'recu')): ?>
+<?php endif; ?>
+<?php if (array_filter($fichiers, fn($f) => $f['statut'] === 'recu') || array_filter($liens, fn($l) => $l['statut'] === 'recu')): ?>
   <form method="post" class="actions"><?= champ_csrf() ?><button type="submit" name="action" value="tout_ecarter" class="bouton bouton--petit">Écarter tout ce qui reste « reçu »</button>
-    <span class="aide">Quand vous avez retenu ce qui vous intéresse : le concert ne signale plus de nouveaux fichiers.</span></form>
-  <?php endif; ?>
+    <span class="aide">Quand vous avez retenu ce qui vous intéresse : le concert ne signale plus de nouveaux fichiers ni de nouveaux liens.</span></form>
 <?php endif; ?>
 <?php return; endif;
 
@@ -108,10 +142,11 @@ $agents = depot_agents();       // sans contact à l'orchestre, l'invitation va 
     <ul class="items">
       <?php foreach ($zones as $z): ?>
         <li>
-          <span class="en-ligne"><a class="item__titre" href="<?= e((int) $z['fichiers'] ? url('depot', ['concert' => $z['concert_id']]) : url('concert', ['id' => $z['concert_id']]) . '#depot') ?>"><?= e($z['titre_en']) ?></a>
+          <span class="en-ligne"><a class="item__titre" href="<?= e((int) $z['fichiers'] || (int) $z['liens'] ? url('depot', ['concert' => $z['concert_id']]) : url('concert', ['id' => $z['concert_id']]) . '#depot') ?>"><?= e($z['titre_en']) ?></a>
             <?php if ((int) $z['nouveaux']): ?><span class="puce puce--accent"><?= e(pluriel((int) $z['nouveaux'], 'nouveau fichier', 'nouveaux fichiers')) ?></span><?php endif; ?>
+            <?php if ((int) $z['liens_nouveaux']): ?><span class="puce puce--accent"><?= e(pluriel((int) $z['liens_nouveaux'], 'nouveau lien', 'nouveaux liens')) ?></span><?php endif; ?>
             <?= depot_ouvert($z) ? '' : '<span class="puce">fermée</span>' ?></span>
-          <span class="discret"><?= $z['premiere'] ? e(date_fr($z['premiere'])) . ' · ' : '' ?><?= e(pluriel((int) $z['fichiers'], 'fichier', 'fichiers')) ?><?= $z['dernier'] ? ', le dernier ' . e(il_y_a($z['dernier'])) : '' ?>
+          <span class="discret"><?= $z['premiere'] ? e(date_fr($z['premiere'])) . ' · ' : '' ?><?= e(pluriel((int) $z['fichiers'], 'fichier', 'fichiers')) ?><?= (int) $z['liens'] ? ', ' . e(pluriel((int) $z['liens'], 'lien', 'liens')) : '' ?><?= $z['dernier'] ? ', le dernier ' . e(il_y_a($z['dernier'])) : '' ?>
             · <?= $z['invite_le'] ? 'invitation envoyée le ' . e(date_fr(substr($z['invite_le'], 0, 10))) . ' à ' . e($z['invite_a']) : ($z['contact_com_email'] !== '' ? 'invitation pas encore envoyée' : ($agents && depot_ouvert($z) && $z['premiere'] && $z['premiere'] >= aujourdhui() ? 'invitation pas encore envoyée (aux agents)' : 'pas de contact communication')) ?><?= $z['ouvert_le'] ? ' · zone visitée' : '' ?></span>
         </li>
       <?php endforeach; ?>
